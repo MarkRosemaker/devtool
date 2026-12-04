@@ -19,6 +19,7 @@ import (
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/openapi"
+	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
 	"github.com/spf13/afero"
 	"gopkg.in/yaml.v3"
 )
@@ -95,7 +96,7 @@ type readmeData struct {
 	// API is the catalog entry of an API library from freepublicapis.com,
 	// for the badges linking its documentation and saying its health, or
 	// nil where there is none.
-	API *FreePublicAPI
+	API *freepublicapis.API
 
 	// Logo and Tagline come from a fragment's frontmatter — see
 	// [readmeMeta].
@@ -244,7 +245,7 @@ func readOpenAPI(fs afero.Fs) (*openapi.Document, error) {
 // readmeTitle is what a README is headed with: an API library's catalog
 // title, with its emoji, then the name devtool.json gives, then the
 // repository's own.
-func readmeTitle(repo string, def Definition, api *FreePublicAPI) string {
+func readmeTitle(repo string, def Definition, api *freepublicapis.API) string {
 	if api != nil && api.Title != "" {
 		return strings.TrimSpace(api.Emoji + " " + api.Title)
 	}

@@ -8,12 +8,14 @@ import (
 	"go/parser"
 	"go/token"
 	"log/slog"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/MarkRosemaker/openapi"
+	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
 )
 
 // gamerpower is go-api-libs/gamerpower's catalog entry.
@@ -262,13 +264,13 @@ func onCatalogDay(t *testing.T, id int, on bool) {
 }
 
 // fetching replaces what freepublicapis.com answers, counting the calls.
-func fetching(t *testing.T, answer FreePublicAPI, err error) *int {
+func fetching(t *testing.T, answer freepublicapis.API, err error) *int {
 	t.Helper()
 
 	calls := 0
 	was := fetchFreePublicAPI
 
-	fetchFreePublicAPI = func(_ context.Context, id int) (FreePublicAPI, error) {
+	fetchFreePublicAPI = func(_ context.Context, id int) (freepublicapis.API, error) {
 		calls++
 
 		if id != 182 {
@@ -313,9 +315,9 @@ func TestFreePublicAPIsRefreshesOnItsDay(t *testing.T) {
 // reached, and an answer that is not this API's entry all leave the entry as
 // it is, so there is nothing to commit.
 func TestFreePublicAPIsKeepsTheEntry(t *testing.T) {
-	entry := func(change func(*FreePublicAPI)) FreePublicAPI {
-		api := FreePublicAPI{}
-		if err := json.Unmarshal([]byte(gamerpower), &api); err != nil {
+	entry := func(change func(*freepublicapis.API)) freepublicapis.API {
+		api := freepublicapis.API{}
+		if err := json.Unmarshal([]byte(gamerpower), &api, freePublicAPIOpts); err != nil {
 			t.Fatal(err)
 		}
 
@@ -324,24 +326,24 @@ func TestFreePublicAPIsKeepsTheEntry(t *testing.T) {
 		return api
 	}
 
-	same := func(*FreePublicAPI) {}
-	healthier := func(a *FreePublicAPI) { a.Health = 99 }
+	same := func(*freepublicapis.API) {}
+	healthier := func(a *freepublicapis.API) { a.Health = 99 }
 
 	for _, tc := range []struct {
 		name      string
 		day       bool
 		refresh   bool
-		answer    FreePublicAPI
+		answer    freepublicapis.API
 		err       error
 		wantCalls int
 	}{
 		{"another day", false, true, entry(healthier), nil, 0},
 		{"a local run", true, false, entry(healthier), nil, 0},
 		{"unchanged", true, true, entry(same), nil, 1},
-		{"the catalog unreachable", true, true, FreePublicAPI{}, errors.New("offline"), 1},
-		{"another API's entry", true, true, entry(func(a *FreePublicAPI) { a.ID = 7 }), nil, 1},
-		{"no title", true, true, entry(func(a *FreePublicAPI) { a.Title = "" }), nil, 1},
-		{"no documentation", true, true, entry(func(a *FreePublicAPI) { a.Documentation = "" }), nil, 1},
+		{"the catalog unreachable", true, true, freepublicapis.API{}, errors.New("offline"), 1},
+		{"another API's entry", true, true, entry(func(a *freepublicapis.API) { a.ID = 7 }), nil, 1},
+		{"no title", true, true, entry(func(a *freepublicapis.API) { a.Title = "" }), nil, 1},
+		{"no documentation", true, true, entry(func(a *freepublicapis.API) { a.Documentation = url.URL{} }), nil, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := apilibRepo(t, true)
@@ -371,10 +373,10 @@ func TestFreePublicAPIsGivesUpOnAHangingCatalog(t *testing.T) {
 
 	was, wasTimeout := fetchFreePublicAPI, freePublicAPITimeout
 	freePublicAPITimeout = 10 * time.Millisecond
-	fetchFreePublicAPI = func(ctx context.Context, _ int) (FreePublicAPI, error) {
+	fetchFreePublicAPI = func(ctx context.Context, _ int) (freepublicapis.API, error) {
 		<-ctx.Done()
 
-		return FreePublicAPI{}, ctx.Err()
+		return freepublicapis.API{}, ctx.Err()
 	}
 
 	t.Cleanup(func() { fetchFreePublicAPI, freePublicAPITimeout = was, wasTimeout })
@@ -472,16 +474,16 @@ func TestFreePublicAPIsWarnsOnceOfTheMethods(t *testing.T) {
 // A README is headed by an API library's catalog title, with its emoji, then
 // by the name devtool.json gives, then by the repository's.
 func TestReadmeTitle(t *testing.T) {
-	api := &FreePublicAPI{Emoji: "🎮", Title: "Free Games API"}
+	api := &freepublicapis.API{Emoji: "🎮", Title: "Free Games API"}
 
 	for _, tc := range []struct {
 		name string
 		def  Definition
-		api  *FreePublicAPI
+		api  *freepublicapis.API
 		want string
 	}{
 		{"an API library", Definition{Name: "GamerPower"}, api, "🎮 Free Games API"},
-		{"no emoji", Definition{}, &FreePublicAPI{Title: "Free Games API"}, "Free Games API"},
+		{"no emoji", Definition{}, &freepublicapis.API{Title: "Free Games API"}, "Free Games API"},
 		{"a named app", Definition{Name: "The Atelier"}, nil, "The Atelier"},
 		{"anything else", Definition{}, nil, "gorepo"},
 	} {

@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/jsonutil"
 	"github.com/MarkRosemaker/openapi"
 	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
 	"github.com/spf13/afero"
@@ -27,21 +28,20 @@ import (
 const freePublicAPIsPath = "freepublicapis.json"
 
 // FreePublicAPI is an API as freepublicapis.com's catalog has it.
-type FreePublicAPI struct {
-	ID            int    `json:"id,omitzero"`
-	Emoji         string `json:"emoji,omitzero"`
-	Title         string `json:"title,omitzero"`
-	Description   string `json:"description,omitzero"`
-	Documentation string `json:"documentation,omitzero"`
-	Methods       int    `json:"methods,omitzero"`
-	Health        int    `json:"health,omitzero"`
-	Source        string `json:"source,omitzero"`
-}
+//
+// Deprecated: Use [freepublicapis.API], which the catalog's own client answers with.
+type FreePublicAPI = freepublicapis.API
+
+// freePublicAPIOpts read and write a catalog entry, its documentation link as the string it is written as.
+var freePublicAPIOpts = json.JoinOptions(
+	json.WithMarshalers(json.MarshalToFunc(jsonutil.URLMarshal)),
+	json.WithUnmarshalers(json.UnmarshalFromFunc(jsonutil.URLUnmarshal)),
+)
 
 // LoadFreePublicAPI reads the repository's catalog entry, reporting whether
 // it has one.
-func LoadFreePublicAPI(fs afero.Fs) (FreePublicAPI, bool, error) {
-	var api FreePublicAPI
+func LoadFreePublicAPI(fs afero.Fs) (freepublicapis.API, bool, error) {
+	var api freepublicapis.API
 
 	b, err := afero.ReadFile(fs, freePublicAPIsPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -50,7 +50,7 @@ func LoadFreePublicAPI(fs afero.Fs) (FreePublicAPI, bool, error) {
 		return api, false, err
 	}
 
-	if err := json.Unmarshal(b, &api); err != nil {
+	if err := json.Unmarshal(b, &api, freePublicAPIOpts); err != nil {
 		return api, false, fmt.Errorf("%s: %w", freePublicAPIsPath, err)
 	}
 
@@ -155,7 +155,7 @@ func writeFreePublicAPI(ctx context.Context, repo engine.Repo, refresh bool) err
 
 // fillOpenAPI starts the specification from the catalog entry, or fills in
 // what of it is empty, writing only where something changed.
-func fillOpenAPI(ctx context.Context, fs afero.Fs, api FreePublicAPI) error {
+func fillOpenAPI(ctx context.Context, fs afero.Fs, api freepublicapis.API) error {
 	doc := &openapi.Document{OpenAPI: "3.1.0"}
 
 	b, err := afero.ReadFile(fs, openAPIPath)
@@ -186,13 +186,9 @@ func fillOpenAPI(ctx context.Context, fs afero.Fs, api FreePublicAPI) error {
 	fill(&doc.Info.Description, api.Description)
 	fill(&doc.Info.Version, "0.0.1")
 
-	if doc.ExternalDocs == nil && api.Documentation != "" {
-		u, err := url.Parse(api.Documentation)
-		if err != nil {
-			return fmt.Errorf("the documentation link %q: %w", api.Documentation, err)
-		}
-
-		doc.ExternalDocs, changed = &openapi.ExternalDocs{Description: "API documentation", URL: u}, true
+	if doc.ExternalDocs == nil && api.Documentation != (url.URL{}) {
+		u := api.Documentation
+		doc.ExternalDocs, changed = &openapi.ExternalDocs{Description: "API documentation", URL: &u}, true
 	}
 
 	// Once, as the specification is started: whether every method is ever
@@ -308,27 +304,18 @@ var freePublicAPINow = time.Now
 
 // fetchFreePublicAPI asks freepublicapis.com for the API with id; a test
 // replaces it.
-var fetchFreePublicAPI = func(ctx context.Context, id int) (FreePublicAPI, error) {
+var fetchFreePublicAPI = func(ctx context.Context, id int) (freepublicapis.API, error) {
 	c, err := freepublicapis.NewClient()
 	if err != nil {
-		return FreePublicAPI{}, err
+		return freepublicapis.API{}, err
 	}
 
 	api, err := c.GetAPI(ctx, id)
 	if err != nil {
-		return FreePublicAPI{}, err
+		return freepublicapis.API{}, err
 	}
 
-	return FreePublicAPI{
-		ID:            api.ID,
-		Emoji:         api.Emoji,
-		Title:         api.Title,
-		Description:   api.Description,
-		Documentation: api.Documentation.String(),
-		Methods:       api.Methods,
-		Health:        api.Health,
-		Source:        api.Source,
-	}, nil
+	return *api, nil
 }
 
 // catalogDay reports whether the API with id is asked for today. Each has
@@ -343,7 +330,7 @@ func catalogDay(id int, now time.Time) bool {
 // catalog that cannot be reached, or answers with what is not this API's
 // entry, leaves it as it is: it is a cache, and the README's title and
 // badges read it.
-func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api FreePublicAPI) (FreePublicAPI, error) {
+func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api freepublicapis.API) (freepublicapis.API, error) {
 	if !catalogDay(api.ID, freePublicAPINow()) {
 		return api, nil
 	}
@@ -356,9 +343,9 @@ func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api FreePublicA
 			"id", api.ID, "error", err)
 
 		return api, nil
-	case fresh.ID != api.ID || fresh.Title == "" || fresh.Documentation == "":
+	case fresh.ID != api.ID || fresh.Title == "" || fresh.Documentation == (url.URL{}):
 		slog.WarnContext(ctx, "the catalog answered with an entry that is not this API's, keeping it as it is",
-			"id", api.ID, "answered", fresh.ID, "title", fresh.Title, "documentation", fresh.Documentation)
+			"id", api.ID, "answered", fresh.ID, "title", fresh.Title, "documentation", fresh.Documentation.String())
 
 		return api, nil
 	case fresh == api:
@@ -370,7 +357,7 @@ func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api FreePublicA
 
 // FetchFreePublicAPI asks freepublicapis.com for the API with id, giving up
 // on a catalog that does not answer within freePublicAPITimeout.
-func FetchFreePublicAPI(ctx context.Context, id int) (FreePublicAPI, error) {
+func FetchFreePublicAPI(ctx context.Context, id int) (freepublicapis.API, error) {
 	ctx, cancel := context.WithTimeout(ctx, freePublicAPITimeout)
 	defer cancel()
 
@@ -379,8 +366,8 @@ func FetchFreePublicAPI(ctx context.Context, id int) (FreePublicAPI, error) {
 
 // SaveFreePublicAPI writes the catalog entry to freepublicapis.json, indented
 // as the entries are kept.
-func SaveFreePublicAPI(fs afero.Fs, api FreePublicAPI) error {
-	b, err := json.Marshal(api, jsontext.Multiline(true), jsontext.WithIndent("  "))
+func SaveFreePublicAPI(fs afero.Fs, api freepublicapis.API) error {
+	b, err := json.Marshal(api, freePublicAPIOpts, jsontext.Multiline(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return fmt.Errorf("%s: %w", freePublicAPIsPath, err)
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,11 +13,13 @@ import (
 	"testing"
 
 	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
+	"github.com/spf13/afero"
 )
 
-var gamerpower = maintain.FreePublicAPI{
+var gamerpower = freepublicapis.API{
 	ID: 182, Emoji: "🎮", Title: "GamerPower", Methods: 3,
-	Documentation: "https://www.gamerpower.com/api-read",
+	Documentation: url.URL{Scheme: "https", Host: "www.gamerpower.com", Path: "/api-read"},
 }
 
 // config starts go-api-libs/gamerpower in dir with one request, the catalog
@@ -37,7 +40,7 @@ func config(t *testing.T, dir string, updated *int) (Config, *bytes.Buffer) {
 		Name:      "gamerpower",
 		CatalogID: gamerpower.ID,
 		Requests:  []string{"https://www.gamerpower.com/api/giveaways"},
-		Fetch: func(context.Context, int) (maintain.FreePublicAPI, error) {
+		Fetch: func(context.Context, int) (freepublicapis.API, error) {
 			return gamerpower, nil
 		},
 		Update: func(_ context.Context, d string) error {
@@ -80,11 +83,9 @@ func TestNewStartsTheLibrary(t *testing.T) {
 		t.Fatalf("devtool.json: %s, %v", def, err)
 	}
 
-	var entry maintain.FreePublicAPI
-	if b, err := os.ReadFile(filepath.Join(dir, "freepublicapis.json")); err != nil {
-		t.Fatal(err)
-	} else if err := json.Unmarshal(b, &entry); err != nil || entry != gamerpower {
-		t.Fatalf("freepublicapis.json: %+v, %v", entry, err)
+	if entry, ok, err := maintain.LoadFreePublicAPI(afero.NewBasePathFs(afero.NewOsFs(), dir)); err != nil || !ok ||
+		entry != gamerpower {
+		t.Fatalf("freepublicapis.json: %+v, %t, %v", entry, ok, err)
 	}
 
 	var requests []map[string]map[string]string
@@ -190,8 +191,8 @@ func TestNewRefuses(t *testing.T) {
 
 var errFail = errors.New("failing")
 
-func fail(context.Context, int) (maintain.FreePublicAPI, error) {
-	return maintain.FreePublicAPI{}, errFail
+func fail(context.Context, int) (freepublicapis.API, error) {
+	return freepublicapis.API{}, errFail
 }
 
 func mkdir(t *testing.T, dir string) {
