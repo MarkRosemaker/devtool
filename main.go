@@ -104,6 +104,8 @@ func dispatch(ctx context.Context, args []string) error {
 			return selfUpdate(ctx, args[1:])
 		case "update":
 			return update(ctx, args[1:])
+		case "new":
+			return newRepository(ctx, args[1:])
 		case "test":
 			return runTests(ctx, args[1:])
 		case "version":
@@ -168,6 +170,8 @@ func usage(w io.Writer) {
   %[1]s update -commit                 the same, then test, commit and push
   %[1]s update all      -commit --config=PATH  maintain every repository listed
   %[1]s update OWNER/NAME -commit --config=PATH  maintain one of them
+  %[1]s new go-api-libs/NAME -freepublicapis=ID -request URL [-request URL …]
+                                  start an API library, private until published
   %[1]s test                          run the tests and record the coverage
   %[1]s self-update                    update this binary
   %[1]s version                        report which build this is
@@ -181,6 +185,9 @@ flags:
   -private    (no list) this repository is private, where devtool.json
               does not say so yet; it is recorded there
   -check-latest  ask the proxy whether this build is the latest, and fail if not
+  -freepublicapis  (new) the API's ID in freepublicapis.com's catalog
+  -request    (new) a URL to send a GET to and record, once per method;
+              with GITHUB_TOKEN set, new also creates the repository on GitHub
 `, name)
 }
 
