@@ -142,6 +142,10 @@ func ownerOf(file string) (string, bool) {
 }
 
 func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error {
+	if err := checkOldRecordings(repo.Fs()); err != nil {
+		return err
+	}
+
 	before, err := changedPaths(repo)
 	if err != nil {
 		return err
