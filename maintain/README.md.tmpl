@@ -5,8 +5,8 @@
 	newline ending its own line, so a block contributes exactly its content
 	plus one blank line when it renders and exactly nothing when it does
 	not: that is what keeps a skipped section from leaving its blank lines
-	behind. The stamp above is followed by the title, and renderReadme trims
-	the close back to a single newline.
+	behind. The stamp above is followed by the logo, where there is one,
+	then the title, and renderReadme trims the close back to a single newline.
 
 	The badge row is not optional — a repository always has coverage worth
 	showing its owner — so only the badges that need an audience are
@@ -24,6 +24,12 @@
 	badge labelled OpenAPI is claiming. The API's own version lives at
 	.Info.Version and would say something else entirely.
 */ -}}
+{{ with .Logo -}}
+<p align="center">
+  <img alt="{{ .Alt }}" src="{{ .Source }}" width="{{ if .Width }}{{ .Width }}{{ else }}500{{ end }}">
+</p>
+
+{{ end -}}
 # {{ .Title }}
 
 {{ with .OpenAPI -}}
@@ -37,12 +43,6 @@
 {{- if not .Private }} [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE){{ end }}
 {{- with .Badges }} {{ . }}{{ end }}
 
-{{ with .Logo -}}
-<p align="center">
-  <img alt="{{ .Alt }}" src="{{ .Source }}" width="{{ if .Width }}{{ .Width }}{{ else }}500{{ end }}">
-</p>
-
-{{ end -}}
 {{ with .Tagline -}}
 <h3 align="center">{{ . }}</h3>
 
