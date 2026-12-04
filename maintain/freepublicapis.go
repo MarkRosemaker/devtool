@@ -36,10 +36,6 @@ type FreePublicAPI struct {
 	Methods       int    `json:"methods,omitzero"`
 	Health        int    `json:"health,omitzero"`
 	Source        string `json:"source,omitzero"`
-
-	// Fetched is the day devtool last asked the catalog, which the catalog
-	// itself does not say: an entry is kept as a cache until a week after it.
-	Fetched string `json:"fetched,omitzero"`
 }
 
 // LoadFreePublicAPI reads the repository's catalog entry, reporting whether
@@ -73,11 +69,35 @@ var apilibTools = []string{
 // specification from the recorded calls, flatten and compress tidy it, and
 // codegen writes the client. Split, because go generate reads a directive at
 // the start of any line of a source file, string literals included.
-const apilibGenerate = goGenerated + "\n\npackage %s\n\n" +
-	"//go:" + "generate go tool openapi-enrich -trim-examples=20\n" +
-	"//go:" + "generate go tool openapi-flatten\n" +
-	"//go:" + "generate go tool openapi-compress -trim-examples=3\n" +
-	"//go:" + "generate go tool openapi-codegen -client\n"
+var apilibGenerate = goGenerated + "\n\npackage %s\n\n" +
+	"//go:" + "generate " + strings.Join(apilibDirectives, "\n//go:"+"generate ") + "\n"
+
+// apilibDirectives are the commands apilibGenerate runs, in order.
+var apilibDirectives = []string{
+	"go tool openapi-enrich -trim-examples=20",
+	"go tool openapi-flatten",
+	"go tool openapi-compress -trim-examples=3",
+	"go tool openapi-codegen -client",
+}
+
+// directivePrefix starts a go:generate line, split so go generate does not
+// take this file's own source for one.
+const directivePrefix = "//go:" + "generate "
+
+// standardGenerate reports whether a generate.go devtool did not write runs
+// exactly what it would write, so it is devtool's to take over: the API
+// libraries written before it, as package main, which go build refuses.
+func standardGenerate(src []byte) bool {
+	var directives []string
+
+	for line := range strings.SplitSeq(string(src), "\n") {
+		if d, ok := strings.CutPrefix(strings.TrimSpace(line), directivePrefix); ok {
+			directives = append(directives, strings.TrimSpace(d))
+		}
+	}
+
+	return slices.Equal(directives, apilibDirectives)
+}
 
 // FreePublicAPIsTask lays an API library out from its catalog entry, where
 // it is an apilib with a freepublicapis.json:
@@ -126,7 +146,7 @@ func writeFreePublicAPI(ctx context.Context, repo engine.Repo, refresh bool) err
 		}
 	}
 
-	if err := fillOpenAPI(fs, api); err != nil {
+	if err := fillOpenAPI(ctx, fs, api); err != nil {
 		return fmt.Errorf("%s: %w", openAPIPath, err)
 	}
 
@@ -135,7 +155,7 @@ func writeFreePublicAPI(ctx context.Context, repo engine.Repo, refresh bool) err
 
 // fillOpenAPI starts the specification from the catalog entry, or fills in
 // what of it is empty, writing only where something changed.
-func fillOpenAPI(fs afero.Fs, api FreePublicAPI) error {
+func fillOpenAPI(ctx context.Context, fs afero.Fs, api FreePublicAPI) error {
 	doc := &openapi.Document{OpenAPI: "3.1.0"}
 
 	b, err := afero.ReadFile(fs, openAPIPath)
@@ -175,10 +195,13 @@ func fillOpenAPI(fs afero.Fs, api FreePublicAPI) error {
 		doc.ExternalDocs, changed = &openapi.ExternalDocs{Description: "API documentation", URL: u}, true
 	}
 
-	if ops := countOperations(doc); ops < api.Methods {
-		slog.Warn("the specification has fewer operations than freepublicapis.com counts methods: "+
-			"record a call to each in api/interactions.json",
-			"operations", ops, "methods", api.Methods)
+	// Once, as the specification is started: whether every method is ever
+	// recorded is the library's business, and a warning on every run would
+	// be one nobody reads.
+	if b == nil && api.Methods > 0 {
+		slog.WarnContext(ctx, "the specification is started: record a request to each of the API's "+
+			"methods in api/interactions.json, then make generate",
+			"methods", api.Methods)
 	}
 
 	if !changed {
@@ -197,19 +220,6 @@ func fillOpenAPI(fs afero.Fs, api FreePublicAPI) error {
 	return afero.WriteFile(fs, openAPIPath, out, 0o644)
 }
 
-// countOperations is how many operations the specification describes.
-func countOperations(doc *openapi.Document) int {
-	n := 0
-
-	for _, item := range doc.Paths {
-		for range item.Operations {
-			n++
-		}
-	}
-
-	return n
-}
-
 // writeAPILibGenerate writes generate.go where there is none or it is
 // devtool's, and adds the tools it runs to go.mod where they are missing.
 func writeAPILibGenerate(ctx context.Context, repo engine.Repo) error {
@@ -220,7 +230,7 @@ func writeAPILibGenerate(ctx context.Context, repo engine.Repo) error {
 		return err
 	}
 
-	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) {
+	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) && !standardGenerate(existing) {
 		return nil
 	}
 
@@ -289,9 +299,12 @@ func packageName(module string) string {
 	return name
 }
 
-// freePublicAPIMaxAge is how long a catalog entry is kept before it is asked
-// for again: its health moves, but slowly.
-const freePublicAPIMaxAge = 7 * 24 * time.Hour
+// freePublicAPITimeout bounds asking the catalog, so a catalog that hangs
+// does not hang the run.
+var freePublicAPITimeout = 30 * time.Second
+
+// freePublicAPINow is the time a refresh goes by; a test replaces it.
+var freePublicAPINow = time.Now
 
 // fetchFreePublicAPI asks freepublicapis.com for the API with id; a test
 // replaces it.
@@ -309,28 +322,42 @@ var fetchFreePublicAPI = func(ctx context.Context, id int) (FreePublicAPI, error
 	return *api, nil
 }
 
-// fetchedLayout is how [FreePublicAPI.Fetched] writes the day.
-const fetchedLayout = time.DateOnly
+// catalogDay reports whether the API with id is asked for today. Each has
+// its day of the week, so an entry is asked for once a week without a record
+// of when it last was, which would be a commit of its own every week.
+func catalogDay(id int, now time.Time) bool {
+	return (now.Unix()/(24*60*60))%7 == int64(id)%7
+}
 
-// refreshFreePublicAPI asks the catalog for the entry again once it was last
-// fetched a week ago, or never, and writes what it answers with the day it
-// was asked: a week from the asking, not from the last change, so an entry
-// that does not change is not asked for again every run. A catalog that
-// cannot be reached leaves the entry as it is, as a cache.
+// refreshFreePublicAPI asks the catalog for the entry again on its day of
+// the week, and writes what it answers only where the entry changed. A
+// catalog that cannot be reached, or answers with what is not this API's
+// entry, leaves it as it is: it is a cache, and the README's title and
+// badges read it.
 func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api FreePublicAPI) (FreePublicAPI, error) {
-	if fetched, err := time.Parse(fetchedLayout, api.Fetched); err == nil && time.Since(fetched) < freePublicAPIMaxAge {
+	if !catalogDay(api.ID, freePublicAPINow()) {
 		return api, nil
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, freePublicAPITimeout)
+	defer cancel()
+
 	fresh, err := fetchFreePublicAPI(ctx, api.ID)
-	if err != nil {
+
+	switch {
+	case err != nil:
 		slog.WarnContext(ctx, "could not refresh the catalog entry, keeping it as it is",
 			"id", api.ID, "error", err)
 
 		return api, nil
-	}
+	case fresh.ID != api.ID || fresh.Title == "" || fresh.Documentation == "":
+		slog.WarnContext(ctx, "the catalog answered with an entry that is not this API's, keeping it as it is",
+			"id", api.ID, "answered", fresh.ID, "title", fresh.Title, "documentation", fresh.Documentation)
 
-	fresh.Fetched = time.Now().UTC().Format(fetchedLayout)
+		return api, nil
+	case fresh == api:
+		return api, nil
+	}
 
 	b, err := json.Marshal(fresh, jsontext.Multiline(true), jsontext.WithIndent("  "))
 	if err != nil {

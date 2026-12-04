@@ -1,10 +1,13 @@
 package maintain
 
 import (
+	"bytes"
 	"context"
+	"encoding/json/v2"
 	"errors"
 	"go/parser"
 	"go/token"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -242,17 +245,20 @@ func TestReadmeHasTheCatalogBadges(t *testing.T) {
 	}
 }
 
-// fetchedAgo writes the catalog entry as last fetched so long ago, or as
-// never fetched where ago is 0.
-func fetchedAgo(t *testing.T, repo *fakeRepo, ago time.Duration) {
+// onCatalogDay makes today the API's day of the week to be asked for, or
+// the day after it.
+func onCatalogDay(t *testing.T, id int, on bool) {
 	t.Helper()
 
-	entry := gamerpower
-	if ago != 0 {
-		entry = strings.Replace(entry, "\n}", ",\n  \"fetched\": \""+time.Now().UTC().Add(-ago).Format(fetchedLayout)+"\"\n}", 1)
+	day := int64(7*3000 + id%7)
+	if !on {
+		day++
 	}
 
-	writeFile(t, repo.Fs(), freePublicAPIsPath, entry)
+	was := freePublicAPINow
+	freePublicAPINow = func() time.Time { return time.Unix(day*24*60*60+3600, 0) }
+
+	t.Cleanup(func() { freePublicAPINow = was })
 }
 
 // fetching replaces what freepublicapis.com answers, counting the calls.
@@ -265,8 +271,8 @@ func fetching(t *testing.T, answer FreePublicAPI, err error) *int {
 	fetchFreePublicAPI = func(_ context.Context, id int) (FreePublicAPI, error) {
 		calls++
 
-		if id != answer.ID {
-			t.Errorf("asked for %d, want %d", id, answer.ID)
+		if id != 182 {
+			t.Errorf("asked for %d, want gamerpower's 182", id)
 		}
 
 		return answer, err
@@ -277,58 +283,70 @@ func fetching(t *testing.T, answer FreePublicAPI, err error) *int {
 	return &calls
 }
 
-// A maintained run asks the catalog again for an entry fetched a week ago or
-// never, and writes what it answers with the day it asked, indented as the
-// entries are. The same entry is then not asked for again on the next run,
-// though nothing in it changed.
-func TestFreePublicAPIsRefreshesAWeekOldEntry(t *testing.T) {
-	for name, ago := range map[string]time.Duration{"a week ago": 8 * 24 * time.Hour, "never": 0} {
-		t.Run(name, func(t *testing.T) {
-			repo := apilibRepo(t, true)
-			fetchedAgo(t, repo, ago)
+func runRefresh(t *testing.T, repo *fakeRepo) {
+	t.Helper()
 
-			api, _, _ := LoadFreePublicAPI(repo.Fs())
-			api.Fetched = ""
-			calls := fetching(t, api, nil)
-
-			for range 2 {
-				if err := FreePublicAPIsTask(repo, true).Run(t.Context()); err != nil {
-					t.Fatal(err)
-				}
-			}
-
-			got := readFile(t, repo.Fs(), freePublicAPIsPath)
-			today := time.Now().UTC().Format(fetchedLayout)
-
-			if *calls != 1 || !strings.Contains(got, "\n  \"health\": 95,\n") || !strings.Contains(got, `"fetched": "`+today+`"`) {
-				t.Errorf("asked %d times, want once, and the entry reads:\n%s", *calls, got)
-			}
-		})
+	if err := FreePublicAPIsTask(repo, true).Run(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }
 
-// An entry fetched within the week, a local run, and a catalog that cannot
-// be reached all leave the entry as it is.
+// On its day of the week a maintained run asks the catalog again, and writes
+// what changed, indented as the entries are.
+func TestFreePublicAPIsRefreshesOnItsDay(t *testing.T) {
+	repo := apilibRepo(t, true)
+	onCatalogDay(t, 182, true)
+
+	api, _, _ := LoadFreePublicAPI(repo.Fs())
+	api.Health = 61
+	calls := fetching(t, api, nil)
+
+	runRefresh(t, repo)
+
+	got := readFile(t, repo.Fs(), freePublicAPIsPath)
+	if *calls != 1 || !strings.Contains(got, "\n  \"health\": 61,\n") {
+		t.Errorf("asked %d times, and the entry reads:\n%s", *calls, got)
+	}
+}
+
+// Another day, a local run, an unchanged answer, a catalog that cannot be
+// reached, and an answer that is not this API's entry all leave the entry as
+// it is, so there is nothing to commit.
 func TestFreePublicAPIsKeepsTheEntry(t *testing.T) {
+	entry := func(change func(*FreePublicAPI)) FreePublicAPI {
+		api := FreePublicAPI{}
+		if err := json.Unmarshal([]byte(gamerpower), &api); err != nil {
+			t.Fatal(err)
+		}
+
+		change(&api)
+
+		return api
+	}
+
+	same := func(*FreePublicAPI) {}
+	healthier := func(a *FreePublicAPI) { a.Health = 99 }
+
 	for _, tc := range []struct {
 		name      string
-		ago       time.Duration
+		day       bool
 		refresh   bool
+		answer    FreePublicAPI
 		err       error
 		wantCalls int
 	}{
-		{"fetched within the week", 6 * 24 * time.Hour, true, nil, 0},
-		{"a local run", 30 * 24 * time.Hour, false, nil, 0},
-		{"the catalog unreachable", 30 * 24 * time.Hour, true, errors.New("offline"), 1},
+		{"another day", false, true, entry(healthier), nil, 0},
+		{"a local run", true, false, entry(healthier), nil, 0},
+		{"unchanged", true, true, entry(same), nil, 1},
+		{"the catalog unreachable", true, true, FreePublicAPI{}, errors.New("offline"), 1},
+		{"another API's entry", true, true, entry(func(a *FreePublicAPI) { a.ID = 7 }), nil, 1},
+		{"no title", true, true, entry(func(a *FreePublicAPI) { a.Title = "" }), nil, 1},
+		{"no documentation", true, true, entry(func(a *FreePublicAPI) { a.Documentation = "" }), nil, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := apilibRepo(t, true)
-			fetchedAgo(t, repo, tc.ago)
-			before := readFile(t, repo.Fs(), freePublicAPIsPath)
-
-			api, _, _ := LoadFreePublicAPI(repo.Fs())
-			api.Health = 1
-			calls := fetching(t, api, tc.err)
+			onCatalogDay(t, 182, tc.day)
+			calls := fetching(t, tc.answer, tc.err)
 
 			if err := FreePublicAPIsTask(repo, tc.refresh).Run(t.Context()); err != nil {
 				t.Fatal(err)
@@ -338,10 +356,116 @@ func TestFreePublicAPIsKeepsTheEntry(t *testing.T) {
 				t.Errorf("asked %d times, want %d", *calls, tc.wantCalls)
 			}
 
-			if got := readFile(t, repo.Fs(), freePublicAPIsPath); got != before {
+			if got := readFile(t, repo.Fs(), freePublicAPIsPath); got != gamerpower {
 				t.Errorf("the entry was rewritten:\n%s", got)
 			}
 		})
+	}
+}
+
+// A catalog that hangs is given up on, and the entry kept, rather than
+// hanging the run.
+func TestFreePublicAPIsGivesUpOnAHangingCatalog(t *testing.T) {
+	repo := apilibRepo(t, true)
+	onCatalogDay(t, 182, true)
+
+	was, wasTimeout := fetchFreePublicAPI, freePublicAPITimeout
+	freePublicAPITimeout = 10 * time.Millisecond
+	fetchFreePublicAPI = func(ctx context.Context, _ int) (FreePublicAPI, error) {
+		<-ctx.Done()
+
+		return FreePublicAPI{}, ctx.Err()
+	}
+
+	t.Cleanup(func() { fetchFreePublicAPI, freePublicAPITimeout = was, wasTimeout })
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		runRefresh(t, repo)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the run hung on the catalog")
+	}
+
+	if got := readFile(t, repo.Fs(), freePublicAPIsPath); got != gamerpower {
+		t.Errorf("the entry was rewritten:\n%s", got)
+	}
+}
+
+// Every API is asked for on exactly one day of the week.
+func TestCatalogDay(t *testing.T) {
+	for _, id := range []int{0, 1, 182, 349} {
+		days := 0
+
+		for d := range 7 {
+			if catalogDay(id, time.Unix(int64(7*3000+d)*24*60*60+3600, 0)) {
+				days++
+			}
+		}
+
+		if days != 1 {
+			t.Errorf("API %d is asked for on %d days of the week", id, days)
+		}
+	}
+}
+
+// A generate.go written before devtool wrote them, as package main, which go
+// build refuses, is taken over where it runs exactly the four tools. One that
+// runs anything else stays the repository's.
+func TestFreePublicAPIsTakesOverAStandardGenerate(t *testing.T) {
+	const legacy = "package main\n\n" +
+		directivePrefix + "go tool openapi-enrich -trim-examples=20\n" +
+		directivePrefix + "go tool openapi-flatten\n" +
+		directivePrefix + "go tool openapi-compress -trim-examples=3\n" +
+		directivePrefix + "go tool openapi-codegen -client\n"
+
+	repo := apilibRepo(t, true)
+	writeFile(t, repo.Fs(), "generate.go", legacy)
+	runFreePublicAPIs(t, repo)
+
+	if got := readFile(t, repo.Fs(), "generate.go"); !strings.HasPrefix(got, goGenerated) || !strings.Contains(got, "package secedgar\n") {
+		t.Errorf("a standard generate.go was not taken over:\n%s", got)
+	}
+
+	own := legacy + directivePrefix + "go run ./cmd/extra\n"
+
+	repo = apilibRepo(t, true)
+	writeFile(t, repo.Fs(), "generate.go", own)
+	runFreePublicAPIs(t, repo)
+
+	if got := readFile(t, repo.Fs(), "generate.go"); got != own {
+		t.Errorf("a generate.go running more was taken over:\n%s", got)
+	}
+}
+
+// The specification's missing operations are warned of once, as it is
+// started, and not on every run after.
+func TestFreePublicAPIsWarnsOnceOfTheMethods(t *testing.T) {
+	var logged bytes.Buffer
+
+	was := slog.Default()
+
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(was) })
+
+	repo := apilibRepo(t, true)
+	runFreePublicAPIs(t, repo)
+
+	if !strings.Contains(logged.String(), "record a request to each") {
+		t.Errorf("no warning as the specification was started:\n%s", logged.String())
+	}
+
+	logged.Reset()
+	runFreePublicAPIs(t, repo)
+
+	if logged.Len() != 0 {
+		t.Errorf("warned again:\n%s", logged.String())
 	}
 }
 

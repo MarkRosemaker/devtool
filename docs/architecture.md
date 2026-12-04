@@ -329,25 +329,28 @@ specification for its badge:
   link as `externalDocs`. Where it exists, only what is empty is filled in,
   and it is written only where something was. `openapi-enrich` owns the rest:
   it builds the paths from the calls `api/interactions.json` records, and
-  rewrites the file every `make generate`. A run warns where the
-  specification has fewer operations than the catalog counts methods.
+  rewrites the file every `make generate`. The run that starts it warns
+  that each of the catalog's methods wants a request recorded, once.
 - **`generate.go`:** runs `openapi-enrich`, `openapi-flatten`,
   `openapi-compress` and `openapi-codegen -client`, in the library's own
   package, since a `package main` without `main` fails `go build ./...`. The
   four tools are added to `go.mod` as `go tool` dependencies where they are
-  missing. A `generate.go` without devtool's marker is the repository's own,
-  as `go-api-libs/proton` builds its specification otherwise, and it and its
+  missing. A `generate.go` without devtool's marker that runs exactly those
+  four is taken over, as the libraries written as `package main` before
+  devtool wrote them are. Any other is the repository's own, as
+  `go-api-libs/proton` builds its specification otherwise, and it and its
   `go.mod` are left alone.
 
 The README of such a library is titled with the entry's emoji and title,
 and carries two badges more: Official Documentation, linked to the entry's
 documentation, and API Health, coloured on the coverage badge's scale. The
-entry is a cache, read without the network. It records the day devtool last
-asked the catalog as `fetched`, and a maintained run asks again a week after
-that, or where it was never asked, writing the answer with the new day. A
-week from the asking rather than from the last change, so an entry that does
-not change is not asked for every run; a catalog that cannot be reached
-leaves it as it is.
+entry is a cache, read without the network. A maintained run
+(`RefreshCatalog`) asks the catalog for it again on the API's day of the
+week, its ID modulo 7, so once a week without a record of when it last did,
+which would be a commit of its own. The answer is written only where the
+entry changed. A catalog that does not answer within 30 seconds, or answers
+with another API's entry or one without a title or documentation link,
+leaves the entry as it is.
 
 The skeleton describes no operations, which an OpenAPI document must, until
 `make generate` has run. The README takes such a document beside a
