@@ -42,6 +42,10 @@ type UpdateOptions struct {
 	// CheckLatest moves the pins to the latest releases, which needs the
 	// network: a maintained run, or a local one asked to.
 	CheckLatest bool
+
+	// RefreshCatalog asks freepublicapis.com again for an API library's
+	// catalog entry on its day of the week: a maintained run.
+	RefreshCatalog bool
 }
 
 // UpdateTask returns the one task that brings everything devtool owns up to
@@ -71,6 +75,9 @@ func UpdateTask(repo engine.Repo, opts UpdateOptions) engine.Task {
 var owners = []struct{ path, part string }{
 	{DefinitionPath, "definition"},
 	{licensePath, "license"},
+	{freePublicAPIsPath, "freepublicapis"},
+	{openAPIPath, "freepublicapis"},
+	{"generate.go", "freepublicapis"},
 	{readmePath, "readme"},
 	{readmeDir + "/", "readme"},
 	{roadmapPath, "roadmap"},
@@ -178,6 +185,8 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 // generators are the files devtool owns, in the order they have to be
 // written:
 //
+//   - An API library's specification from its catalog entry before the README,
+//     whose OpenAPI badge reads it.
 //   - A web app's smoke test before the Makefile, whose smoke target runs it.
 //   - The licence, README and Makefile first, so a repository is licensed,
 //     documented and buildable even if a later generator fails — and so the
@@ -198,6 +207,7 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 func generators(repo engine.Repo, opts UpdateOptions) []engine.Task {
 	return []engine.Task{
 		LicenseTask(repo, opts.Holder),
+		FreePublicAPIsTask(repo, opts.RefreshCatalog),
 		ReadmeTask(repo, opts.Coverage),
 		RoadmapTask(repo),
 		SmokeTask(repo),
