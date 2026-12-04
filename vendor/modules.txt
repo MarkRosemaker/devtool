@@ -13,13 +13,13 @@ github.com/MarkRosemaker/devtool-engine/selfupdate
 # github.com/MarkRosemaker/errpath v0.0.0-20261204161426-8a020848f27e
 ## explicit; go 1.23.2
 github.com/MarkRosemaker/errpath
-# github.com/MarkRosemaker/ghrepo v0.0.0-20261204161440-bea1cc5e8bb8
+# github.com/MarkRosemaker/ghrepo v0.0.0-20261204230222-eb9d5a463dcd
 ## explicit; go 1.26.0
 github.com/MarkRosemaker/ghrepo
 # github.com/MarkRosemaker/golangci-json v0.0.0-20261204161532-7804f6e98fca
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/golangci-json
-# github.com/MarkRosemaker/gorepo v0.0.0-20261204161949-137c8f83aa8a
+# github.com/MarkRosemaker/gorepo v0.0.0-20261204230433-81b72d26f9ec
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261204161427-cf0ccbe8a6a1
@@ -128,7 +128,7 @@ github.com/fsnotify/fsnotify/internal
 # github.com/go-api-libs/api v0.0.0-20261204161558-d25359987a8e
 ## explicit; go 1.27
 github.com/go-api-libs/api
-# github.com/go-api-libs/freepublicapis v0.0.0-20261204221448-d4e05b61b72a
+# github.com/go-api-libs/freepublicapis v0.0.0-20261204230923-1526a878ff9f
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261204161426-6197b1a356ee
@@ -306,7 +306,7 @@ github.com/subosito/gotenv
 # go.yaml.in/yaml/v3 v3.0.6
 ## explicit; go 1.16
 go.yaml.in/yaml/v3
-# golang.org/x/crypto v0.59.0
+# golang.org/x/crypto v0.60.0
 ## explicit; go 1.26.0
 golang.org/x/crypto/argon2
 golang.org/x/crypto/blake2b

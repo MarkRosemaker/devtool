@@ -4,14 +4,14 @@ go 1.27.0
 
 require (
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261204161455-adb167dd22bc
-	github.com/MarkRosemaker/ghrepo v0.0.0-20261204161440-bea1cc5e8bb8
+	github.com/MarkRosemaker/ghrepo v0.0.0-20261204230222-eb9d5a463dcd
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261204161532-7804f6e98fca
-	github.com/MarkRosemaker/gorepo v0.0.0-20261204161949-137c8f83aa8a
+	github.com/MarkRosemaker/gorepo v0.0.0-20261204230433-81b72d26f9ec
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261204161427-cf0ccbe8a6a1
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261204161428-cf407c45971b
 	github.com/MarkRosemaker/openapi v0.0.0-20261204220643-58d7e24581d6
 	github.com/MarkRosemaker/ordmap v0.0.0-20261204220606-8f7f72589055
-	github.com/go-api-libs/freepublicapis v0.0.0-20261204221448-d4e05b61b72a
+	github.com/go-api-libs/freepublicapis v0.0.0-20261204230923-1526a878ff9f
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.15.0
 	github.com/google/go-github/v80 v80.0.0
@@ -57,7 +57,7 @@ require (
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/exp v0.0.0-20261204195416-b0c589a68986 // indirect
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
