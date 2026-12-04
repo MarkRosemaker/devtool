@@ -27,11 +27,6 @@ import (
 // catalog, which says what the API is.
 const freePublicAPIsPath = "freepublicapis.json"
 
-// FreePublicAPI is an API as freepublicapis.com's catalog has it.
-//
-// Deprecated: Use [freepublicapis.API], which the catalog's own client answers with.
-type FreePublicAPI = freepublicapis.API
-
 // freePublicAPIOpts read and write a catalog entry, its documentation link as the string it is written as.
 var freePublicAPIOpts = json.JoinOptions(
 	json.WithMarshalers(json.MarshalToFunc(jsonutil.URLMarshal)),
