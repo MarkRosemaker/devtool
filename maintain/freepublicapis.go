@@ -314,12 +314,21 @@ var fetchFreePublicAPI = func(ctx context.Context, id int) (FreePublicAPI, error
 		return FreePublicAPI{}, err
 	}
 
-	api, err := freepublicapis.GetAPI[FreePublicAPI](ctx, c, id)
+	api, err := c.GetAPI(ctx, id)
 	if err != nil {
 		return FreePublicAPI{}, err
 	}
 
-	return *api, nil
+	return FreePublicAPI{
+		ID:            api.ID,
+		Emoji:         api.Emoji,
+		Title:         api.Title,
+		Description:   api.Description,
+		Documentation: api.Documentation.String(),
+		Methods:       api.Methods,
+		Health:        api.Health,
+		Source:        api.Source,
+	}, nil
 }
 
 // catalogDay reports whether the API with id is asked for today. Each has
