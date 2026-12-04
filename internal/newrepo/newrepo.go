@@ -19,6 +19,7 @@ import (
 
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/ghrepo"
+	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
 	"github.com/google/go-github/v80/github"
 	"github.com/spf13/afero"
 )
@@ -59,7 +60,7 @@ type Config struct {
 
 	// Fetch asks the catalog for the entry, and Update lays the repository
 	// out once its specification files are written: a test replaces them.
-	Fetch  func(ctx context.Context, id int) (maintain.FreePublicAPI, error)
+	Fetch  func(ctx context.Context, id int) (freepublicapis.API, error)
 	Update func(ctx context.Context, dir string) error
 
 	// Out is told what was done and what is next.
@@ -188,7 +189,7 @@ type interaction struct {
 
 // writeSpecification writes what devtool lays the repository out from: the
 // module, devtool.json, the catalog entry and the requests to record.
-func writeSpecification(ctx context.Context, dir string, fsys afero.Fs, cfg Config, api maintain.FreePublicAPI) error {
+func writeSpecification(ctx context.Context, dir string, fsys afero.Fs, cfg Config, api freepublicapis.API) error {
 	if err := run(ctx, dir, "go", "mod", "init", "github.com/"+cfg.Owner+"/"+cfg.Name); err != nil {
 		return err
 	}
@@ -251,7 +252,7 @@ func run(ctx context.Context, dir, name string, args ...string) error {
 }
 
 // tell says what was started and what is next.
-func tell(cfg Config, dir string, api maintain.FreePublicAPI) {
+func tell(cfg Config, dir string, api freepublicapis.API) {
 	w := cfg.Out
 
 	//nolint:errcheck
