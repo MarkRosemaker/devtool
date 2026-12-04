@@ -23,7 +23,7 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | `release <level>`, `release upload-assets` | To take | [Releases](#releases) |
 | `apply-version-upgrades` | To take | [Upgrades between devtool versions](#upgrades-between-devtool-versions) |
 | `gomod update` (`gomod_update.go`, `internal/version/`) | To take | [A floor for the go directive](#a-floor-for-the-go-directive) |
-| `init`, `new <name>`, `repository` | To take | [Starting a repository](#starting-a-repository) |
+| `init`, `new <name>`, `repository` | To take, beyond API libraries | [Starting a repository](#starting-a-repository) |
 | `github` | To take | [GitHub repository settings](#github-repository-settings) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
 | `validate` | To take, smaller | [Validating devtool.json](#validating-devtooljson) |
@@ -469,129 +469,22 @@ The other two constants in `internal/version/versions.go` need nothing:
 
 `internal/cmd/new.go`, `internal/cmd/init.go` and `internal/cmd/repository.go`.
 
-### What the legacy commands do
+`devtool new` starts API libraries under `go-api-libs` only (see
+`internal/newrepo`). What is left is every other repository:
 
-`new <name>` validates the name (lower-case letters and dashes, runs of dashes
-collapsed, at most 45 characters), refuses to run inside another git
-repository or over an existing directory, creates the directory, changes into
-it, and runs `init`. `init` runs three steps — ask the user to fill in
-`info.yaml`, `git init`, `go mod init` — and then the whole `update` sequence.
+- **Any owner and kind:** `devtool new MarkRosemaker/markdown-lint`, with
+  `-kind` where the kind cannot be inferred from an empty directory, which
+  it rarely can. The catalog ID and the requests are then optional and
+  `apilib`-only. An owner other than `go-api-libs` needs telling apart as a
+  user or an organisation, which `ghrepo` cannot do yet; `config.json` knows.
+- **Repository settings:** applied on creation, once
+  [GitHub repository settings](#github-repository-settings) exist.
+- **The portfolio:** `new` should not edit `portfolio`'s `config.json`, since
+  its owner adds repositories through patchpal, but it can print the line to
+  send: `/run MarkRosemaker/markdown-lint`.
 
-### What devtool already does
-
-A maintained run already bootstraps: `RunOne` on a repository with no
-`go.mod` runs `go mod init`, commits and pushes, and the next run writes the
-`Makefile`, `LICENSE` and `AGENTS.md`. That is a server-side, after-the-fact
-start. What is missing is the local, one-command start — `devtool new
-markdown-lint` in `~/go/src/github.com/MarkRosemaker/` and a repository that
-passes `make ci` a second later.
-
-### Shape
-
-```
-devtool new MarkRosemaker/markdown-lint              # kind inferred as now
-devtool new go-api-libs/weather -kind=apilib
-devtool new MarkRosemaker/markdown-lint -github      # also create it on GitHub, private
-```
-
-The owner is required: the module path, the README, the license holder line
-and whether the repository is an organisation's all depend on it, and
-guessing it from the working directory is the kind of guess `devtool.json`'s
-`kind` was introduced to stop.
-
-```go
-// newRepository creates and initialises a repository in ./name.
-func newRepository(ctx context.Context, owner, name string, kind maintain.Kind) error {
-	if err := validName(name); err != nil {
-		return err
-	}
-
-	if _, err := os.Stat(name); !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("%s already exists", name)
-	}
-
-	if inGitRepository(".") {
-		return errors.New("refusing to create a repository inside another one")
-	}
-
-	if err := os.Mkdir(name, 0o755); err != nil {
-		return err
-	}
-
-	steps := [][]string{
-		{"git", "init", "--initial-branch=main"},
-		{"go", "mod", "init", "github.com/" + owner + "/" + name},
-	}
-	for _, s := range steps {
-		cmd := exec.CommandContext(ctx, s[0], s[1:]...)
-		cmd.Dir = name
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("%s: %w\n%s", strings.Join(s, " "), err, out)
-		}
-	}
-
-	// devtool.json first, with the kind, so the generators read it rather
-	// than infer it from an empty directory.
-	def := maintain.Definition{Kind: kind}
-	if err := maintain.SaveDefinition(afero.NewBasePathFs(afero.NewOsFs(), name), def); err != nil {
-		return err
-	}
-
-	// Then exactly what "devtool update" does in a repository you stand in.
-	return local.Run(ctx, local.Options{Dir: name /* … */})
-}
-
-var (
-	reSlug   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	maxSlugN = 45
-)
-
-func validName(name string) error {
-	switch {
-	case len(name) > maxSlugN:
-		return fmt.Errorf("%q is %d characters too long", name, len(name)-maxSlugN)
-	case !reSlug.MatchString(name):
-		return fmt.Errorf("%q is not lower-case words joined by single dashes", name)
-	}
-
-	return nil
-}
-```
-
-The legacy pattern `^[a-z-]+$` rejected digits, which rules out names this
-portfolio already has (`json2yaml`, `yaml2json`, `oauth2local`), and accepted
-a leading or trailing dash. The pattern above fixes both.
-
-`local.Options` has no directory today — `internal/local` works on the
-repository you are standing in. Either `os.Chdir` as the legacy command did,
-or give `local.Run` a directory, which is cleaner and testable.
-
-### -github
-
-Creating the repository on GitHub, private by default, with the
-[repository settings](#github-repository-settings) applied, its description
-from `devtool.json`, and `origin` pointed at it. `ghrepo` has no create call
-today; that belongs there, as `Service.CreateRepository(ctx, owner, name,
-private bool)`, using the organisation endpoint where `config.json` says the
-owner is one.
-
-### And then the portfolio
-
-A new repository is not maintained until `portfolio`'s `config.json` names
-it. `new` should not edit that file — its owner adds repositories through
-patchpal — but it can print the line to send:
-
-```
-created MarkRosemaker/markdown-lint
-add it to the portfolio with:  /run MarkRosemaker/markdown-lint
-```
-
-### Not to take
-
-The interactive `info.yaml` questionnaire (`internal/repo/ask_user.go`,
-`library/ask_user.go`, `service/ask_user.go`). Everything it asked — team,
-service tier, library subtype — belonged to the previous organisation, and
-what devtool needs is one flag, `-kind`.
+The interactive `info.yaml` questionnaire is not to take: what it asked
+belonged to the previous organisation.
 
 ---
 

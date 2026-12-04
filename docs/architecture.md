@@ -357,6 +357,19 @@ The skeleton describes no operations, which an OpenAPI document must, until
 `freepublicapis.json` for one not built yet, with no badge, where any other
 invalid document stops the run.
 
+`devtool new go-api-libs/NAME -freepublicapis=ID -request URL …`
+(`internal/newrepo`) starts such a library where the clones are kept: at
+`./NAME` in a directory named `go-api-libs`, at `./go-api-libs/NAME`
+elsewhere, never over an existing directory or inside a git repository. It
+asks the catalog for the entry, refusing an ID it has no entry for, then
+creates the directory as a git repository on `main` with `origin` set and,
+where `GITHUB_TOKEN` is set, the repository on GitHub, private. It writes
+`go.mod`, `devtool.json` (`apilib`, private), `freepublicapis.json` and
+`api/interactions.json` with a GET for each request, and lays the rest out
+as `devtool update` does. With `-commit` it makes the first commit, pushed
+where the repository is on GitHub. It warns where fewer requests were given
+than the catalog counts methods; `make generate` is next.
+
 ## Versions, and how a stale build does damage
 
 Each repository's `devtool.json` records the newest devtool build known to

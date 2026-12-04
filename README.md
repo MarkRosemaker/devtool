@@ -12,7 +12,8 @@ dependencies and the pinned tools, formats and lints, and commits each kind of c
 so the history stays readable.
 
 Run it in a repository to rebuild that one's generated files, or give it a list
-to maintain every repository on it unattended. The machinery underneath is
+to maintain every repository on it unattended. `devtool new` starts an API
+library under go-api-libs from its freepublicapis.com entry. The machinery underneath is
 [devtool-engine](https://github.com/MarkRosemaker/devtool-engine); what is here
 is one owner's taste.
 

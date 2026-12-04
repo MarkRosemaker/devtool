@@ -339,10 +339,7 @@ func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api FreePublicA
 		return api, nil
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, freePublicAPITimeout)
-	defer cancel()
-
-	fresh, err := fetchFreePublicAPI(ctx, api.ID)
+	fresh, err := FetchFreePublicAPI(ctx, api.ID)
 
 	switch {
 	case err != nil:
@@ -359,10 +356,25 @@ func refreshFreePublicAPI(ctx context.Context, repo engine.Repo, api FreePublicA
 		return api, nil
 	}
 
-	b, err := json.Marshal(fresh, jsontext.Multiline(true), jsontext.WithIndent("  "))
+	return fresh, SaveFreePublicAPI(repo.Fs(), fresh)
+}
+
+// FetchFreePublicAPI asks freepublicapis.com for the API with id, giving up
+// on a catalog that does not answer within freePublicAPITimeout.
+func FetchFreePublicAPI(ctx context.Context, id int) (FreePublicAPI, error) {
+	ctx, cancel := context.WithTimeout(ctx, freePublicAPITimeout)
+	defer cancel()
+
+	return fetchFreePublicAPI(ctx, id)
+}
+
+// SaveFreePublicAPI writes the catalog entry to freepublicapis.json, indented
+// as the entries are kept.
+func SaveFreePublicAPI(fs afero.Fs, api FreePublicAPI) error {
+	b, err := json.Marshal(api, jsontext.Multiline(true), jsontext.WithIndent("  "))
 	if err != nil {
-		return api, err
+		return fmt.Errorf("%s: %w", freePublicAPIsPath, err)
 	}
 
-	return fresh, afero.WriteFile(repo.Fs(), freePublicAPIsPath, b, 0o644)
+	return afero.WriteFile(fs, freePublicAPIsPath, b, 0o644)
 }

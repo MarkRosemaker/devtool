@@ -1,0 +1,211 @@
+package newrepo
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/MarkRosemaker/devtool/maintain"
+)
+
+var gamerpower = maintain.FreePublicAPI{
+	ID: 182, Emoji: "🎮", Title: "GamerPower", Methods: 3,
+	Documentation: "https://www.gamerpower.com/api-read",
+}
+
+// config starts go-api-libs/gamerpower in dir with one request, the catalog
+// and the layout replaced, and what the layout was asked for counted.
+func config(t *testing.T, dir string, updated *int) (Config, *bytes.Buffer) {
+	t.Helper()
+
+	t.Setenv("GIT_AUTHOR_NAME", "test")
+	t.Setenv("GIT_AUTHOR_EMAIL", "test@example.com")
+	t.Setenv("GIT_COMMITTER_NAME", "test")
+	t.Setenv("GIT_COMMITTER_EMAIL", "test@example.com")
+
+	var out bytes.Buffer
+
+	return Config{
+		Dir:       dir,
+		Owner:     Owner,
+		Name:      "gamerpower",
+		CatalogID: gamerpower.ID,
+		Requests:  []string{"https://www.gamerpower.com/api/giveaways"},
+		Fetch: func(context.Context, int) (maintain.FreePublicAPI, error) {
+			return gamerpower, nil
+		},
+		Update: func(_ context.Context, d string) error {
+			if _, err := os.Stat(filepath.Join(d, "go.mod")); err != nil {
+				t.Errorf("laid out before go.mod was written: %v", err)
+			}
+
+			*updated++
+
+			return nil
+		},
+		Out: &out,
+	}, &out
+}
+
+func TestNewStartsTheLibrary(t *testing.T) {
+	updated := 0
+	cfg, out := config(t, t.TempDir(), &updated)
+
+	dir, err := New(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := filepath.Join(cfg.Dir, Owner, "gamerpower"); dir != want {
+		t.Fatalf("started in %s, want %s", dir, want)
+	}
+
+	if updated != 1 {
+		t.Fatalf("laid out %d times, want once", updated)
+	}
+
+	gomod, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil || !strings.Contains(string(gomod), "module github.com/go-api-libs/gamerpower\n") {
+		t.Fatalf("go.mod: %q, %v", gomod, err)
+	}
+
+	def, err := os.ReadFile(filepath.Join(dir, "devtool.json"))
+	if err != nil || !strings.Contains(string(def), `"apilib"`) || !strings.Contains(string(def), `"private": true`) {
+		t.Fatalf("devtool.json: %s, %v", def, err)
+	}
+
+	var entry maintain.FreePublicAPI
+	if b, err := os.ReadFile(filepath.Join(dir, "freepublicapis.json")); err != nil {
+		t.Fatal(err)
+	} else if err := json.Unmarshal(b, &entry); err != nil || entry != gamerpower {
+		t.Fatalf("freepublicapis.json: %+v, %v", entry, err)
+	}
+
+	var requests []map[string]map[string]string
+	if b, err := os.ReadFile(filepath.Join(dir, "api", "interactions.json")); err != nil {
+		t.Fatal(err)
+	} else if err := json.Unmarshal(b, &requests); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(requests) != 1 || requests[0]["request"]["method"] != "GET" ||
+		requests[0]["request"]["url"] != cfg.Requests[0] {
+		t.Fatalf("interactions.json: %v", requests)
+	}
+
+	remote, err := exec.CommandContext(t.Context(), "git", "-C", dir, "remote", "get-url", "origin").Output()
+	if err != nil || strings.TrimSpace(string(remote)) != "https://github.com/go-api-libs/gamerpower.git" {
+		t.Fatalf("origin: %q, %v", remote, err)
+	}
+
+	if _, err := exec.CommandContext(t.Context(), "git", "-C", dir, "rev-parse", "HEAD").Output(); err == nil {
+		t.Fatal("committed without -commit")
+	}
+
+	for _, want := range []string{"3 methods and 1 requests", "not on GitHub yet", "make generate"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestNewInTheOwnersDirectory(t *testing.T) {
+	updated := 0
+	cfg, _ := config(t, filepath.Join(t.TempDir(), Owner), &updated)
+
+	if err := os.Mkdir(cfg.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	dir, err := New(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := filepath.Join(cfg.Dir, "gamerpower"); dir != want {
+		t.Fatalf("started in %s, want %s", dir, want)
+	}
+}
+
+func TestNewCommits(t *testing.T) {
+	updated := 0
+	cfg, out := config(t, t.TempDir(), &updated)
+	cfg.Commit = true
+	cfg.Requests = append(cfg.Requests, "https://a/1", "https://a/2")
+
+	dir, err := New(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := exec.CommandContext(t.Context(), "git", "-C", dir, "ls-files").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(files), "freepublicapis.json") {
+		t.Fatalf("first commit lacks the catalog entry:\n%s", files)
+	}
+
+	if strings.Contains(out.String(), "methods and") {
+		t.Errorf("warned of missing requests where every method has one:\n%s", out)
+	}
+}
+
+func TestNewRefuses(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(*Config)
+		want   string
+	}{
+		"another owner":  {func(c *Config) { c.Owner = "MarkRosemaker" }, "under go-api-libs"},
+		"upper case":     {func(c *Config) { c.Name = "GamerPower" }, "no repository name"},
+		"double dash":    {func(c *Config) { c.Name = "gamer--power" }, "no repository name"},
+		"too long":       {func(c *Config) { c.Name = strings.Repeat("a", maxName+1) }, "longer than"},
+		"no catalog ID":  {func(c *Config) { c.CatalogID = 0 }, "-freepublicapis"},
+		"no URL":         {func(c *Config) { c.Requests = []string{"giveaways"} }, "no URL"},
+		"catalog fails":  {func(c *Config) { c.Fetch = fail }, "asking freepublicapis.com"},
+		"another entry":  {func(c *Config) { c.CatalogID = 7 }, "has no API 7"},
+		"existing":       {func(c *Config) { mkdir(t, filepath.Join(c.Dir, Owner, c.Name)) }, "already exists"},
+		"inside git":     {func(c *Config) { gitInit(t, c.Dir) }, "inside another"},
+		"layout failing": {func(c *Config) { c.Update = func(context.Context, string) error { return errFail } }, "laying out"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			updated := 0
+			cfg, _ := config(t, t.TempDir(), &updated)
+			tc.change(&cfg)
+
+			_, err := New(t.Context(), cfg)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want an error with %q", err, tc.want)
+			}
+		})
+	}
+}
+
+var errFail = errors.New("failing")
+
+func fail(context.Context, int) (maintain.FreePublicAPI, error) {
+	return maintain.FreePublicAPI{}, errFail
+}
+
+func mkdir(t *testing.T, dir string) {
+	t.Helper()
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func gitInit(t *testing.T, dir string) {
+	t.Helper()
+
+	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
