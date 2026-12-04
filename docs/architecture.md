@@ -357,6 +357,13 @@ The skeleton describes no operations, which an OpenAPI document must, until
 `freepublicapis.json` for one not built yet, with no badge, where any other
 invalid document stops the run.
 
+A repository still holding go-vcr cassettes, YAML files that start with
+`version:` and then `interactions:`, outside `vendor/` and `node_modules/`,
+fails `devtool update` before anything is written: nothing reads them any
+more, so `make generate` would build the specification without the calls
+they record. The error names each one, and the fix is moving the calls into
+`api/interactions.json`.
+
 `devtool new go-api-libs/NAME -freepublicapis=ID -request URL …`
 (`internal/newrepo`) starts such a library where the clones are kept: at
 `./NAME` in a directory named `go-api-libs`, at `./go-api-libs/NAME`
