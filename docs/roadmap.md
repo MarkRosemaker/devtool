@@ -13,11 +13,11 @@ Windows too; what is missing there is stopping the server when the test
 binary ends, which a shell waiting on a pipe does elsewhere (a job object
 would), and running it unprivileged where the test is an administrator.
 
-## Coverage before a repository joins the portfolio
+## Coverage before a public repository joins the portfolio
 
-A repository added to `portfolio`'s list should have good coverage, at or
-above `maintain.CoverageFloor`, before it joins. The repositories listed now
-are fine as they are.
+A public repository added to `portfolio`'s list should have good coverage, at
+or above `maintain.CoverageFloor`, before it joins. A private one may join
+below it. The repositories listed now are fine as they are.
 
 ## The figure a badge shows is one run behind
 
@@ -79,19 +79,46 @@ back to its own copy. Requiring GNU Make 4.x pushes a setup step onto every
 machine and every agent. Left as it is until one of those costs less than the
 shadowing does.
 
-## Commands generated from commands.yaml
+## devtool's own command from commands.yaml
 
-A command's shape — its name, subcommands and flags — belongs in a
-`commands.yaml`, with devtool generating the `cobra.Command`s from it, the way
-`devtool-legacy` does. devtool itself would move from its root `main.go` to
-`cmd/`. Two things follow:
+devtool generates a repository's `cobra.Command`s from its `commands.yaml`
+(`CommandsTask`), but keeps its own command in a hand-written root `main.go`,
+on the standard `flag` package. Moving it to a `commands.yaml` and `cmd/`
+means two things:
 
 - The command's name comes from the file. `repoShape` stops reading `cmd/` to
   find it, which is the part the repository kind could not replace.
 - Kind inference no longer needs the root `main` package rule, which exists
   only because devtool keeps its command at the root. That rule would go.
 
-## Per-repository task sequences
+## An API library's generate.go is devtool's unless devtool.json says otherwise
+
+`FreePublicAPIsTask` writes `generate.go` only beside a `freepublicapis.json`,
+and takes over only one that runs exactly the four plain commands. Every other
+`generate.go` is left alone, so a library drifts from the standard without
+anybody deciding it should. Instead, devtool writes every `apilib`'s
+`generate.go`, and a library with its own pipeline says so in `devtool.json`.
+
+How the go-api-libs in the portfolio look, of the 17 that could be read (not
+`proton` or `ibkr-flex`):
+
+- **devtool's already:** freepublicapis, gamerpower, opensky-network.
+- **The four plus `-debug` on `openapi-codegen`:** ibkr, retrodiffusion,
+  sec-edgar, themoviedb, toggl, and snapchat-unofficial, whose `-pkg
+  snapchat` is what devtool writes now.
+- **The four plus `-debug -agent …`:** habitica, yahoo-finance, and finnhub,
+  which adds an `asyncapi-codegen` line for its WebSocket client.
+- **The plain four:** go-pkgsite.
+- **A pipeline of their own:** notion (`go run api/fetch.go`) and pixellab
+  (`go run ./cmd/generate`).
+- **No `generate.go`:** api and types, which are support libraries rather
+  than clients, though their kind is `apilib`.
+
+So most of the drift is `-debug`, which the standard should take: it is what
+lets a client record a call. A User-Agent belongs in `devtool.json`, written
+as `-agent`. That leaves notion, pixellab and finnhub's extra line to
+declare, and go-pkgsite and yahoo-finance in `package main` with no `main`,
+which `go build ./...` refuses.
 
 Every repository gets the same sequence, whatever its kind.
 

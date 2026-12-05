@@ -62,12 +62,29 @@ var apilibTools = []string{
 
 // apilibGenerate is the generate.go of an API library: enrich builds the
 // specification from the recorded calls, flatten and compress tidy it, and
-// codegen writes the client. Split, because go generate reads a directive at
-// the start of any line of a source file, string literals included.
-var apilibGenerate = goGenerated + "\n\npackage %s\n\n" +
-	"//go:" + "generate " + strings.Join(apilibDirectives, "\n//go:"+"generate ") + "\n"
+// codegen writes the client, in the package packageName names.
+func apilibGenerate(module string) []byte {
+	return fmt.Appendf(nil, "%s\n\npackage %s\n\n%s%s\n", goGenerated, packageName(module),
+		directivePrefix, strings.Join(generateDirectives(module), "\n"+directivePrefix))
+}
 
-// apilibDirectives are the commands apilibGenerate runs, in order.
+// generateDirectives are the commands an API library's generate.go runs: the standard ones, with -pkg where the
+// package is not the one openapi-codegen names after the directory.
+func generateDirectives(module string) []string {
+	directives := slices.Clone(apilibDirectives)
+	if pkg := packageName(module); pkg != codegenPackage(module) {
+		directives[len(directives)-1] += " -pkg " + pkg
+	}
+
+	return directives
+}
+
+// codegenPackage is the package openapi-codegen names after the directory it runs in, the module's last element.
+func codegenPackage(module string) string {
+	return strings.ReplaceAll(strings.ToLower(path.Base(module)), "-", "")
+}
+
+// apilibDirectives are the standard commands of an API library's generate.go, in order.
 var apilibDirectives = []string{
 	"go tool openapi-enrich -trim-examples=20",
 	"go tool openapi-flatten",
@@ -80,9 +97,10 @@ var apilibDirectives = []string{
 const directivePrefix = "//go:" + "generate "
 
 // standardGenerate reports whether a generate.go devtool did not write runs
-// exactly what it would write, so it is devtool's to take over: the API
-// libraries written before it, as package main, which go build refuses.
-func standardGenerate(src []byte) bool {
+// exactly what it would write, or the standard commands alone, so it is
+// devtool's to take over: the API libraries written before it, as package
+// main, which go build refuses.
+func standardGenerate(src []byte, module string) bool {
 	var directives []string
 
 	for line := range strings.SplitSeq(string(src), "\n") {
@@ -91,7 +109,7 @@ func standardGenerate(src []byte) bool {
 		}
 	}
 
-	return slices.Equal(directives, apilibDirectives)
+	return slices.Equal(directives, apilibDirectives) || slices.Equal(directives, generateDirectives(module))
 }
 
 // FreePublicAPIsTask lays an API library out from its catalog entry, where
@@ -221,16 +239,16 @@ func writeAPILibGenerate(ctx context.Context, repo engine.Repo) error {
 		return err
 	}
 
-	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) && !standardGenerate(existing) {
-		return nil
-	}
-
 	module, err := modulePath(fs)
 	if err != nil {
 		return err
 	}
 
-	if err := afero.WriteFile(fs, "generate.go", fmt.Appendf(nil, apilibGenerate, packageName(module)), 0o644); err != nil {
+	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) && !standardGenerate(existing, module) {
+		return nil
+	}
+
+	if err := afero.WriteFile(fs, "generate.go", apilibGenerate(module), 0o644); err != nil {
 		return err
 	}
 
@@ -272,16 +290,28 @@ func missingTools(fs afero.Fs, tools []string) ([]string, error) {
 	return missing, nil
 }
 
+// packageSuffixes are dropped from a module's last element before it names the package, since they say what the
+// library is rather than what it is for: go-api-libs/snapchat-unofficial is snapchat.
+var packageSuffixes = []string{"-unofficial"}
+
 // packageName is the Go package name a module path's last element makes:
-// lower-case letters and digits, as go-api-libs/sec-edgar is secedgar.
+// lower-case letters and digits, as go-api-libs/sec-edgar is secedgar, less
+// any of packageSuffixes.
 func packageName(module string) string {
+	base := strings.ToLower(path.Base(module))
+	for _, suffix := range packageSuffixes {
+		if trimmed, ok := strings.CutSuffix(base, suffix); ok {
+			base = trimmed
+		}
+	}
+
 	name := strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			return unicode.ToLower(r)
+			return r
 		}
 
 		return -1
-	}, path.Base(module))
+	}, base)
 
 	if name == "" || unicode.IsDigit(rune(name[0])) {
 		name = "api" + name

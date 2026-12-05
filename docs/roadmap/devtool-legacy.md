@@ -27,7 +27,7 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | `github` | To take | [GitHub repository settings](#github-repository-settings) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
 | `validate` | To take, smaller | [Validating devtool.json](#validating-devtooljson) |
-| `commands` (`commands.yaml`, `internal/app/`) | On the main roadmap | "Commands generated from commands.yaml" |
+| `commands` (`commands.yaml`, `internal/app/`) | Taken, but not for devtool itself | "devtool's own command from commands.yaml" |
 | `required:` predicates (`smart_command.go`) | On the main roadmap | "Per-repository task sequences" |
 | `update` (`update.go`) | Absorbed | [Absorbed already](#absorbed-already) |
 | `self-update`, `version`, `readme`, `git`, `golangci-lint`, `gomod create`, `gomod tidy-vendor`, `generate`, `format gofiles`, `build` | Absorbed | [Absorbed already](#absorbed-already) |
@@ -191,7 +191,7 @@ setting the variables on the `exec.Cmd` instead, which `engine.Repo`'s
 the engine, or release from macOS or Linux only and say so.
 
 The build path is `.` because devtool keeps its command at the root. Once
-"Commands generated from commands.yaml" moves it to `cmd/`, the path comes
+"devtool's own command from commands.yaml" moves it to `cmd/`, the path comes
 from there, and every `cmd/<app>` gets its own binaries as the legacy command
 did (its `binaryName` named an `app` directory after the repository).
 

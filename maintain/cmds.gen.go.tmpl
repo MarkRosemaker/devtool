@@ -1,0 +1,55 @@
+{{ .Stamp }}
+
+package cmd
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
+)
+{{ range .Apps }}
+// {{ .Execute }} runs {{ .Name }} with the command line's arguments, exiting with 1 on an error.
+func {{ .Execute }}() {
+	if err := {{ .Var }}.Execute(); err != nil {
+		fmt.Fprintf(os.Stderr, "ERROR: %v\n", err)
+		os.Exit(1)
+	}
+}
+{{ end }}
+var (
+{{- range .All }}
+	// {{ .Var }} is the {{ .Name }} command.
+	{{ .Var }} = &cobra.Command{
+		Use: {{ printf "%q" .Use }},
+		{{- with .Aliases }}
+		Aliases: []string{ {{- range . }}{{ printf "%q" . }}, {{ end -}} },
+		{{- end }}
+		Short: {{ printf "%q" .Short }},
+		Long: {{ printf "%q" .Long }},
+		RunE: {{ .RunE }},
+		SilenceErrors: true,
+		{{- if .Hidden }}
+		Hidden: true,
+		{{- end }}
+	}
+{{ end -}}
+)
+
+func init() {
+	// read in environment variables that match
+	viper.AutomaticEnv()
+{{ range .All }}{{ if .Parent }}
+	{{ .Parent.Var }}.AddCommand({{ .Var }})
+{{- end }}{{ end }}
+{{ range .All }}{{ $cmd := . }}{{ if .Flags }}
+{{- range .Flags }}
+	{{ $cmd.Var }}.PersistentFlags().{{ .Func }}({{ printf "%q" .Name }}, {{ with .Shorthand }}{{ printf "%q" . }}, {{ end }}{{ .DefaultLiteral }}, {{ printf "%q" .Usage }})
+{{- end }}
+
+	if err := viper.BindPFlags({{ .Var }}.PersistentFlags()); err != nil {
+		panic(err)
+	}
+{{ end }}{{ end -}}
+}

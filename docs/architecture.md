@@ -317,6 +317,23 @@ repository's files, such as naming them by their contents, goes in a file of
 its own beside the generated ones. Where `go.mod` requires no S3 client, the
 task adds it and tidies the module.
 
+## Commands
+
+A repository with a `commands.yaml` gets its cobra commands written to
+`internal/cmd/cmds.gen.go` by `CommandsTask` (`maintain/commands.go`). Each
+top-level key is an app, with `Execute<App>()` for its `main` to call; under
+it, `short`, `long`, `description`, `aliases`, `hidden`, `flags` and
+`commands`, nested to any depth. A flag's type is its default's: a string,
+bool, integer, float or list. Every flag is persistent and bound to viper,
+which also reads the environment. An app's own subcommands are named alone
+(`runFormatCmd`), deeper ones after their parent (`runFormatGofilesCmd`).
+
+A command whose `run…Cmd` is not declared in `internal/cmd` gets a stub at
+`internal/cmd/<name>.go` that returns an error. The run fails, writing
+nothing, on a key it does not know, a flag whose default tells no type, a
+shorthand that is not one character, or a hand-written file in
+`internal/cmd` that declares what `cmds.gen.go` declares.
+
 ## API libraries
 
 An `apilib` with a `freepublicapis.json`, its entry in freepublicapis.com's
@@ -334,6 +351,11 @@ specification for its badge:
 - **`generate.go`:** runs `openapi-enrich`, `openapi-flatten`,
   `openapi-compress` and `openapi-codegen -client`, in the library's own
   package, since a `package main` without `main` fails `go build ./...`. The
+  package is the module's last element in lower-case letters and digits,
+  less a suffix that says what the library is rather than what it is for
+  (`-unofficial`): `snapchat-unofficial` is `snapchat`. Where that is not
+  the package `openapi-codegen` names after the directory, it gets `-pkg`,
+  and a `generate.go` running exactly that is taken over too. The
   four tools are added to `go.mod` as `go tool` dependencies where they are
   missing. A `generate.go` without devtool's marker that runs exactly those
   four is taken over, as the libraries written as `package main` before
