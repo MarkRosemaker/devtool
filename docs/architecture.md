@@ -351,6 +351,11 @@ specification for its badge:
 - **`generate.go`:** runs `openapi-enrich`, `openapi-flatten`,
   `openapi-compress` and `openapi-codegen -client`, in the library's own
   package, since a `package main` without `main` fails `go build ./...`. The
+  package is the module's last element in lower-case letters and digits,
+  less a suffix that says what the library is rather than what it is for
+  (`-unofficial`): `snapchat-unofficial` is `snapchat`. Where that is not
+  the package `openapi-codegen` names after the directory, it gets `-pkg`,
+  and a `generate.go` running exactly that is taken over too. The
   four tools are added to `go.mod` as `go tool` dependencies where they are
   missing. A `generate.go` without devtool's marker that runs exactly those
   four is taken over, as the libraries written as `package main` before

@@ -199,14 +199,56 @@ func afeExists(repo *fakeRepo, name string) (bool, error) {
 
 func TestPackageName(t *testing.T) {
 	for module, want := range map[string]string{
-		"github.com/go-api-libs/gamerpower": "gamerpower",
-		"github.com/go-api-libs/sec-edgar":  "secedgar",
-		"github.com/go-api-libs/Yahoo_Fin":  "yahoofin",
-		"github.com/go-api-libs/1password":  "api1password",
+		"github.com/go-api-libs/gamerpower":          "gamerpower",
+		"github.com/go-api-libs/sec-edgar":           "secedgar",
+		"github.com/go-api-libs/Yahoo_Fin":           "yahoofin",
+		"github.com/go-api-libs/1password":           "api1password",
+		"github.com/go-api-libs/snapchat-unofficial": "snapchat",
+		"github.com/go-api-libs/Snapchat-Unofficial": "snapchat",
+		"github.com/go-api-libs/unofficial":          "unofficial",
+		"github.com/go-api-libs/unofficial-api":      "unofficialapi",
 	} {
 		if got := packageName(module); got != want {
 			t.Errorf("packageName(%q) = %q, want %q", module, got, want)
 		}
+	}
+}
+
+// A library whose package is not the one openapi-codegen names after the
+// directory says which, with -pkg, and a generate.go that already does is
+// taken over.
+func TestFreePublicAPIsNamesTheShortenedPackage(t *testing.T) {
+	const own = "package snapchatunofficial\n\n" +
+		directivePrefix + "go tool openapi-enrich -trim-examples=20\n" +
+		directivePrefix + "go tool openapi-flatten\n" +
+		directivePrefix + "go tool openapi-compress -trim-examples=3\n" +
+		directivePrefix + "go tool openapi-codegen -client -pkg snapchat\n"
+
+	for name, existing := range map[string]string{"new": "", "taken over": own} {
+		t.Run(name, func(t *testing.T) {
+			repo := apilibRepo(t, true)
+			writeFile(t, repo.Fs(), "go.mod", strings.Replace(readFile(t, repo.Fs(), "go.mod"),
+				"go-api-libs/sec-edgar", "go-api-libs/snapchat-unofficial", 1))
+
+			if existing != "" {
+				writeFile(t, repo.Fs(), "generate.go", existing)
+			}
+
+			runFreePublicAPIs(t, repo)
+
+			got := readFile(t, repo.Fs(), "generate.go")
+			if !strings.HasPrefix(got, goGenerated) || !strings.Contains(got, "\npackage snapchat\n") ||
+				!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -pkg snapchat\n") {
+				t.Errorf("generate.go:\n%s", got)
+			}
+		})
+	}
+
+	repo := apilibRepo(t, true)
+	runFreePublicAPIs(t, repo)
+
+	if got := readFile(t, repo.Fs(), "generate.go"); strings.Contains(got, "-pkg") {
+		t.Errorf("named the package openapi-codegen names anyway:\n%s", got)
 	}
 }
 

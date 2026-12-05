@@ -104,7 +104,8 @@ How the go-api-libs in the portfolio look, of the 17 that could be read (not
 
 - **devtool's already:** freepublicapis, gamerpower, opensky-network.
 - **The four plus `-debug` on `openapi-codegen`:** ibkr, retrodiffusion,
-  sec-edgar, themoviedb, toggl, and snapchat-unofficial with `-pkg snapchat`.
+  sec-edgar, themoviedb, toggl, and snapchat-unofficial, whose `-pkg
+  snapchat` is what devtool writes now.
 - **The four plus `-debug -agent …`:** habitica, yahoo-finance, and finnhub,
   which adds an `asyncapi-codegen` line for its WebSocket client.
 - **The plain four:** go-pkgsite.
