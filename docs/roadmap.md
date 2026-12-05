@@ -91,7 +91,33 @@ means two things:
 - Kind inference no longer needs the root `main` package rule, which exists
   only because devtool keeps its command at the root. That rule would go.
 
-## Per-repository task sequences
+## An API library's generate.go is devtool's unless devtool.json says otherwise
+
+`FreePublicAPIsTask` writes `generate.go` only beside a `freepublicapis.json`,
+and takes over only one that runs exactly the four plain commands. Every other
+`generate.go` is left alone, so a library drifts from the standard without
+anybody deciding it should. Instead, devtool writes every `apilib`'s
+`generate.go`, and a library with its own pipeline says so in `devtool.json`.
+
+How the go-api-libs in the portfolio look, of the 17 that could be read (not
+`proton` or `ibkr-flex`):
+
+- **devtool's already:** freepublicapis, gamerpower, opensky-network.
+- **The four plus `-debug` on `openapi-codegen`:** ibkr, retrodiffusion,
+  sec-edgar, themoviedb, toggl, and snapchat-unofficial with `-pkg snapchat`.
+- **The four plus `-debug -agent …`:** habitica, yahoo-finance, and finnhub,
+  which adds an `asyncapi-codegen` line for its WebSocket client.
+- **The plain four:** go-pkgsite.
+- **A pipeline of their own:** notion (`go run api/fetch.go`) and pixellab
+  (`go run ./cmd/generate`).
+- **No `generate.go`:** api and types, which are support libraries rather
+  than clients, though their kind is `apilib`.
+
+So most of the drift is `-debug`, which the standard should take: it is what
+lets a client record a call. A User-Agent belongs in `devtool.json`, written
+as `-agent`. That leaves notion, pixellab and finnhub's extra line to
+declare, and go-pkgsite and yahoo-finance in `package main` with no `main`,
+which `go build ./...` refuses.
 
 Every repository gets the same sequence, whatever its kind.
 
