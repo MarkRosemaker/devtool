@@ -377,6 +377,23 @@ entry changed. A catalog that does not answer within 30 seconds, or answers
 with another API's entry or one without a title or documentation link,
 leaves the entry as it is.
 
+The entry also gives the library's GitHub metadata, written to
+`devtool.json` where it has none, since a value there is the owner's:
+
+- **`description`:** "Go library for the <title>.", without the emoji, then
+  as many whole sentences of the entry's description as fit within GitHub's
+  350 characters, counted as characters. A sentence's leading
+  `Description: ` and the catalog's "FreePublicAPIs now has a free public
+  API!" are left out.
+- **`topics`:** the repository's name, its package name, `<name>-api`, and
+  `go`, `golang`, `api`, `openapi`, `openapi3`, `integration`, `api-client`
+  and `api-library`, as GitHub topics, sorted, each once.
+
+A maintained run pushes them to GitHub as it starts, from `devtool.json` as it
+stands then. So a library `devtool new` starts has them from its first
+maintained run, and an existing library from the run after the one that
+first writes them.
+
 The skeleton describes no operations, which an OpenAPI document must, until
 `make generate` has run. The README takes such a document beside a
 `freepublicapis.json` for one not built yet, with no badge, where any other

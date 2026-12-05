@@ -165,6 +165,10 @@ func writeFreePublicAPI(ctx context.Context, repo engine.Repo, refresh bool) err
 		}
 	}
 
+	if err := fillGitHubMetadata(fs, repo.Name(), api); err != nil {
+		return fmt.Errorf("%s: %w", DefinitionPath, err)
+	}
+
 	if err := fillOpenAPI(ctx, fs, api); err != nil {
 		return fmt.Errorf("%s: %w", openAPIPath, err)
 	}
