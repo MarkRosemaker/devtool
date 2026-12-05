@@ -355,7 +355,10 @@ specification for its badge:
   less a suffix that says what the library is rather than what it is for
   (`-unofficial`): `snapchat-unofficial` is `snapchat`. Where that is not
   the package `openapi-codegen` names after the directory, it gets `-pkg`,
-  and a `generate.go` running exactly that is taken over too. The
+  and a `generate.go` running exactly that is taken over too. A library
+  whose `devtool.json` says `"apilib": {"debug": true}` gets `-debug`, the
+  client generated in debug mode, which records its calls: every new
+  library, until it has proven itself and the line is deleted. The
   four tools are added to `go.mod` as `go tool` dependencies where they are
   missing. A `generate.go` without devtool's marker that runs exactly those
   four is taken over, as the libraries written as `package main` before
@@ -393,7 +396,7 @@ elsewhere, never over an existing directory or inside a git repository. It
 asks the catalog for the entry, refusing an ID it has no entry for, then
 creates the directory as a git repository on `main` with `origin` set and,
 where `GITHUB_TOKEN` is set, the repository on GitHub, private. It writes
-`go.mod`, `devtool.json` (`apilib`, private), `freepublicapis.json` and
+`go.mod`, `devtool.json` (`apilib`, private, debug), `freepublicapis.json` and
 `api/interactions.json` with a GET for each request, and lays the rest out
 as `devtool update` does. With `-commit` it makes the first commit, pushed
 where the repository is on GitHub. It warns where fewer requests were given

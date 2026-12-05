@@ -30,3 +30,7 @@ copy installed.
 `docs/architecture.md` describes. `webapp` is a pointer so that a section
 written as `{}` still counts as there, and is refused for want of a port
 rather than ignored.
+
+`apilib` is an API library's say in its `generate.go`: `"debug": true` adds
+`-debug`, which `devtool new` sets and the owner deletes once the library is
+stable. It is refused on any other kind.

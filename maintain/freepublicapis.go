@@ -63,17 +63,23 @@ var apilibTools = []string{
 // apilibGenerate is the generate.go of an API library: enrich builds the
 // specification from the recorded calls, flatten and compress tidy it, and
 // codegen writes the client, in the package packageName names.
-func apilibGenerate(module string) []byte {
+func apilibGenerate(module string, lib APILib) []byte {
 	return fmt.Appendf(nil, "%s\n\npackage %s\n\n%s%s\n", goGenerated, packageName(module),
-		directivePrefix, strings.Join(generateDirectives(module), "\n"+directivePrefix))
+		directivePrefix, strings.Join(generateDirectives(module, lib), "\n"+directivePrefix))
 }
 
-// generateDirectives are the commands an API library's generate.go runs: the standard ones, with -pkg where the
-// package is not the one openapi-codegen names after the directory.
-func generateDirectives(module string) []string {
+// generateDirectives are the commands an API library's generate.go runs: the standard ones, with -debug where the
+// library is not stable yet, and -pkg where the package is not the one openapi-codegen names after the directory.
+func generateDirectives(module string, lib APILib) []string {
 	directives := slices.Clone(apilibDirectives)
+	last := len(directives) - 1
+
+	if lib.Debug {
+		directives[last] += " -debug"
+	}
+
 	if pkg := packageName(module); pkg != codegenPackage(module) {
-		directives[len(directives)-1] += " -pkg " + pkg
+		directives[last] += " -pkg " + pkg
 	}
 
 	return directives
@@ -100,7 +106,7 @@ const directivePrefix = "//go:" + "generate "
 // exactly what it would write, or the standard commands alone, so it is
 // devtool's to take over: the API libraries written before it, as package
 // main, which go build refuses.
-func standardGenerate(src []byte, module string) bool {
+func standardGenerate(src []byte, module string, lib APILib) bool {
 	var directives []string
 
 	for line := range strings.SplitSeq(string(src), "\n") {
@@ -109,7 +115,7 @@ func standardGenerate(src []byte, module string) bool {
 		}
 	}
 
-	return slices.Equal(directives, apilibDirectives) || slices.Equal(directives, generateDirectives(module))
+	return slices.Equal(directives, apilibDirectives) || slices.Equal(directives, generateDirectives(module, lib))
 }
 
 // FreePublicAPIsTask lays an API library out from its catalog entry, where
@@ -244,11 +250,16 @@ func writeAPILibGenerate(ctx context.Context, repo engine.Repo) error {
 		return err
 	}
 
-	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) && !standardGenerate(existing, module) {
+	def, _, err := LoadDefinition(fs)
+	if err != nil {
+		return err
+	}
+
+	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) && !standardGenerate(existing, module, def.APILib) {
 		return nil
 	}
 
-	if err := afero.WriteFile(fs, "generate.go", apilibGenerate(module), 0o644); err != nil {
+	if err := afero.WriteFile(fs, "generate.go", apilibGenerate(module, def.APILib), 0o644); err != nil {
 		return err
 	}
 

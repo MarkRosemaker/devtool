@@ -16,6 +16,7 @@ import (
 
 	"github.com/MarkRosemaker/openapi"
 	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
+	"github.com/spf13/afero"
 )
 
 // gamerpower is go-api-libs/gamerpower's catalog entry.
@@ -541,5 +542,75 @@ func TestReadmeTitle(t *testing.T) {
 
 	if got := readFile(t, repo.Fs(), readmePath); !strings.Contains(got, "-->\n# 🎮 Free Games API\n\n[![") {
 		t.Errorf("the README is not headed by the catalog title:\n%s", got)
+	}
+}
+
+// A library not stable yet has its client generated in debug mode, and a
+// generate.go of the shape the not yet stable libraries were written in is
+// taken over.
+func TestFreePublicAPIsDebug(t *testing.T) {
+	const handWritten = "package secedgar\n\n" +
+		directivePrefix + "go tool openapi-enrich -trim-examples=20\n" +
+		directivePrefix + "go tool openapi-flatten\n" +
+		directivePrefix + "go tool openapi-compress -trim-examples=3\n" +
+		directivePrefix + "go tool openapi-codegen -client -debug\n"
+
+	for name, existing := range map[string]string{"new": "", "taken over": handWritten} {
+		t.Run(name, func(t *testing.T) {
+			repo := apilibRepo(t, true)
+			writeFile(t, repo.Fs(), DefinitionPath, `{"kind": "apilib", "apilib": {"debug": true}}`+"\n")
+
+			if existing != "" {
+				writeFile(t, repo.Fs(), "generate.go", existing)
+			}
+
+			runFreePublicAPIs(t, repo)
+
+			got := readFile(t, repo.Fs(), "generate.go")
+			if !strings.HasPrefix(got, goGenerated) ||
+				!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -debug\n") {
+				t.Errorf("generate.go:\n%s", got)
+			}
+		})
+	}
+
+	// stable, it is not
+	repo := apilibRepo(t, true)
+	writeFile(t, repo.Fs(), "generate.go", handWritten)
+	runFreePublicAPIs(t, repo)
+
+	if got := readFile(t, repo.Fs(), "generate.go"); got != handWritten {
+		t.Errorf("took over a stable library's generate.go still in debug mode:\n%s", got)
+	}
+}
+
+func TestGenerateDirectivesDebugAndPackage(t *testing.T) {
+	got := generateDirectives("github.com/go-api-libs/snapchat-unofficial", APILib{Debug: true})
+	if want := "go tool openapi-codegen -client -debug -pkg snapchat"; got[len(got)-1] != want {
+		t.Errorf("got %q, want %q", got[len(got)-1], want)
+	}
+
+	if !slices.Equal(apilibDirectives, generateDirectives("github.com/go-api-libs/gamerpower", APILib{})) {
+		t.Error("changed the standard commands")
+	}
+}
+
+func TestDefinitionAPILib(t *testing.T) {
+	for kind, wantErr := range map[string]bool{`"apilib"`: false, `"cli"`: true, `""`: true} {
+		fs := afero.NewMemMapFs()
+		writeFile(t, fs, DefinitionPath, `{"kind": `+kind+`, "apilib": {"debug": true}}`)
+
+		def, _, err := LoadDefinition(fs)
+		if gotErr := err != nil; gotErr != wantErr {
+			t.Errorf("kind %s: got %v", kind, err)
+		}
+
+		if !wantErr && !def.APILib.Debug {
+			t.Errorf("kind %s: debug lost", kind)
+		}
+	}
+
+	if (Definition{Kind: KindAPILib}).equal(Definition{Kind: KindAPILib, APILib: APILib{Debug: true}}) {
+		t.Error("turning debug off reads as no change")
 	}
 }

@@ -114,11 +114,14 @@ How the go-api-libs in the portfolio look, of the 17 that could be read (not
 - **No `generate.go`:** api and types, which are support libraries rather
   than clients, though their kind is `apilib`.
 
-So most of the drift is `-debug`, which the standard should take: it is what
-lets a client record a call. A User-Agent belongs in `devtool.json`, written
-as `-agent`. That leaves notion, pixellab and finnhub's extra line to
-declare, and go-pkgsite and yahoo-finance in `package main` with no `main`,
-which `go build ./...` refuses.
+So most of the drift is `-debug`, which `devtool.json`'s `apilib.debug`
+now declares for a library not stable yet: setting it on the six makes their
+files devtool's. A User-Agent belongs there too, written as `-agent`. That
+leaves notion, pixellab and finnhub's extra line to declare, and go-pkgsite
+and yahoo-finance in `package main` with no `main`, which `go build ./...`
+refuses.
+
+## Per-repository task sequences
 
 Every repository gets the same sequence, whatever its kind.
 
