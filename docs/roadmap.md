@@ -13,11 +13,11 @@ Windows too; what is missing there is stopping the server when the test
 binary ends, which a shell waiting on a pipe does elsewhere (a job object
 would), and running it unprivileged where the test is an administrator.
 
-## Coverage before a repository joins the portfolio
+## Coverage before a public repository joins the portfolio
 
-A repository added to `portfolio`'s list should have good coverage, at or
-above `maintain.CoverageFloor`, before it joins. The repositories listed now
-are fine as they are.
+A public repository added to `portfolio`'s list should have good coverage, at
+or above `maintain.CoverageFloor`, before it joins. A private one may join
+below it. The repositories listed now are fine as they are.
 
 ## The figure a badge shows is one run behind
 
@@ -79,12 +79,12 @@ back to its own copy. Requiring GNU Make 4.x pushes a setup step onto every
 machine and every agent. Left as it is until one of those costs less than the
 shadowing does.
 
-## Commands generated from commands.yaml
+## devtool's own command from commands.yaml
 
-A command's shape — its name, subcommands and flags — belongs in a
-`commands.yaml`, with devtool generating the `cobra.Command`s from it, the way
-`devtool-legacy` does. devtool itself would move from its root `main.go` to
-`cmd/`. Two things follow:
+devtool generates a repository's `cobra.Command`s from its `commands.yaml`
+(`CommandsTask`), but keeps its own command in a hand-written root `main.go`,
+on the standard `flag` package. Moving it to a `commands.yaml` and `cmd/`
+means two things:
 
 - The command's name comes from the file. `repoShape` stops reading `cmd/` to
   find it, which is the part the repository kind could not replace.

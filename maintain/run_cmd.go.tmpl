@@ -1,0 +1,12 @@
+package cmd
+
+import (
+	"errors"
+
+	"github.com/spf13/cobra"
+)
+
+// {{ .RunE }} runs the {{ .Name }} command.
+func {{ .RunE }}(_ *cobra.Command, _ []string) error {
+	return errors.New("{{ .Name }} is not written yet")
+}
