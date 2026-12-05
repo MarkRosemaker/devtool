@@ -1,6 +1,7 @@
 // Package newrepo starts a repository: an API library under go-api-libs,
-// from its entry in freepublicapis.com's catalog and the requests to make to
-// the API, laid out by devtool and ready for make generate.
+// from its entry in freepublicapis.com's catalog, or from a title and a
+// description for an API the catalog does not list, and the requests to make
+// to the API, laid out by devtool and ready for make generate.
 package newrepo
 
 import (
@@ -11,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,8 +45,15 @@ type Config struct {
 	// Owner and Name are the repository's, as in go-api-libs/gamerpower.
 	Owner, Name string
 
-	// CatalogID is the API's ID in freepublicapis.com's catalog.
+	// CatalogID is the API's ID in freepublicapis.com's catalog, or 0 for an
+	// API it does not list, which Title and Description then describe.
 	CatalogID int
+
+	// Title, Description and Docs describe an API the catalog does not list,
+	// as an entry would: its name, such as "LeetCode API", what it offers,
+	// and, optionally, where it is documented. No entry is written for it.
+	Title, Description string
+	Docs               *url.URL
 
 	// Requests are the URLs to send a GET to, which make generate records
 	// and builds the specification from.
@@ -58,9 +67,11 @@ type Config struct {
 	// repository on GitHub to push to.
 	Commit bool
 
-	// Fetch asks the catalog for the entry, and Update lays the repository
+	// Fetch asks the catalog for the entry, Start lays out an API the catalog
+	// does not list from what its flags say, and Update lays the repository
 	// out once its specification files are written: a test replaces them.
 	Fetch  func(ctx context.Context, id int) (freepublicapis.API, error)
+	Start  func(ctx context.Context, dir string, api freepublicapis.API) error
 	Update func(ctx context.Context, dir string) error
 
 	// Out is told what was done and what is next.
@@ -88,13 +99,9 @@ func New(ctx context.Context, cfg Config) (string, error) {
 		return "", fmt.Errorf("refusing to start a repository inside another one, at %s", filepath.Dir(dir))
 	}
 
-	api, err := cfg.Fetch(ctx, cfg.CatalogID)
+	api, err := describe(ctx, cfg)
 	if err != nil {
-		return "", fmt.Errorf("asking freepublicapis.com for API %d: %w", cfg.CatalogID, err)
-	}
-
-	if api.ID != cfg.CatalogID || api.Title == "" {
-		return "", fmt.Errorf("freepublicapis.com has no API %d", cfg.CatalogID)
+		return "", err
 	}
 
 	repo, err := create(ctx, base, cfg)
@@ -104,6 +111,12 @@ func New(ctx context.Context, cfg Config) (string, error) {
 
 	if err := writeSpecification(ctx, dir, repo.Fs, cfg, api); err != nil {
 		return dir, err
+	}
+
+	if !cataloged(cfg) {
+		if err := cfg.Start(ctx, dir, api); err != nil {
+			return dir, fmt.Errorf("starting %s: %w", dir, err)
+		}
 	}
 
 	if err := cfg.Update(ctx, dir); err != nil {
@@ -129,8 +142,14 @@ func check(cfg Config) error {
 		return fmt.Errorf("%q is longer than %d characters", cfg.Name, maxName)
 	case !validName.MatchString(cfg.Name):
 		return fmt.Errorf("%q is no repository name: lower-case letters and digits, words joined by single dashes", cfg.Name)
-	case cfg.CatalogID <= 0:
-		return errors.New("the API's freepublicapis.com ID is required: -freepublicapis=<id>")
+	case cfg.CatalogID < 0:
+		return fmt.Errorf("%d is no freepublicapis.com ID", cfg.CatalogID)
+	case cfg.CatalogID > 0 && (cfg.Title != "" || cfg.Description != "" || cfg.Docs != nil):
+		return errors.New("-title, -description and -docs describe an API freepublicapis.com does not list, " +
+			"and its entry describes this one")
+	case cfg.CatalogID == 0 && (strings.TrimSpace(cfg.Title) == "" || strings.TrimSpace(cfg.Description) == ""):
+		return errors.New("the API's freepublicapis.com ID is required, -freepublicapis=<id>, " +
+			"or, for an API it does not list, -title and -description")
 	}
 
 	for _, r := range cfg.Requests {
@@ -140,6 +159,33 @@ func check(cfg Config) error {
 	}
 
 	return nil
+}
+
+// cataloged reports whether the repository is started from a catalog entry.
+func cataloged(cfg Config) bool { return cfg.CatalogID > 0 }
+
+// describe is what the repository is started from: the API's catalog entry,
+// or what the flags say of an API the catalog does not list.
+func describe(ctx context.Context, cfg Config) (freepublicapis.API, error) {
+	if !cataloged(cfg) {
+		api := freepublicapis.API{Title: strings.TrimSpace(cfg.Title), Description: strings.TrimSpace(cfg.Description)}
+		if cfg.Docs != nil {
+			api.Documentation = *cfg.Docs
+		}
+
+		return api, nil
+	}
+
+	api, err := cfg.Fetch(ctx, cfg.CatalogID)
+	if err != nil {
+		return freepublicapis.API{}, fmt.Errorf("asking freepublicapis.com for API %d: %w", cfg.CatalogID, err)
+	}
+
+	if api.ID != cfg.CatalogID || api.Title == "" {
+		return freepublicapis.API{}, fmt.Errorf("freepublicapis.com has no API %d", cfg.CatalogID)
+	}
+
+	return api, nil
 }
 
 // inGitRepository reports whether dir is inside a git repository's worktree.
@@ -188,7 +234,8 @@ type interaction struct {
 }
 
 // writeSpecification writes what devtool lays the repository out from: the
-// module, devtool.json, the catalog entry and the requests to record.
+// module, devtool.json, the catalog entry if there is one, and the requests
+// to record.
 func writeSpecification(ctx context.Context, dir string, fsys afero.Fs, cfg Config, api freepublicapis.API) error {
 	if err := run(ctx, dir, "go", "mod", "init", "github.com/"+cfg.Owner+"/"+cfg.Name); err != nil {
 		return err
@@ -200,8 +247,10 @@ func writeSpecification(ctx context.Context, dir string, fsys afero.Fs, cfg Conf
 		return err
 	}
 
-	if err := maintain.SaveFreePublicAPI(fsys, api); err != nil {
-		return err
+	if cataloged(cfg) {
+		if err := maintain.SaveFreePublicAPI(fsys, api); err != nil {
+			return err
+		}
 	}
 
 	requests := make([]interaction, len(cfg.Requests))
@@ -226,7 +275,7 @@ func writeSpecification(ctx context.Context, dir string, fsys afero.Fs, cfg Conf
 func commit(ctx context.Context, dir string, cfg Config) error {
 	steps := [][]string{
 		{"git", "add", "-A"},
-		{"git", "commit", "-q", "-m", "Start " + cfg.Name + " from its freepublicapis.com entry"},
+		{"git", "commit", "-q", "-m", startMessage(cfg)},
 	}
 
 	if cfg.Token != "" {
@@ -240,6 +289,15 @@ func commit(ctx context.Context, dir string, cfg Config) error {
 	}
 
 	return nil
+}
+
+// startMessage is the first commit's message.
+func startMessage(cfg Config) string {
+	if cataloged(cfg) {
+		return "Start " + cfg.Name + " from its freepublicapis.com entry"
+	}
+
+	return "Start " + cfg.Name
 }
 
 func run(ctx context.Context, dir, name string, args ...string) error {

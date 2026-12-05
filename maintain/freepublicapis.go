@@ -165,6 +165,16 @@ func writeFreePublicAPI(ctx context.Context, repo engine.Repo, refresh bool) err
 		}
 	}
 
+	return StartAPILibrary(ctx, repo, api)
+}
+
+// StartAPILibrary lays an API library out from what api says of it, as [FreePublicAPIsTask] does from a catalog
+// entry: devtool.json's description and topics, api/openapi.json's title, description and documentation, each where
+// it is empty, and generate.go with its tools. devtool new calls it for an API the catalog does not list, with what
+// its flags say, and writes no entry: later runs leave the library as it was started.
+func StartAPILibrary(ctx context.Context, repo engine.Repo, api freepublicapis.API) error {
+	fs := repo.Fs()
+
 	if err := fillGitHubMetadata(fs, repo.Name(), api); err != nil {
 		return fmt.Errorf("%s: %w", DefinitionPath, err)
 	}
