@@ -1,6 +1,7 @@
 package maintain
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -65,9 +66,19 @@ type Definition struct {
 	// Webapp is a web app's server, which [WebappTask] writes main.go for.
 	Webapp *Webapp `json:"webapp,omitzero"`
 
+	// APILib is what an API library's generate.go is written from.
+	APILib APILib `json:"apilib,omitzero"`
+
 	// untyped is set where the file had a database without its type, which
 	// is then written down.
 	untyped bool
+}
+
+// APILib is an API library's own say in its generate.go.
+type APILib struct {
+	// Debug generates the client in debug mode, which records the calls it
+	// makes: a new library's, until it has proven itself and is stable.
+	Debug bool `json:"debug,omitzero"`
 }
 
 // Resources are a repository's declared resources.
@@ -132,7 +143,8 @@ func (d Definition) equal(o Definition) bool {
 		maps.Equal(d.Tools, o.Tools) &&
 		slices.Equal(d.Resources.Databases, o.Resources.Databases) &&
 		slices.Equal(d.Resources.Stores, o.Resources.Stores) &&
-		(d.Webapp == o.Webapp || d.Webapp != nil && o.Webapp != nil && *d.Webapp == *o.Webapp)
+		(d.Webapp == o.Webapp || d.Webapp != nil && o.Webapp != nil && *d.Webapp == *o.Webapp) &&
+		d.APILib == o.APILib
 }
 
 // LoadDefinition reads the repository's definition.
@@ -162,6 +174,11 @@ func LoadDefinition(fs afero.Fs) (Definition, bool, error) {
 	if def.Kind != "" && !slices.Contains(kinds, def.Kind) {
 		return Definition{}, false, fmt.Errorf("%s: unknown kind %q, want one of %s",
 			DefinitionPath, def.Kind, kindList())
+	}
+
+	if def.APILib != (APILib{}) && def.Kind != KindAPILib {
+		return Definition{}, false, fmt.Errorf("%s: an apilib section on a %s, which is no API library",
+			DefinitionPath, cmp.Or(string(def.Kind), "repository of no kind yet"))
 	}
 
 	return def, true, nil

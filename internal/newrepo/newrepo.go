@@ -194,7 +194,9 @@ func writeSpecification(ctx context.Context, dir string, fsys afero.Fs, cfg Conf
 		return err
 	}
 
-	if err := maintain.SaveDefinition(fsys, maintain.Definition{Kind: maintain.KindAPILib, Private: true}); err != nil {
+	if err := maintain.SaveDefinition(fsys, maintain.Definition{
+		Kind: maintain.KindAPILib, Private: true, APILib: maintain.APILib{Debug: true},
+	}); err != nil {
 		return err
 	}
 

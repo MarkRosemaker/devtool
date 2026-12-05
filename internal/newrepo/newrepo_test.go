@@ -79,7 +79,8 @@ func TestNewStartsTheLibrary(t *testing.T) {
 	}
 
 	def, err := os.ReadFile(filepath.Join(dir, "devtool.json"))
-	if err != nil || !strings.Contains(string(def), `"apilib"`) || !strings.Contains(string(def), `"private": true`) {
+	if err != nil || !strings.Contains(string(def), `"kind": "apilib"`) || !strings.Contains(string(def), `"private": true`) ||
+		!strings.Contains(string(def), `"debug": true`) {
 		t.Fatalf("devtool.json: %s, %v", def, err)
 	}
 
