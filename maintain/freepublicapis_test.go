@@ -270,6 +270,33 @@ func TestReadOpenAPIWaitsForTheSkeleton(t *testing.T) {
 	}
 }
 
+// An API library devtool new started without a catalog entry, through StartAPILibrary, waits for make generate too:
+// its README is written from the skeleton. Anything else describing nothing is still refused.
+func TestReadOpenAPIWaitsForAnUncatalogedSkeleton(t *testing.T) {
+	repo := apilibRepo(t, true)
+	if err := repo.Fs().Remove(freePublicAPIsPath); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := StartAPILibrary(t.Context(), repo, freepublicapis.API{Title: "LeetCode API", Description: "Problems."}); err != nil {
+		t.Fatal(err)
+	}
+
+	if doc, err := readOpenAPI(repo.Fs()); err != nil || doc != nil {
+		t.Errorf("readOpenAPI(skeleton) = %v, %v, want nothing yet", doc, err)
+	}
+
+	if err := generateReadme(repo.Fs(), "go-api-libs", "leetcode", true, 0); err != nil {
+		t.Errorf("README of the skeleton: %v", err)
+	}
+
+	writeFile(t, repo.Fs(), DefinitionPath, `{"kind": "cli"}`+"\n")
+
+	if _, err := readOpenAPI(repo.Fs()); !errors.Is(err, openapi.ErrEmptyDocument) {
+		t.Errorf("a CLI's specification describing nothing: %v, want it refused", err)
+	}
+}
+
 // An API library's README links its documentation and says its health,
 // coloured as coverage is.
 func TestReadmeHasTheCatalogBadges(t *testing.T) {

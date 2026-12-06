@@ -213,9 +213,10 @@ type readmeLogo struct {
 // An invalid document is an error rather than a badge left off: a
 // repository publishing a broken API description has a problem worth
 // stopping for, and quietly not mentioning it would be the least useful
-// thing to do about it. The exception is one describing nothing yet beside
-// a freepublicapis.json: the skeleton [FreePublicAPIsTask] starts an API
-// library from, waiting for make generate, which has no badge until then.
+// thing to do about it. The exception is one describing nothing yet in an
+// API library: the skeleton [StartAPILibrary] starts it from, from a catalog
+// entry or from what devtool new was told of an API the catalog does not
+// list, waiting for make generate, which has no badge until then.
 func readOpenAPI(fs afero.Fs) (*openapi.Document, error) {
 	b, err := afero.ReadFile(fs, openAPIPath)
 	if errors.Is(err, os.ErrNotExist) {
@@ -230,8 +231,9 @@ func readOpenAPI(fs afero.Fs) (*openapi.Document, error) {
 	}
 
 	if err := doc.Validate(); errors.Is(err, openapi.ErrEmptyDocument) {
-		if ok, xerr := afero.Exists(fs, freePublicAPIsPath); xerr != nil || !ok {
-			return nil, fmt.Errorf("%s: %w", openAPIPath, errors.Join(err, xerr))
+		def, _, derr := LoadDefinition(fs)
+		if derr != nil || def.Kind != KindAPILib {
+			return nil, fmt.Errorf("%s: %w", openAPIPath, errors.Join(err, derr))
 		}
 
 		return nil, nil
