@@ -208,7 +208,7 @@ func (f *cmdFlag) settle(name string) error {
 	case float64:
 		f.Func = "Float64"
 	case []any:
-		f.Func = "StringSlice"
+		f.Func = "StringArray"
 	default:
 		return fmt.Errorf("flag %q: a default of %#v tells no type: give a string, bool, number or list", name, f.Default)
 	}

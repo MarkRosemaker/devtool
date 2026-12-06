@@ -79,18 +79,6 @@ back to its own copy. Requiring GNU Make 4.x pushes a setup step onto every
 machine and every agent. Left as it is until one of those costs less than the
 shadowing does.
 
-## devtool's own command from commands.yaml
-
-devtool generates a repository's `cobra.Command`s from its `commands.yaml`
-(`CommandsTask`), but keeps its own command in a hand-written root `main.go`,
-on the standard `flag` package. Moving it to a `commands.yaml` and `cmd/`
-means two things:
-
-- The command's name comes from the file. `repoShape` stops reading `cmd/` to
-  find it, which is the part the repository kind could not replace.
-- Kind inference no longer needs the root `main` package rule, which exists
-  only because devtool keeps its command at the root. That rule would go.
-
 ## An API library's generate.go is devtool's unless devtool.json says otherwise
 
 `FreePublicAPIsTask` writes `generate.go` only beside a `freepublicapis.json`,

@@ -30,6 +30,7 @@ var (
 		Long: {{ printf "%q" .Long }},
 		RunE: {{ .RunE }},
 		SilenceErrors: true,
+		SilenceUsage: true,
 		{{- if .Hidden }}
 		Hidden: true,
 		{{- end }}

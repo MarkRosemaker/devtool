@@ -1,0 +1,86 @@
+devtool:
+  short: Brings Go repositories up to a standard and keeps them there.
+  long: |-
+    With no command, devtool rebuilds the generated files of the repository you
+    are standing in and leaves them uncommitted for you to read: "devtool update"
+    without a list.
+  flags:
+    version:
+      usage: report which build this is and exit
+      default: false
+  commands:
+    update [all | OWNER/NAME]:
+      short: Rebuild this repository's generated files, or maintain the repositories a list names
+      long: |-
+        Without --config, update rebuilds the generated files of the repository you
+        are standing in; --commit then tests, commits each change and pushes. With
+        --config, it maintains every repository the list holds ("all"), or one of
+        them (OWNER/NAME), unattended, and --commit is required.
+      flags:
+        config:
+          usage: the list of repositories to maintain; without it, this repository alone
+          default: ''
+        json:
+          usage: write the run as JSON Lines on stdout, for patchpal
+          default: false
+        jsonl:
+          usage: the same as --json
+          default: false
+        verbose:
+          usage: report the outcome even when nothing changed
+          default: false
+        private:
+          usage: this repository is private, where devtool.json does not say so yet (no list only)
+          default: false
+        commit:
+          usage: test, commit each task that changed something, and push; without it nothing is committed and the worktree is left to read
+          default: false
+        check-latest:
+          usage: ask the module proxy whether this is the latest build and fail if it is not
+          default: false
+    new go-api-libs/NAME:
+      short: Start an API library, private until published
+      long: |-
+        new starts an API library under go-api-libs from its freepublicapis.com entry
+        (--freepublicapis), or, for an API the catalog does not list, from --title and
+        --description. Give one --request per method. With GITHUB_TOKEN set, it also
+        creates the repository on GitHub.
+      flags:
+        freepublicapis:
+          usage: the API's ID in freepublicapis.com's catalog
+          default: 0
+        title:
+          usage: 'for an API the catalog does not list: its name, such as "LeetCode API"'
+          default: ''
+        description:
+          usage: 'for an API the catalog does not list: what it offers'
+          default: ''
+        docs:
+          usage: 'for an API the catalog does not list: where it is documented, optional'
+          default: ''
+        request:
+          usage: a URL to send a GET to and record; give one per method
+          default: []
+        commit:
+          usage: make the first commit, and push it where the repository was created on GitHub
+          default: false
+    test:
+      short: Run the tests and record the coverage
+      flags:
+        json:
+          usage: write the run as JSON Lines on stdout, for patchpal
+          default: false
+        jsonl:
+          usage: the same as --json
+          default: false
+        private:
+          usage: this repository is private, where devtool.json does not say so yet
+          default: false
+    self-update:
+      short: Update this binary
+      flags:
+        direct:
+          usage: ask the repository rather than the module proxy, whose answer to "what is the latest version" is cached and can be minutes stale
+          default: true
+    version:
+      short: Report which build this is

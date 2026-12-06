@@ -1,9 +1,8 @@
-package main
+package cmd
 
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"net/url"
 	"os"
@@ -15,41 +14,24 @@ import (
 	"github.com/MarkRosemaker/devtool/internal/run"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
+	"github.com/spf13/cobra"
 )
 
-// requestFlags collects every -request given, in order.
-type requestFlags []string
+// runNewCmd starts an API library: devtool new go-api-libs/NAME
+// --freepublicapis=ID --request URL [--request URL …], or, for an API
+// freepublicapis.com does not list, --title and --description in place of
+// --freepublicapis.
+func runNewCmd(cmd *cobra.Command, positional []string) error {
+	ctx, f := cmd.Context(), cmd.Flags()
 
-func (r *requestFlags) String() string { return strings.Join(*r, " ") }
+	catalogID, _ := f.GetInt("freepublicapis")
+	title, _ := f.GetString("title")
+	description, _ := f.GetString("description")
+	docs, _ := f.GetString("docs")
+	requests, _ := f.GetStringArray("request")
+	commit, _ := f.GetBool("commit")
 
-func (r *requestFlags) Set(s string) error {
-	*r = append(*r, s)
-
-	return nil
-}
-
-// newRepository starts an API library: devtool new go-api-libs/NAME
-// -freepublicapis=ID -request URL [-request URL …], or, for an API
-// freepublicapis.com does not list, -title and -description in place of
-// -freepublicapis.
-func newRepository(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet(name+" new", flag.ContinueOnError)
-	catalogID := fs.Int("freepublicapis", 0, "the API's ID in freepublicapis.com's catalog")
-	title := fs.String("title", "", "for an API the catalog does not list: its name, such as \"LeetCode API\"")
-	description := fs.String("description", "", "for an API the catalog does not list: what it offers")
-	docs := fs.String("docs", "", "for an API the catalog does not list: where it is documented, optional")
-	commit := fs.Bool("commit", false,
-		"make the first commit, and push it where the repository was created on GitHub")
-
-	var requests requestFlags
-	fs.Var(&requests, "request", "a URL to send a GET to and record; give one per method")
-
-	fs.Usage = func() { usage(fs.Output()) }
-
-	positional, err := parseFlags(fs, args)
-	if err != nil {
-		return err
-	}
+	var err error
 
 	if len(positional) != 1 {
 		return fmt.Errorf("%s new takes one OWNER/NAME, got %q", name, positional)
@@ -65,9 +47,9 @@ func newRepository(ctx context.Context, args []string) error {
 	}
 
 	var docsURL *url.URL
-	if *docs != "" {
-		if docsURL, err = url.Parse(*docs); err != nil || docsURL.Host == "" {
-			return fmt.Errorf("-docs %q is no URL", *docs)
+	if docs != "" {
+		if docsURL, err = url.Parse(docs); err != nil || docsURL.Host == "" {
+			return fmt.Errorf("--docs %q is no URL", docs)
 		}
 	}
 
@@ -83,13 +65,13 @@ func newRepository(ctx context.Context, args []string) error {
 		Dir:         cwd,
 		Owner:       owner,
 		Name:        repoName,
-		CatalogID:   *catalogID,
-		Title:       *title,
-		Description: *description,
+		CatalogID:   catalogID,
+		Title:       title,
+		Description: description,
 		Docs:        docsURL,
 		Requests:    requests,
 		Token:       os.Getenv(run.TokenEnv),
-		Commit:      *commit,
+		Commit:      commit,
 		Fetch:       maintain.FetchFreePublicAPI,
 		Start: func(ctx context.Context, dir string, api freepublicapis.API) error {
 			return local.Start(ctx, dir, api, local.Options{Private: true})

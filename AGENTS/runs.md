@@ -23,6 +23,6 @@ copy would freeze every badge.
 ## Test the path that loses the write
 
 A test of a lost write has to run through the path that loses it. The local
-`-commit` path records within its own sequence and never lost one; the
+`--commit` path records within its own sequence and never lost one; the
 portfolio path did, and `internal/run/tasks_test.go` covers it. Check the test
 goes red with the fix reverted, or it proves nothing about the break.
