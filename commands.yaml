@@ -29,9 +29,6 @@ devtool:
         verbose:
           usage: report the outcome even when nothing changed
           default: false
-        private:
-          usage: this repository is private, where devtool.json does not say so yet (no list only)
-          default: false
         commit:
           usage: test, commit each task that changed something, and push; without it nothing is committed and the worktree is left to read
           default: false
@@ -72,9 +69,6 @@ devtool:
           default: false
         jsonl:
           usage: the same as --json
-          default: false
-        private:
-          usage: this repository is private, where devtool.json does not say so yet
           default: false
     self-update:
       short: Update this binary

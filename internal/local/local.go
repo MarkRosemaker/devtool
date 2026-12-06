@@ -32,9 +32,9 @@ type Options struct {
 	Holder string
 
 	// Private marks a repository whose README should not carry the badges a
-	// public one gets. There is no way to ask git, and this runs without
-	// GitHub, so devtool.json is where it is read from; this is for a
-	// repository whose file does not say so yet, and it is recorded there.
+	// public one gets, and is recorded in devtool.json: devtool new's, which
+	// starts every library private. Otherwise devtool.json is where it is
+	// read from, as this runs without GitHub to ask.
 	Private bool
 
 	// Coverage is the figure the README badge shows. Left at zero, the

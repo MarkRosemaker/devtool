@@ -49,8 +49,8 @@ the work in hand cannot go on without the fix.
 ## Committing
 
 - `make ready` passes before every commit. It regenerates what the
-  generators own, fixes and formats what it can, then vets and runs the
-  tests. It needs no network beyond the module cache{{ if $.Postgres }}, and on
+  generators own{{ if .NoGo }}; there is no Go code here to vet or test{{ else }}, fixes and formats what it can, then vets and runs the
+  tests{{ end }}. It needs no network beyond the module cache{{ if $.Postgres }}, and on
   a machine's first run the Postgres its database tests start, so it
   runs in a sandbox.{{ else }}, so it runs in a
   sandbox.{{ end }} `make tools` installs what it shells out to, and the Makefile
@@ -65,8 +65,10 @@ the work in hand cannot go on without the fix.
   output, not a failure: read them, and commit them with the work where they
   follow from it, or on their own where they are drift an earlier run left
   behind.
+{{- if not .NoGo }}
 - `make all` adds `govulncheck`, which reads the vulnerability database over
   the network. Run it where you have one; say so where you do not.
+{{- end }}
 {{- if .Workflow }}
 - A pull request runs `.github/workflows/test.yml`: golangci-lint, then the
   tests with the race detector. It is generated whole, so a check of your own

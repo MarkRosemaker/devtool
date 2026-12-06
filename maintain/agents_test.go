@@ -38,7 +38,10 @@ func TestGenerateAgents(t *testing.T) {
 	// quietly is the failure worth a test of its own: this is the file an
 	// agent reads instead of being told.
 	t.Run("the conventions an agent has to know are all there", func(t *testing.T) {
-		got := generateAgentsAndRead(t, afero.NewMemMapFs())
+		fs := afero.NewMemMapFs()
+		withGo(t, fs)
+
+		got := generateAgentsAndRead(t, fs)
 
 		for _, want := range []string{
 			"Pull `main` and branch from it",
@@ -85,6 +88,19 @@ func TestGenerateAgents(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("the header no longer says %q:\n%s", want, got)
 			}
+		}
+	})
+
+	// A module with no Go code has nothing to vet, test or scan.
+	t.Run("without Go code, ready only regenerates", func(t *testing.T) {
+		got := generateAgentsAndRead(t, afero.NewMemMapFs())
+
+		if want := "It regenerates what the\n  generators own; there is no Go code here to vet or test. It needs no network"; !strings.Contains(got, want) {
+			t.Errorf("lacks %q:\n%s", want, got)
+		}
+
+		if strings.Contains(got, "govulncheck") || strings.Contains(got, "runs the\n  tests") {
+			t.Errorf("speaks of Go checks there is nothing for:\n%s", got)
 		}
 	})
 
