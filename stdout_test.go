@@ -28,8 +28,8 @@ func TestStdoutCarriesOnlyEvents(t *testing.T) {
 
 	bin := build(t)
 
-	// -jsonl is an alias, and a caller can use either.
-	for _, flag := range []string{"-json", "-jsonl"} {
+	// --jsonl is an alias, and a caller can use either.
+	for _, flag := range []string{"--json", "--jsonl"} {
 		t.Run(flag, func(t *testing.T) {
 			stdoutCarriesOnlyEvents(t, bin, flag)
 		})
@@ -96,8 +96,8 @@ func TestLogsGoToStderr(t *testing.T) {
 		flags []string
 		want  string
 	}{
-		{nil, "❌ devtool: naming a repository needs -config"},
-		{[]string{"-json"}, `"level":"ERROR"`},
+		{nil, "❌ devtool: naming a repository needs --config"},
+		{[]string{"--json"}, `"level":"ERROR"`},
 	} {
 		t.Run(strings.Join(append([]string{"update"}, tc.flags...), " "), func(t *testing.T) {
 			args := append([]string{"update", "MarkRosemaker/openapi"}, tc.flags...)
@@ -154,11 +154,11 @@ func TestALocalRunSaysWhatItDid(t *testing.T) {
 func build(t *testing.T) string {
 	t.Helper()
 
-	bin := filepath.Join(t.TempDir(), name)
+	bin := filepath.Join(t.TempDir(), "devtool")
 
 	out, err := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".").CombinedOutput()
 	if err != nil {
-		t.Fatalf("building %s: %v\n%s", name, err, out)
+		t.Fatalf("building devtool: %v\n%s", err, out)
 	}
 
 	return bin

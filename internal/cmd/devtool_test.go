@@ -1,14 +1,53 @@
-package main
+package cmd
 
 import (
-	"flag"
+	"context"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/MarkRosemaker/devtool/internal/run"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
+
+// dispatch runs devtool with args as the command line, every flag back at its
+// default first: cobra keeps what the last run set.
+func dispatch(ctx context.Context, args []string) error {
+	reset(devtoolCmd)
+	withContext(ctx, devtoolCmd)
+	devtoolCmd.SetArgs(args)
+
+	return devtoolCmd.ExecuteContext(ctx)
+}
+
+// withContext gives every command ctx, which a subcommand otherwise keeps from
+// the first run.
+func withContext(ctx context.Context, cmd *cobra.Command) {
+	cmd.SetContext(ctx)
+
+	for _, c := range cmd.Commands() {
+		withContext(ctx, c)
+	}
+}
+
+func reset(cmd *cobra.Command) {
+	cmd.PersistentFlags().VisitAll(func(f *pflag.Flag) {
+		if s, ok := f.Value.(pflag.SliceValue); ok {
+			_ = s.Replace(nil)
+		} else {
+			_ = f.Value.Set(f.DefValue)
+		}
+
+		f.Changed = false
+	})
+
+	for _, c := range cmd.Commands() {
+		reset(c)
+	}
+}
 
 // TestSelfUpdateIsASubcommand keeps "devtool self-update" working without a
 // leading dash, which is how patchpal invokes it. A test binary is a local
@@ -20,8 +59,8 @@ func TestSelfUpdateIsASubcommand(t *testing.T) {
 }
 
 func TestVersionFlag(t *testing.T) {
-	if err := dispatch(t.Context(), []string{"-version"}); err != nil {
-		t.Errorf("-version failed: %v", err)
+	if err := dispatch(t.Context(), []string{"--version"}); err != nil {
+		t.Errorf("--version failed: %v", err)
 	}
 }
 
@@ -86,7 +125,7 @@ func TestUnknownCommand(t *testing.T) {
 	}
 }
 
-// TestNamingARepositoryNeedsAList: without -config there is only the
+// TestNamingARepositoryNeedsAList: without --config there is only the
 // repository you are standing in, so naming another one is a mistake worth
 // catching before anything runs.
 func TestNamingARepositoryNeedsAList(t *testing.T) {
@@ -95,7 +134,7 @@ func TestNamingARepositoryNeedsAList(t *testing.T) {
 		t.Fatal("a repository was accepted without a list")
 	}
 
-	if !strings.Contains(err.Error(), "-config") {
+	if !strings.Contains(err.Error(), "--config") {
 		t.Errorf("the error does not say what is missing: %v", err)
 	}
 }
@@ -120,7 +159,7 @@ func TestEmitter(t *testing.T) {
 // which — maintaining thirty repositories unattended is not what somebody who
 // typed two words and forgot the third meant.
 func TestUpdateWithAListNeedsATarget(t *testing.T) {
-	err := dispatch(t.Context(), []string{"update", "-config=somewhere.json"})
+	err := dispatch(t.Context(), []string{"update", "--config=somewhere.json"})
 	if err == nil {
 		t.Fatal("a list with no target was accepted")
 	}
@@ -143,19 +182,19 @@ func TestMaintainedNeedsAllSpelled(t *testing.T) {
 func TestMaintainedNeedsCommit(t *testing.T) {
 	err := maintained(t.Context(), "somewhere.json", "all", false, false, emitter(false))
 	if err == nil {
-		t.Fatal("a maintained run without -commit was accepted")
+		t.Fatal("a maintained run without --commit was accepted")
 	}
 
-	if !strings.Contains(err.Error(), "-commit") {
+	if !strings.Contains(err.Error(), "--commit") {
 		t.Errorf("the error does not say what is missing: %v", err)
 	}
 }
 
-// TestParseFlagsAfterAPositional is the bug this exists to prevent. Go's flag
-// package stops at the first argument that is not a flag, so
-// "update all -config=... -commit -json" parsed "all" and silently ignored
-// every flag after it — which is exactly how a person, and patchpal, type it.
-func TestParseFlagsAfterAPositional(t *testing.T) {
+// TestFlagsAfterAPositional is the bug this guards against: Go's flag package
+// stopped at the first argument that is not a flag, so "update all
+// --config=... --commit --json" parsed "all" and ignored every flag after it,
+// which is exactly how a person, and patchpal, type it.
+func TestFlagsAfterAPositional(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		args       []string
@@ -165,52 +204,79 @@ func TestParseFlagsAfterAPositional(t *testing.T) {
 	}{
 		{
 			name:    "flags after the positional",
-			args:    []string{"all", "-config=c.json", "-commit"},
+			args:    []string{"all", "--config=c.json", "--commit"},
 			wantCfg: "c.json", wantCommit: true, wantPos: []string{"all"},
 		},
 		{
 			name:    "flags before it",
-			args:    []string{"-config=c.json", "-commit", "all"},
+			args:    []string{"--config=c.json", "--commit", "all"},
 			wantCfg: "c.json", wantCommit: true, wantPos: []string{"all"},
 		},
 		{
 			name:    "on both sides",
-			args:    []string{"-commit", "all", "-config=c.json"},
+			args:    []string{"--commit", "all", "--config=c.json"},
 			wantCfg: "c.json", wantCommit: true, wantPos: []string{"all"},
 		},
 		{
 			name:    "a flag value given as its own argument",
-			args:    []string{"all", "-config", "c.json"},
+			args:    []string{"all", "--config", "c.json"},
 			wantCfg: "c.json", wantPos: []string{"all"},
 		},
 		{
 			name:    "no positional at all",
-			args:    []string{"-config=c.json"},
-			wantCfg: "c.json", wantPos: nil,
+			args:    []string{"--config=c.json"},
+			wantCfg: "c.json", wantPos: []string{},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			fs := flag.NewFlagSet("t", flag.ContinueOnError)
-			cfg := fs.String("config", "", "")
-			commit := fs.Bool("commit", false, "")
+			reset(devtoolCmd)
 
-			pos, err := parseFlags(fs, tc.args)
-			if err != nil {
+			if err := updateCmd.ParseFlags(tc.args); err != nil {
 				t.Fatal(err)
 			}
 
-			if *cfg != tc.wantCfg {
-				t.Errorf("-config = %q, want %q", *cfg, tc.wantCfg)
+			cfg, _ := updateCmd.Flags().GetString("config")
+			commit, _ := updateCmd.Flags().GetBool("commit")
+
+			if cfg != tc.wantCfg {
+				t.Errorf("--config = %q, want %q", cfg, tc.wantCfg)
 			}
 
-			if *commit != tc.wantCommit {
-				t.Errorf("-commit = %v, want %v", *commit, tc.wantCommit)
+			if commit != tc.wantCommit {
+				t.Errorf("--commit = %v, want %v", commit, tc.wantCommit)
 			}
 
-			if strings.Join(pos, ",") != strings.Join(tc.wantPos, ",") {
+			if pos := updateCmd.Flags().Args(); !slices.Equal(pos, tc.wantPos) {
 				t.Errorf("positional = %q, want %q", pos, tc.wantPos)
 			}
 		})
+	}
+}
+
+// TestSingleDashLongFlagsAreRefused: cobra reads -commit as the shorthands c,
+// o, m…, none of which exist, so a caller still writing Go's single dash is
+// told rather than having its flag taken for something else.
+func TestSingleDashLongFlagsAreRefused(t *testing.T) {
+	reset(devtoolCmd)
+
+	if err := updateCmd.ParseFlags([]string{"all", "-commit"}); err == nil {
+		t.Fatal("-commit was accepted")
+	}
+}
+
+// TestRequestsKeepTheirCommas: a URL's query may hold a comma, and a list flag
+// that split on them would record two broken requests.
+func TestRequestsKeepTheirCommas(t *testing.T) {
+	reset(devtoolCmd)
+
+	const url = "https://api.example.com/v1/items?ids=1,2,3"
+	if err := newCmd.ParseFlags([]string{"--request", url, "--request=https://api.example.com/v1/x"}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := newCmd.Flags().GetStringArray("request")
+	if want := []string{url, "https://api.example.com/v1/x"}; !slices.Equal(got, want) {
+		t.Errorf("requests %q, want %q", got, want)
 	}
 }
 
@@ -220,14 +286,14 @@ func TestParseFlagsAfterAPositional(t *testing.T) {
 // survived them.
 func TestUpdateAllReachesTheList(t *testing.T) {
 	err := dispatch(t.Context(),
-		[]string{"update", "all", "-config=does-not-exist.json", "-commit", "-json"})
+		[]string{"update", "all", "--config=does-not-exist.json", "--commit", "--json"})
 	if err == nil {
 		t.Fatal("expected a failure about the list, not success")
 	}
 
 	// It must get as far as trying to use the list: a parser that stops at
-	// the positional never sees -config.
-	if strings.Contains(err.Error(), "naming a repository needs -config") {
+	// the positional never sees --config.
+	if strings.Contains(err.Error(), "naming a repository needs --config") {
 		t.Errorf("the flags after the positional were ignored: %v", err)
 	}
 }
@@ -238,7 +304,7 @@ func TestTestTakesNoArguments(t *testing.T) {
 	// Somewhere empty, so a regression measures nothing rather than this suite.
 	t.Chdir(t.TempDir())
 
-	err := dispatch(t.Context(), []string{"test", "-json", "elsewhere"})
+	err := dispatch(t.Context(), []string{"test", "--json", "elsewhere"})
 	if err == nil || !strings.Contains(err.Error(), "elsewhere") {
 		t.Fatalf("err = %v, want the argument named", err)
 	}

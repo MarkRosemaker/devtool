@@ -59,7 +59,7 @@ a fictional future version is testing *that* branch, not the refusal.
 **`selfupdate.Updater` needs `Current`.** Without it, it declines every
 update saying it has nothing to compare, which makes the refusal unreachable
 for exactly the builds that could have been replaced. Build one through
-`selfUpdater` in `main.go` rather than by hand.
+`selfUpdater` in `internal/cmd` rather than by hand.
 
 More detail, and why each of these is shaped the way it is, in
 [docs/architecture.md](../docs/architecture.md).

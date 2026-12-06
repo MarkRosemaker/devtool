@@ -109,6 +109,7 @@ func TestCommandsTask(t *testing.T) {
 		`Short:         "Download user stories from Snapchat.",`,
 		`Long:          "Download user stories from Snapchat.",`,
 		"RunE:          runSnapchatDlCmd,",
+		"SilenceUsage:  true,",
 		`snapchatDlCmd.PersistentFlags().StringP("batch-file", "i", "", "Read usernames from batch file (one username per line).")`,
 		`snapchatDlCmd.PersistentFlags().Bool("dump-json", false, "Save metadata to a JSON file next to downloaded videos/pictures.")`,
 		`snapchatDlCmd.PersistentFlags().IntP("limit-story", "l", -1, "Set maximum number of stories to download.")`,
@@ -146,7 +147,7 @@ func TestCommandsNested(t *testing.T) {
 		"toolCmd.AddCommand(formatCmd)",
 		"formatCmd.AddCommand(formatGofilesCmd)",
 		`formatCmd.PersistentFlags().Float64("ratio", 0.5, "how much")`,
-		`formatCmd.PersistentFlags().StringSliceP("types", "t", []string{}, "the types to format")`,
+		`formatCmd.PersistentFlags().StringArrayP("types", "t", []string{}, "the types to format")`,
 	)
 
 	if strings.Contains(got, "func ExecuteFormat") {

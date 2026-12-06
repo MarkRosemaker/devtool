@@ -27,7 +27,7 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | `github` | To take | [GitHub repository settings](#github-repository-settings) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
 | `validate` | To take, smaller | [Validating devtool.json](#validating-devtooljson) |
-| `commands` (`commands.yaml`, `internal/app/`) | Taken, but not for devtool itself | "devtool's own command from commands.yaml" |
+| `commands` (`commands.yaml`, `internal/app/`) | Absorbed | [Absorbed already](#absorbed-already) |
 | `required:` predicates (`smart_command.go`) | On the main roadmap | "Per-repository task sequences" |
 | `update` (`update.go`) | Absorbed | [Absorbed already](#absorbed-already) |
 | `self-update`, `version`, `readme`, `git`, `golangci-lint`, `gomod create`, `gomod tidy-vendor`, `generate`, `format gofiles`, `build` | Absorbed | [Absorbed already](#absorbed-already) |
@@ -79,7 +79,7 @@ devtool release -version=v2.0.0  # exactly this
 devtool release patch -dry-run   # say what would happen, touch nothing
 ```
 
-A subcommand beside `self-update` in `main.go`'s `dispatch`, local only: it
+A command beside `self-update` in `commands.yaml`, local only: it
 releases the repository you are standing in, never one from the list. A
 maintained run must not cut releases on its own.
 
@@ -190,10 +190,8 @@ setting the variables on the `exec.Cmd` instead, which `engine.Repo`'s
 `ExecCommand` does not offer today. Either add an environment parameter to
 the engine, or release from macOS or Linux only and say so.
 
-The build path is `.` because devtool keeps its command at the root. Once
-"devtool's own command from commands.yaml" moves it to `cmd/`, the path comes
-from there, and every `cmd/<app>` gets its own binaries as the legacy command
-did (its `binaryName` named an `app` directory after the repository).
+The build path is `.` because devtool keeps its command at the root, where
+`go install github.com/MarkRosemaker/devtool@latest` finds it.
 
 The release itself, through `ghrepo`, which still has the legacy calls:
 
@@ -702,6 +700,9 @@ Nothing to take; listed so the inventory is complete.
   roadmap; per-step timing is "Record how long each step took". Its last act,
   writing the devtool version into the definition file, is what
   `devtoolVersion` in `devtool.json` does now.
+- **`commands`** (`commands.yaml`, `internal/app/`): `CommandsTask` writes a
+  repository's `internal/cmd/cmds.gen.go` from its `commands.yaml`, devtool's
+  own included, without the `required:` predicates.
 - **`self-update`**: done differently, in `devtool-engine/selfupdate`, through
   the module proxy rather than release assets.
 - **`version`**: `devtool version` and `-version`, from build information.

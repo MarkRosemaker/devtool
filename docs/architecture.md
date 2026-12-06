@@ -23,13 +23,18 @@ restart: `patchpal` invokes the binary fresh each time.
 
 ## Two ways in
 
-`main.go` dispatches on the first word, matching a subcommand before parsing
-flags so `devtool update` needs no dash. An empty command line means
-`update`, which is the common case.
+devtool's commands are in `commands.yaml`, and devtool generates them into
+`internal/cmd/cmds.gen.go` as it does for any repository with one
+([Commands](#commands)); what each runs is beside them in `internal/cmd`. The
+root `main.go` only calls `cmd.Main`, so `go install
+github.com/MarkRosemaker/devtool@latest`, which every build updates itself
+with, keeps finding the command. Flags are cobra's, so a long one takes two
+dashes (`--commit`), and a flag may come before or after a repository. No
+command means `update`, which is the common case.
 
 **`internal/local`** is the repository you are standing in. No GitHub, no
 network, no commits: it writes the files and leaves the worktree dirty for
-whoever ran it to read. With `-commit` it becomes a maintained run instead —
+whoever ran it to read. With `--commit` it becomes a maintained run instead —
 test, commit each task that changed something, push once — and refuses a
 dirty worktree, because the engine's runner starts by discarding whatever it
 finds uncommitted. That is correct for a checkout it owns on a server and
@@ -68,9 +73,9 @@ logged, never the run's.
 Both emit the same event stream, so one repository reports exactly like one
 row of a full run. Who reads it is the caller's choice. By default
 `internal/console` renders it for a person — a line per change, push and
-failure, with plain-text logs at warning and above. With `-json` it goes onto
+failure, with plain-text logs at warning and above. With `--json` it goes onto
 stdout as JSON Lines and the logs to stderr as JSON, which is what `patchpal`
-asks for. `-jsonl` is an alias for `-json`, and a caller can use either.
+asks for. `--jsonl` is an alias for `--json`, and a caller can use either.
 
 ## The generators
 
@@ -96,7 +101,7 @@ a root `main` package where it does not say yet, and authoritative from then
 on. It also says whether the repository is private: a maintained run records
 GitHub's answer, and a local run, which has nobody to ask, reads it back. So
 the generated Makefile runs plain `devtool update`, and a local rebuild of a
-private repository still writes a private one's README. `-private` is
+private repository still writes a private one's README. `--private` is
 accepted and recorded, for Makefiles that pass it.
 
 A web app's Makefile builds its root `main` package as `bin/<repo>`, and
@@ -324,7 +329,9 @@ A repository with a `commands.yaml` gets its cobra commands written to
 top-level key is an app, with `Execute<App>()` for its `main` to call; under
 it, `short`, `long`, `description`, `aliases`, `hidden`, `flags` and
 `commands`, nested to any depth. A flag's type is its default's: a string,
-bool, integer, float or list. Every flag is persistent and bound to viper,
+bool, integer, float or list, a list being given once per value and never
+split at its commas, since a URL may hold one. A command that fails prints
+its error, not its usage. Every flag is persistent and bound to viper,
 which also reads the environment. An app's own subcommands are named alone
 (`runFormatCmd`), deeper ones after their parent (`runFormatGofilesCmd`).
 
@@ -415,7 +422,7 @@ creates the directory as a git repository on `main` with `origin` set and,
 where `GITHUB_TOKEN` is set, the repository on GitHub, private. It writes
 `go.mod`, `devtool.json` (`apilib`, private, debug), `freepublicapis.json` and
 `api/interactions.json` with a GET for each request, and lays the rest out
-as `devtool update` does. With `-commit` it makes the first commit, pushed
+as `devtool update` does. With `--commit` it makes the first commit, pushed
 where the repository is on GitHub. It warns where fewer requests were given
 than the catalog counts methods; `make generate` is next.
 
@@ -429,7 +436,7 @@ Where the build is a published one, the refusal comes after an attempt to
 put it right. The run installs the newer build and starts it as a child
 with the same arguments and streams, and that child's exit status becomes
 the run's. It is marked by `DEVTOOL_RESTARTED`, so a build still behind
-after one handover refuses instead of updating again. `-check-latest` hands
+after one handover refuses instead of updating again. `--check-latest` hands
 over the same way. Only a local build, a failed update, or one that cannot
 say where it installed ends in "run the command again".
 
@@ -477,7 +484,7 @@ end.
 "Changed anything" is the paths that differ from `HEAD`, read before and
 after the generators run inside `UpdateTask`. The engine commits only after
 the task returns, so within it `HEAD` never moves: a run that starts clean —
-every maintained run, and a local one with `-commit` — is judged exactly. A
+every maintained run, and a local one with `--commit` — is judged exactly. A
 plain rebuild can start dirty, and there a generator rewriting a file it had
 already left dirty would not register; that would mean the generators are not
 deterministic, which is a fault of its own.
@@ -526,7 +533,7 @@ version `go install` stamped into it:
 - **Equal:** nothing happens and no network is needed, so a sandboxed
   `make ci` passes on a current machine.
 - **Maintained run:** it also asks the proxy for each latest release (a local
-  run asks only with `-check-latest`), so a newer release gets installed and
+  run asks only with `--check-latest`), so a newer release gets installed and
   pinned.
 
 Two details are easy to get wrong:
