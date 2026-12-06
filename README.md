@@ -13,7 +13,8 @@ so the history stays readable.
 
 Run it in a repository to rebuild that one's generated files, or give it a list
 to maintain every repository on it unattended. `devtool new` starts an API
-library under go-api-libs from its freepublicapis.com entry. The machinery underneath is
+library under go-api-libs from its freepublicapis.com entry, or from a title and a
+description for an API the catalog does not list. The machinery underneath is
 [devtool-engine](https://github.com/MarkRosemaker/devtool-engine); what is here
 is one owner's taste.
 

@@ -22,6 +22,7 @@ import (
 	"github.com/MarkRosemaker/devtool-engine/selfupdate"
 	"github.com/MarkRosemaker/devtool/internal/remote"
 	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
 	"github.com/spf13/afero"
 )
 
@@ -175,6 +176,22 @@ func open(ctx context.Context, abs string, opts Options) (*repo, error) {
 		private: opts.Private || def.Private,
 		fs:      fs,
 	}, nil
+}
+
+// Start lays out dir, an API library just started, from what api says of it, see [maintain.StartAPILibrary], before
+// [Update] rebuilds it.
+func Start(ctx context.Context, dir string, api freepublicapis.API, opts Options) error {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("resolving %s: %w", dir, err)
+	}
+
+	r, err := open(ctx, abs, opts)
+	if err != nil {
+		return err
+	}
+
+	return maintain.StartAPILibrary(ctx, r, api)
 }
 
 // tasks is what a local rebuild runs: the one task that writes everything

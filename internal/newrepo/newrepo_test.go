@@ -160,16 +160,79 @@ func TestNewCommits(t *testing.T) {
 	}
 }
 
+// TestNewWithoutCatalog starts an API the catalog does not list, from a title and a description, and writes no entry
+// for it.
+func TestNewWithoutCatalog(t *testing.T) {
+	updated := 0
+	cfg, out := config(t, t.TempDir(), &updated)
+	cfg.Name, cfg.CatalogID, cfg.Commit = "leetcode", 0, true
+	cfg.Title, cfg.Description = " LeetCode API ", "Every algorithm problem LeetCode has."
+	cfg.Docs = &url.URL{Scheme: "https", Host: "leetcode.com"}
+	cfg.Requests = []string{"https://leetcode.com/api/problems/algorithms/"}
+	cfg.Fetch = func(context.Context, int) (freepublicapis.API, error) {
+		t.Error("asked the catalog for an API it does not list")
+		return freepublicapis.API{}, errFail
+	}
+
+	var started freepublicapis.API
+
+	cfg.Start = func(_ context.Context, d string, api freepublicapis.API) error {
+		if updated != 0 {
+			t.Error("started after it was laid out")
+		}
+
+		if _, err := os.Stat(filepath.Join(d, "devtool.json")); err != nil {
+			t.Errorf("started before devtool.json was written: %v", err)
+		}
+
+		started = api
+
+		return nil
+	}
+
+	dir, err := New(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := freepublicapis.API{
+		Title: "LeetCode API", Description: cfg.Description, Documentation: url.URL{Scheme: "https", Host: "leetcode.com"},
+	}
+	if started != want || updated != 1 {
+		t.Fatalf("started from %+v and laid out %d times, want %+v and once", started, updated, want)
+	}
+
+	if _, ok, err := maintain.LoadFreePublicAPI(afero.NewBasePathFs(afero.NewOsFs(), dir)); ok || err != nil {
+		t.Fatalf("wrote a catalog entry: %t, %v", ok, err)
+	}
+
+	msg, err := exec.CommandContext(t.Context(), "git", "-C", dir, "log", "-1", "--format=%s").Output()
+	if err != nil || strings.TrimSpace(string(msg)) != "Start leetcode" {
+		t.Fatalf("first commit: %q, %v", msg, err)
+	}
+
+	if !strings.Contains(out.String(), "from LeetCode API") || strings.Contains(out.String(), "methods and") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
 func TestNewRefuses(t *testing.T) {
 	for name, tc := range map[string]struct {
 		change func(*Config)
 		want   string
 	}{
-		"another owner":  {func(c *Config) { c.Owner = "MarkRosemaker" }, "under go-api-libs"},
-		"upper case":     {func(c *Config) { c.Name = "GamerPower" }, "no repository name"},
-		"double dash":    {func(c *Config) { c.Name = "gamer--power" }, "no repository name"},
-		"too long":       {func(c *Config) { c.Name = strings.Repeat("a", maxName+1) }, "longer than"},
-		"no catalog ID":  {func(c *Config) { c.CatalogID = 0 }, "-freepublicapis"},
+		"another owner": {func(c *Config) { c.Owner = "MarkRosemaker" }, "under go-api-libs"},
+		"upper case":    {func(c *Config) { c.Name = "GamerPower" }, "no repository name"},
+		"double dash":   {func(c *Config) { c.Name = "gamer--power" }, "no repository name"},
+		"too long":      {func(c *Config) { c.Name = strings.Repeat("a", maxName+1) }, "longer than"},
+		"no catalog ID": {func(c *Config) { c.CatalogID = 0 }, "-freepublicapis"},
+		"no title":      {func(c *Config) { c.CatalogID, c.Description = 0, "Problems." }, "-title and -description"},
+		"both":          {func(c *Config) { c.Title = "GamerPower" }, "freepublicapis.com does not list"},
+		"negative ID":   {func(c *Config) { c.CatalogID = -1 }, "no freepublicapis.com ID"},
+		"start failing": {func(c *Config) {
+			c.CatalogID, c.Title, c.Description = 0, "LeetCode API", "Problems."
+			c.Start = func(context.Context, string, freepublicapis.API) error { return errFail }
+		}, "starting"},
 		"no URL":         {func(c *Config) { c.Requests = []string{"giveaways"} }, "no URL"},
 		"catalog fails":  {func(c *Config) { c.Fetch = fail }, "asking freepublicapis.com"},
 		"another entry":  {func(c *Config) { c.CatalogID = 7 }, "has no API 7"},

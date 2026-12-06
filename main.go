@@ -172,6 +172,8 @@ func usage(w io.Writer) {
   %[1]s update OWNER/NAME -commit --config=PATH  maintain one of them
   %[1]s new go-api-libs/NAME -freepublicapis=ID -request URL [-request URL …]
                                   start an API library, private until published
+  %[1]s new go-api-libs/NAME -title=T -description=D [-docs=URL] -request URL …
+                                  the same, for an API freepublicapis.com does not list
   %[1]s test                          run the tests and record the coverage
   %[1]s self-update                    update this binary
   %[1]s version                        report which build this is
@@ -186,6 +188,9 @@ flags:
               does not say so yet; it is recorded there
   -check-latest  ask the proxy whether this build is the latest, and fail if not
   -freepublicapis  (new) the API's ID in freepublicapis.com's catalog
+  -title, -description, -docs  (new) for an API the catalog does not list: its
+              name, what it offers and, optionally, where it is documented;
+              no catalog entry is written for it
   -request    (new) a URL to send a GET to and record, once per method;
               with GITHUB_TOKEN set, new also creates the repository on GitHub
 `, name)
