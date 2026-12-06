@@ -1,7 +1,7 @@
 # cloud.google.com/go v0.123.0
 ## explicit; go 1.24.0
 cloud.google.com/go/civil
-# github.com/MarkRosemaker/cassette v0.0.0-20261206000336-66fedc5041b9
+# github.com/MarkRosemaker/cassette v0.0.0-20261206161542-a8ca76b4911c
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
 # github.com/MarkRosemaker/devtool-engine v0.0.0-20261204161455-adb167dd22bc
@@ -125,10 +125,10 @@ github.com/fatih/color
 ## explicit; go 1.23
 github.com/fsnotify/fsnotify
 github.com/fsnotify/fsnotify/internal
-# github.com/go-api-libs/api v0.0.0-20261206000403-da1a31cd24f6
+# github.com/go-api-libs/api v0.0.0-20261206170259-24cbacc0cb62
 ## explicit; go 1.27
 github.com/go-api-libs/api
-# github.com/go-api-libs/freepublicapis v0.0.0-20261206000931-05ea3496dd00
+# github.com/go-api-libs/freepublicapis v0.0.0-20261206171006-5ff2699af78d
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261204161426-6197b1a356ee
