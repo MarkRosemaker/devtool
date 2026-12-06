@@ -115,7 +115,6 @@ func init() {
 
 	testCmd.PersistentFlags().Bool("json", false, "write the run as JSON Lines on stdout, for patchpal")
 	testCmd.PersistentFlags().Bool("jsonl", false, "the same as --json")
-	testCmd.PersistentFlags().Bool("private", false, "this repository is private, where devtool.json does not say so yet")
 
 	if err := viper.BindPFlags(testCmd.PersistentFlags()); err != nil {
 		panic(err)
@@ -126,7 +125,6 @@ func init() {
 	updateCmd.PersistentFlags().String("config", "", "the list of repositories to maintain; without it, this repository alone")
 	updateCmd.PersistentFlags().Bool("json", false, "write the run as JSON Lines on stdout, for patchpal")
 	updateCmd.PersistentFlags().Bool("jsonl", false, "the same as --json")
-	updateCmd.PersistentFlags().Bool("private", false, "this repository is private, where devtool.json does not say so yet (no list only)")
 	updateCmd.PersistentFlags().Bool("verbose", false, "report the outcome even when nothing changed")
 
 	if err := viper.BindPFlags(updateCmd.PersistentFlags()); err != nil {

@@ -92,8 +92,8 @@ func runVersionCmd(_ *cobra.Command, args []string) error {
 
 // updateOptions are update's flags.
 type updateOptions struct {
-	cfgPath                                       string
-	asJSON, verbose, private, commit, checkLatest bool
+	cfgPath                              string
+	asJSON, verbose, commit, checkLatest bool
 }
 
 func runUpdateCmd(cmd *cobra.Command, args []string) error {
@@ -104,7 +104,6 @@ func runUpdateCmd(cmd *cobra.Command, args []string) error {
 	o.cfgPath, _ = f.GetString("config")
 	o.asJSON = jsonFlag(cmd)
 	o.verbose, _ = f.GetBool("verbose")
-	o.private, _ = f.GetBool("private")
 	o.commit, _ = f.GetBool("commit")
 	o.checkLatest, _ = f.GetBool("check-latest")
 
@@ -151,7 +150,6 @@ func update(ctx context.Context, positional []string, o updateOptions) error {
 
 		return local.Update(ctx, ".", local.Options{
 			Holder:     licenseHolder,
-			Private:    o.private,
 			Commit:     o.commit,
 			Version:    current,
 			SelfUpdate: selfUpdater(current, true).Update,
@@ -321,10 +319,5 @@ func runTestCmd(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("%s test takes no arguments, got %q", name, args[0])
 	}
 
-	private, _ := cmd.Flags().GetBool("private")
-
-	return local.Test(cmd.Context(), ".", local.Options{
-		Holder:  licenseHolder,
-		Private: private,
-	}, emitter(jsonFlag(cmd)))
+	return local.Test(cmd.Context(), ".", local.Options{Holder: licenseHolder}, emitter(jsonFlag(cmd)))
 }

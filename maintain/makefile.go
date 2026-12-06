@@ -140,6 +140,11 @@ type repoShape struct {
 	// Tools are what the tools target installs: sqlc joins the house
 	// tools where the repository declares a database.
 	Tools []Tool
+
+	// NoGo is true where the module has no Go file of its own, as a
+	// repository holding only data does, where every go command given
+	// ./... fails for want of a package.
+	NoGo bool
 }
 
 // houseTargets are the targets every repository gets, so anything — a
@@ -149,6 +154,10 @@ type repoShape struct {
 // this one is left out, since make warns about an overridden recipe on
 // every invocation.
 func houseTargets(shape repoShape) []makeTarget {
+	if shape.NoGo {
+		return noGoTargets(shape)
+	}
+
 	// Three bundles, each a superset of the last. ready is what somebody
 	// about to commit runs, ci adds the check that suits a runner which did
 	// not just regenerate, and all adds what needs the network. All of them
@@ -299,6 +308,32 @@ func houseTargets(shape repoShape) []makeTarget {
 			Recipe:  []string{"$(call remove,$(CLEAN_FILES))"},
 		},
 	})
+}
+
+// noGoTargets are the house targets of a module with no Go code: the
+// bundles keep their names, which AGENTS.md tells everybody to run, and keep
+// only what has something to work on.
+func noGoTargets(shape repoShape) []makeTarget {
+	return []makeTarget{
+		{Name: "all", Comment: "Everything there is to check: there is no Go code here.", Prereqs: []string{"ci"}},
+		{Name: "ci", Comment: "ready, plus a stop on anything left unregenerated.", Prereqs: []string{"ready", "verify"}},
+		{Name: "ready", Comment: "After any change. Needs no network.", Prereqs: []string{"generate"}},
+		{Name: "tidy", Recipe: []string{"go mod tidy", "go mod vendor"}},
+		{Name: "generate", Comment: "The files devtool owns.", Recipe: []string{"devtool update"}},
+		{
+			Name: "verify",
+			Comment: "For a runner that did not just regenerate: it reports through git, " +
+				"so your own uncommitted edits look like drift.",
+			Prereqs: []string{"generate"},
+			Recipe:  []string{"git diff --exit-code"},
+		},
+		{Name: "tools", Comment: "devtool, which generate runs.", Recipe: []string{"go install " + devtoolModule + "@latest"}},
+		{
+			Name:    "clean",
+			Comment: "A fragment adds its own with CLEAN_FILES += dist.",
+			Recipe:  []string{"$(call remove,$(CLEAN_FILES))"},
+		},
+	}
 }
 
 // toolInstalls is the recipe that installs the tools, and devtool — the
@@ -542,6 +577,13 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 		return repoShape{}, err
 	}
 
+	hasGo, err := hasGoCode(fs)
+	if err != nil {
+		return repoShape{}, err
+	}
+
+	shape.NoGo = !hasGo
+
 	if shape.LoggoTemplate, err = afero.Exists(fs, "loggo.template"); err != nil {
 		return repoShape{}, err
 	}
@@ -595,6 +637,40 @@ func hasBenchmarks(fs afero.Fs) (bool, error) {
 		return true, nil
 	case err != nil:
 		return false, fmt.Errorf("looking for benchmarks: %w", err)
+	default:
+		return false, nil
+	}
+}
+
+// errGoFound stops the walk in [hasGoCode] at the first Go file.
+var errGoFound = errors.New("go file found")
+
+// hasGoCode reports whether the module has a Go file of its own, outside
+// vendor/ and dotted directories.
+func hasGoCode(fs afero.Fs) (bool, error) {
+	err := afero.Walk(fs, ".", func(p string, info os.FileInfo, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case info.IsDir():
+			if base := filepath.Base(p); base == "vendor" || base == "testdata" ||
+				(strings.HasPrefix(base, ".") && base != ".") {
+				return filepath.SkipDir
+			}
+
+			return nil
+		case strings.HasSuffix(p, ".go"):
+			return errGoFound
+		default:
+			return nil
+		}
+	})
+
+	switch {
+	case errors.Is(err, errGoFound):
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("looking for Go code: %w", err)
 	default:
 		return false, nil
 	}

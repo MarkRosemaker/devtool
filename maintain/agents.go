@@ -104,6 +104,10 @@ type agentsData struct {
 
 	// Workflow is true where [WorkflowTask] wrote the test workflow.
 	Workflow bool
+
+	// NoGo is true where the module has no Go code, so make ready only
+	// regenerates and there is nothing for govulncheck to read.
+	NoGo bool
 }
 
 // generatedRoot is one generated root file and the directory it is built
@@ -248,6 +252,11 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		return agentsData{}, err
 	}
 
+	hasGo, err := hasGoCode(fs)
+	if err != nil {
+		return agentsData{}, err
+	}
+
 	return agentsData{
 		Generated:        generated,
 		Fragments:        fragments,
@@ -266,6 +275,7 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		SQLite:           databaseNames(def, sqlite),
 		Postgres:         databaseNames(def, postgres),
 		Workflow:         workflow,
+		NoGo:             !hasGo,
 	}, nil
 }
 

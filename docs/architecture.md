@@ -101,8 +101,17 @@ a root `main` package where it does not say yet, and authoritative from then
 on. It also says whether the repository is private: a maintained run records
 GitHub's answer, and a local run, which has nobody to ask, reads it back. So
 the generated Makefile runs plain `devtool update`, and a local rebuild of a
-private repository still writes a private one's README. `--private` is
-accepted and recorded, for Makefiles that pass it.
+private repository still writes a private one's README. A private repository
+no maintained run has reached yet says so with `"private": true` in
+`devtool.json`; there is no flag for it.
+
+A module with no Go file of its own, outside `vendor/`, `testdata/` and
+dotted directories, such as `portfolio`, which holds only data, gets the
+Makefile's bundles under the same names, with only what has something to work
+on: `ready` regenerates, `ci` adds `verify`, `all` is `ci`, beside `tidy`,
+`tools` (devtool alone) and `clean`. Every go command given `./...` fails
+there for want of a package. Its `AGENTS.md` says that `make ready` only
+regenerates, and leaves out `govulncheck`.
 
 A web app's Makefile builds its root `main` package as `bin/<repo>`, and
 `make ready` runs its smoke test, which every web app has. `SmokeTask`

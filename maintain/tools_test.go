@@ -212,6 +212,7 @@ func TestUpdateRecordsThePins(t *testing.T) {
 	// Private, so the licence does not ask git for its first year.
 	repo := &fakeRepo{private: true}
 	writeFile(t, repo.Fs(), "go.mod", "module example.com/m\n\ngo 1.27\n")
+	withGo(t, repo.Fs())
 
 	ops := &fakeTools{installed: every("v1.0.0")}
 	if err := UpdateTask(repo, UpdateOptions{Tools: ops}).Run(t.Context()); err != nil {
