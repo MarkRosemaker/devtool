@@ -33,4 +33,7 @@ rather than ignored.
 
 `apilib` is an API library's say in its `generate.go`: `"debug": true` adds
 `-debug`, which `devtool new` sets and the owner deletes once the library is
-stable. It is refused on any other kind.
+stable; `"agent"` adds `-agent`; `"generate"` lists further commands; and
+`"ownGenerate": true` leaves the file to the library. Taking over a
+hand-written `generate.go` fills these in from it. The section is refused on
+any other kind. It holds a slice, so it is compared with `APILib.equal`.

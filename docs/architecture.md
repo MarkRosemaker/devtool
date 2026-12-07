@@ -370,17 +370,26 @@ specification for its badge:
   package is the module's last element in lower-case letters and digits,
   less a suffix that says what the library is rather than what it is for
   (`-unofficial`): `snapchat-unofficial` is `snapchat`. Where that is not
-  the package `openapi-codegen` names after the directory, it gets `-pkg`,
-  and a `generate.go` running exactly that is taken over too. A library
-  whose `devtool.json` says `"apilib": {"debug": true}` gets `-debug`, the
-  client generated in debug mode, which records its calls: every new
-  library, until it has proven itself and the line is deleted. The
-  four tools are added to `go.mod` as `go tool` dependencies where they are
-  missing. A `generate.go` without devtool's marker that runs exactly those
-  four is taken over, as the libraries written as `package main` before
-  devtool wrote them are. Any other is the repository's own, as
-  `go-api-libs/proton` builds its specification otherwise, and it and its
-  `go.mod` are left alone.
+  the package `openapi-codegen` names after the directory, it gets `-pkg`.
+  The rest comes from `devtool.json`'s `apilib`: `"debug": true` adds
+  `-debug`, the client generated in debug mode, which records its calls:
+  every new library, until it has proven itself and the line is deleted;
+  `"agent"` adds `-agent`, the User-Agent the API wants; `"generate"` lists
+  commands run after the standard ones, such as finnhub's WebSocket client;
+  and `"ownGenerate": true` leaves `generate.go` to the library, which
+  builds its specification otherwise. The four tools are added to `go.mod`
+  as `go tool` dependencies where they are missing.
+
+  Every `apilib` with a specification gets it, a catalog entry or not; a
+  support library without `api/openapi.json`, as `go-api-libs/api`, gets
+  none. A `generate.go` without devtool's marker is taken over, its say
+  recorded in `devtool.json` first, where `devtool.json` does not say so
+  already: `-debug` and `-agent` on `openapi-codegen`, and any further
+  command under `generate`. One running no `openapi-codegen`, or giving it a
+  flag devtool does not write, is recorded as the library's own and left.
+  The standard commands trim the recorded examples (`-trim-examples`), so
+  the first `make generate` after a takeover shrinks `api/interactions.json`
+  and `api/openapi.json`, not the client.
 
 The README of such a library is titled with the entry's emoji and title,
 and carries two badges more: Official Documentation, linked to the entry's

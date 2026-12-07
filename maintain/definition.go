@@ -79,7 +79,26 @@ type APILib struct {
 	// Debug generates the client in debug mode, which records the calls it
 	// makes: a new library's, until it has proven itself and is stable.
 	Debug bool `json:"debug,omitzero"`
+
+	// Agent is the User-Agent the client sends, where the API wants one of
+	// its own.
+	Agent string `json:"agent,omitempty"`
+
+	// Generate are commands run after the standard ones, such as a second
+	// client for the API's WebSocket.
+	Generate []string `json:"generate,omitempty"`
+
+	// OwnGenerate says generate.go is the library's own, building its
+	// specification otherwise, and devtool leaves it alone.
+	OwnGenerate bool `json:"ownGenerate,omitzero"`
 }
+
+func (a APILib) equal(b APILib) bool {
+	return a.Debug == b.Debug && a.Agent == b.Agent && slices.Equal(a.Generate, b.Generate) &&
+		a.OwnGenerate == b.OwnGenerate
+}
+
+func (a APILib) isZero() bool { return a.equal(APILib{}) }
 
 // Resources are a repository's declared resources.
 type Resources struct {
@@ -144,7 +163,7 @@ func (d Definition) equal(o Definition) bool {
 		slices.Equal(d.Resources.Databases, o.Resources.Databases) &&
 		slices.Equal(d.Resources.Stores, o.Resources.Stores) &&
 		(d.Webapp == o.Webapp || d.Webapp != nil && o.Webapp != nil && *d.Webapp == *o.Webapp) &&
-		d.APILib == o.APILib
+		d.APILib.equal(o.APILib)
 }
 
 // LoadDefinition reads the repository's definition.
@@ -176,7 +195,7 @@ func LoadDefinition(fs afero.Fs) (Definition, bool, error) {
 			DefinitionPath, def.Kind, kindList())
 	}
 
-	if def.APILib != (APILib{}) && def.Kind != KindAPILib {
+	if !def.APILib.isZero() && def.Kind != KindAPILib {
 		return Definition{}, false, fmt.Errorf("%s: an apilib section on a %s, which is no API library",
 			DefinitionPath, cmp.Or(string(def.Kind), "repository of no kind yet"))
 	}

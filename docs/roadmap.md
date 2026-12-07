@@ -79,36 +79,6 @@ back to its own copy. Requiring GNU Make 4.x pushes a setup step onto every
 machine and every agent. Left as it is until one of those costs less than the
 shadowing does.
 
-## An API library's generate.go is devtool's unless devtool.json says otherwise
-
-`FreePublicAPIsTask` writes `generate.go` only beside a `freepublicapis.json`,
-and takes over only one that runs exactly the four plain commands. Every other
-`generate.go` is left alone, so a library drifts from the standard without
-anybody deciding it should. Instead, devtool writes every `apilib`'s
-`generate.go`, and a library with its own pipeline says so in `devtool.json`.
-
-How the go-api-libs in the portfolio look, of the 17 that could be read (not
-`proton` or `ibkr-flex`):
-
-- **devtool's already:** freepublicapis, gamerpower, opensky-network.
-- **The four plus `-debug` on `openapi-codegen`:** ibkr, retrodiffusion,
-  sec-edgar, themoviedb, toggl, and snapchat-unofficial, whose `-pkg
-  snapchat` is what devtool writes now.
-- **The four plus `-debug -agent …`:** habitica, yahoo-finance, and finnhub,
-  which adds an `asyncapi-codegen` line for its WebSocket client.
-- **The plain four:** go-pkgsite.
-- **A pipeline of their own:** notion (`go run api/fetch.go`) and pixellab
-  (`go run ./cmd/generate`).
-- **No `generate.go`:** api and types, which are support libraries rather
-  than clients, though their kind is `apilib`.
-
-So most of the drift is `-debug`, which `devtool.json`'s `apilib.debug`
-now declares for a library not stable yet: setting it on the six makes their
-files devtool's. A User-Agent belongs there too, written as `-agent`. That
-leaves notion, pixellab and finnhub's extra line to declare, and go-pkgsite
-and yahoo-finance in `package main` with no `main`, which `go build ./...`
-refuses.
-
 ## Per-repository task sequences
 
 Every repository gets the same sequence, whatever its kind.
