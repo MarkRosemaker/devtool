@@ -28,10 +28,10 @@ github.com/MarkRosemaker/json2yaml
 # github.com/MarkRosemaker/jsonutil v0.0.0-20261205110129-a1bbddd8d86c
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261205110223-ca34d7fbda40
+# github.com/MarkRosemaker/openapi v0.0.0-20261207110706-86e1bd632b63
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
-# github.com/MarkRosemaker/ordmap v0.0.0-20261205050244-8ecf31dfc1f8
+# github.com/MarkRosemaker/ordmap v0.0.0-20261207110616-b074b557496d
 ## explicit; go 1.27
 github.com/MarkRosemaker/ordmap
 # github.com/MarkRosemaker/yaml v0.0.0-20261204161450-c61f0496ce87
@@ -128,7 +128,7 @@ github.com/fsnotify/fsnotify/internal
 # github.com/go-api-libs/api v0.0.0-20261206170259-24cbacc0cb62
 ## explicit; go 1.27
 github.com/go-api-libs/api
-# github.com/go-api-libs/freepublicapis v0.0.0-20261206171006-5ff2699af78d
+# github.com/go-api-libs/freepublicapis v0.0.0-20261207111513-fb0e270ddf27
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261204161426-6197b1a356ee
@@ -331,7 +331,7 @@ golang.org/x/crypto/ssh
 golang.org/x/crypto/ssh/agent
 golang.org/x/crypto/ssh/internal/bcrypt_pbkdf
 golang.org/x/crypto/ssh/knownhosts
-# golang.org/x/exp v0.0.0-20261204235906-32bfc6760be1
+# golang.org/x/exp v0.0.0-20261206190424-7640f1e0f9bf
 ## explicit; go 1.26.0
 golang.org/x/exp/maps
 # golang.org/x/mod v0.43.0
