@@ -54,7 +54,11 @@ A repository whose tests fail, on `main` or after one of the run's tasks, or
 whose coverage slips below its floor, gets an issue (`issue.go`, written from
 `issue_tests.md.tmpl` or `issue_coverage.md.tmpl`): what failed, the commit, Go
 version and command to reproduce it, the change that broke it, and how to
-resolve it, for an agent to pick up. Every such issue carries the label
+resolve it, for an agent to pick up. GitHub refuses a body over 65,536
+characters, so a test run that said more is cut to fit (`issue_body.go`):
+each failing test's block, every `FAIL`, `panic:` and `# package` line, and as
+much of the end as there is room for, with a note of how many lines were left
+out. Every such issue carries the label
 `devtool`, and one of `coverage`, `failing on main`, `dependency update breaks
 build` or `tests`, or `devtool breaks build` or `tests`, which the run creates
 where a repository lacks it. A comment at its top identifies the problem (for
