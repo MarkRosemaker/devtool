@@ -26,6 +26,8 @@ import (
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
+	"github.com/go-git/go-git/v6/plumbing/client"
+	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
 	"golang.org/x/mod/modfile"
 )
 
@@ -66,14 +68,23 @@ func New(
 		return nil, fmt.Errorf("locating home directory: %w", err)
 	}
 
+	base := filepath.Join(home, "go/src/github.com/")
+
 	return &Service{
-		repos: gitHub{gorepo.NewService(ctx, token,
-			ghrepo.WithBaseDir(filepath.Join(home, "go/src/github.com/")),
-			ghrepo.MakeDirAll,
-			ghrepo.CloneGit,
-			ghrepo.CreateRemote,
-			ghrepo.CreateOnGitHub,
-		)},
+		repos: gitHub{
+			Service: gorepo.NewService(ctx, token,
+				ghrepo.WithBaseDir(base),
+				ghrepo.MakeDirAll,
+				ghrepo.CloneGit,
+				ghrepo.CreateRemote,
+				ghrepo.CreateOnGitHub,
+			),
+			base:   base,
+			remote: "https://github.com/",
+			gitOpts: []client.Option{client.WithHTTPAuth(
+				&githttp.BasicAuth{Username: "git", Password: token},
+			)},
+		},
 		runner:  &engine.Runner{Inert: maintain.Inert},
 		events:  events,
 		verbose: verbose,
