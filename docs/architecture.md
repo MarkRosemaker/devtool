@@ -216,6 +216,17 @@ Everything sits in one package directory because `go:embed` cannot reach
 outside it, and because `go generate` runs a directive in its own package's
 directory: there, sqlc finds `sqlc.yaml` unasked, with paths relative to it.
 
+Every query a database runs is logged through `slog`, a transaction's too:
+its name, as sqlc writes it at the head of the query (`-- name: ListItems
+:many`), or for a statement sqlc did not write, such as `begin`, its first
+word; the database; and how long it took. Never its arguments, which are the
+data the database holds. A query is logged at debug level, and at warning
+level where it failed or took longer than `slowQuery`, 250ms; a row that is
+not there is an answer, not a failure. A SQLite database's `open.go` hands
+sqlc's `Queries` a `logged` wrapper around the `*sql.DB` or the transaction,
+and a Postgres one sets pgx's `Tracer` on the pool. Migrations, on a
+connection of their own, are not logged.
+
 sqlc is a tool like golangci-lint. devtool pins it in `tools` wherever a
 database is declared, and `make tools` installs it. Do not link it into
 devtool: its CLI links every engine's parser, which triples devtool's

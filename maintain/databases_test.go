@@ -97,6 +97,10 @@ func TestPostgresDatabase(t *testing.T) {
 			"migrateAt(ctx, direct(dsn))", `strings.CutSuffix(label, "-pooler")`,
 			"cfg.MaxConns, cfg.MinConns = maxConns, 0", "pgx.QueryExecModeExec",
 			"func (d *DB) Close()", "func (d *DB) WithTx(",
+			"cfg.ConnConfig.Tracer = queryTracer{}", "func (queryTracer) TraceQueryStart(",
+			"func (queryTracer) TraceQueryEnd(", "logQuery(ctx, query, start, data.Err)",
+			"const slowQuery = 250 * time.Millisecond", "errors.Is(err, pgx.ErrNoRows)",
+			`slog.String("database", "user")`,
 		},
 		"databases/user/usertest/usertest.go": {
 			"package usertest\n", `"example.com/app/databases/user"`, "func Open(t testing.TB) *user.DB",
