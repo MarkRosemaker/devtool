@@ -78,11 +78,15 @@ func generateDirectives(module string, lib APILib) []string {
 		directives[last] += " -debug"
 	}
 
+	if lib.Agent != "" {
+		directives[last] += " -agent " + directiveWord(lib.Agent)
+	}
+
 	if pkg := packageName(module); pkg != codegenPackage(module) {
 		directives[last] += " -pkg " + pkg
 	}
 
-	return directives
+	return append(directives, lib.Generate...)
 }
 
 // codegenPackage is the package openapi-codegen names after the directory it runs in, the module's last element.
@@ -101,22 +105,6 @@ var apilibDirectives = []string{
 // directivePrefix starts a go:generate line, split so go generate does not
 // take this file's own source for one.
 const directivePrefix = "//go:" + "generate "
-
-// standardGenerate reports whether a generate.go devtool did not write runs
-// exactly what it would write, or the standard commands alone, so it is
-// devtool's to take over: the API libraries written before it, as package
-// main, which go build refuses.
-func standardGenerate(src []byte, module string, lib APILib) bool {
-	var directives []string
-
-	for line := range strings.SplitSeq(string(src), "\n") {
-		if d, ok := strings.CutPrefix(strings.TrimSpace(line), directivePrefix); ok {
-			directives = append(directives, strings.TrimSpace(d))
-		}
-	}
-
-	return slices.Equal(directives, apilibDirectives) || slices.Equal(directives, generateDirectives(module, lib))
-}
 
 // FreePublicAPIsTask lays an API library out from its catalog entry, where
 // it is an apilib with a freepublicapis.json:
@@ -155,8 +143,18 @@ func writeFreePublicAPI(ctx context.Context, repo engine.Repo, refresh bool) err
 	}
 
 	api, ok, err := LoadFreePublicAPI(fs)
-	if err != nil || !ok {
+	if err != nil {
 		return err
+	}
+
+	// Without a catalog entry there is no specification to start, and a
+	// library with one of its own still gets devtool's generate.go.
+	if !ok {
+		if spec, err := afero.Exists(fs, openAPIPath); err != nil || !spec {
+			return err
+		}
+
+		return writeAPILibGenerate(ctx, repo)
 	}
 
 	if refresh {
@@ -269,7 +267,21 @@ func writeAPILibGenerate(ctx context.Context, repo engine.Repo) error {
 		return err
 	}
 
-	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) && !standardGenerate(existing, module, def.APILib) {
+	// A generate.go devtool did not write has its say recorded in
+	// devtool.json first, which says it from then on.
+	if existing != nil && !strings.HasPrefix(string(existing), goGenerated) {
+		lib, own := adoptGenerate(existing, module)
+		lib.OwnGenerate = own
+
+		if next := def.APILib.merge(lib); !next.equal(def.APILib) {
+			def.APILib = next
+			if err := SaveDefinition(fs, def); err != nil {
+				return err
+			}
+		}
+	}
+
+	if def.APILib.OwnGenerate {
 		return nil
 	}
 

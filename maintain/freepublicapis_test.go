@@ -505,15 +505,31 @@ func TestFreePublicAPIsTakesOverAStandardGenerate(t *testing.T) {
 		t.Errorf("a standard generate.go was not taken over:\n%s", got)
 	}
 
-	own := legacy + directivePrefix + "go run ./cmd/extra\n"
-
+	// What it runs beyond the standard commands is recorded, and run after
+	// them from then on.
 	repo = apilibRepo(t, true)
-	writeFile(t, repo.Fs(), "generate.go", own)
+	writeFile(t, repo.Fs(), "generate.go", legacy+directivePrefix+"go run ./cmd/extra\n")
 	runFreePublicAPIs(t, repo)
 
-	if got := readFile(t, repo.Fs(), "generate.go"); got != own {
-		t.Errorf("a generate.go running more was taken over:\n%s", got)
+	if got := readFile(t, repo.Fs(), "generate.go"); !strings.HasPrefix(got, goGenerated) ||
+		!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client\n"+directivePrefix+"go run ./cmd/extra\n") {
+		t.Errorf("a generate.go running more was not taken over with it:\n%s", got)
 	}
+
+	if def := loadDef(t, repo); !slices.Equal(def.APILib.Generate, []string{"go run ./cmd/extra"}) {
+		t.Errorf("recorded %+v", def.APILib)
+	}
+}
+
+func loadDef(t *testing.T, repo *fakeRepo) Definition {
+	t.Helper()
+
+	def, _, err := LoadDefinition(repo.Fs())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return def
 }
 
 // The specification's missing operations are warned of once, as it is
@@ -601,13 +617,19 @@ func TestFreePublicAPIsDebug(t *testing.T) {
 		})
 	}
 
-	// stable, it is not
+	// A library whose devtool.json does not say so yet, but whose
+	// generate.go runs in debug mode, keeps it: it is recorded.
 	repo := apilibRepo(t, true)
 	writeFile(t, repo.Fs(), "generate.go", handWritten)
 	runFreePublicAPIs(t, repo)
 
-	if got := readFile(t, repo.Fs(), "generate.go"); got != handWritten {
-		t.Errorf("took over a stable library's generate.go still in debug mode:\n%s", got)
+	if got := readFile(t, repo.Fs(), "generate.go"); !strings.HasPrefix(got, goGenerated) ||
+		!strings.HasSuffix(got, "go tool openapi-codegen -client -debug\n") {
+		t.Errorf("generate.go:\n%s", got)
+	}
+
+	if !loadDef(t, repo).APILib.Debug {
+		t.Error("debug mode was not recorded")
 	}
 }
 
