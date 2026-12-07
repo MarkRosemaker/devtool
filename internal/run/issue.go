@@ -15,6 +15,7 @@ import (
 	"sync"
 	"text/template"
 	"time"
+	"unicode/utf8"
 
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
@@ -308,8 +309,27 @@ func reportOf(res event.Result, spec engine.Spec, run facts) (report, bool, erro
 
 	r.body = b.String()
 
+	// GitHub refuses a body over its limit, so a test run that said too much
+	// is shortened to what fits beside the rest of the issue.
+	if f, ok := data.(testFailure); ok && utf8.RuneCountInString(r.body) > maxIssueBody {
+		rest := utf8.RuneCountInString(r.body) - utf8.RuneCountInString(f.Output)
+		f.Output = shortenOutput(f.Output, maxIssueBody-rest-issueBodySlack)
+
+		b.Reset()
+
+		if err := tmpl.Execute(&b, f); err != nil {
+			return report{}, false, err
+		}
+
+		r.body = b.String()
+	}
+
 	return r, true, nil
 }
+
+// issueBodySlack is room left under GitHub's limit, so an issue that only
+// just fits is not refused over a character counted differently.
+const issueBodySlack = 256
 
 // reportIssues brings a repository's issues in line with its result: the
 // problem it failed with filed, or the open issue about it refreshed, and the
