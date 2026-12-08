@@ -47,6 +47,11 @@ version of this trap.
 Run `go install .` immediately after saving a `.tmpl` edit, before running
 `make ready` even once — not after `make ready` looks wrong.
 
+A pull request holds you to it. Here the test workflow's `verify` job builds
+devtool from the checkout, where every other repository's installs the
+version `devtool.json` pins, and generates again: a template change
+committed without this repository's own files written from it fails there.
+
 ## A go:generate line in a string runs too
 
 `go generate` reads every line of a source file that starts with
