@@ -8,8 +8,7 @@ wrong.
 `devtool` brings Go repositories up to a standard and keeps them there. It
 writes the files an owner would otherwise write by hand — `LICENSE`,
 `README.md`, `Makefile`, `.gitignore`, `AGENTS.md`, the golangci-lint config,
-the workflow that tests every pull request and every push to `main` — and,
-when asked to, tests, commits and pushes them.
+the workflow that tests a pull request — and, when asked to, tests, commits and pushes them.
 
 It is one of three:
 
@@ -99,12 +98,20 @@ keeps: where `docs/roadmap/` holds Markdown files, `docs/roadmap.md` lists under
 file's first heading, and drops a listed link whose file has gone. The rest
 of the file is left as it is.
 
-The test workflow runs on every push to `main` as well as on pull requests,
-since a maintained run pushes its commits straight there. Beside the lint and
-the tests, its `verify` job installs the devtool `devtool.json` pins and runs
-`make verify`, which generates again and fails on any difference. It reads
-the pin as the job runs rather than having it written into the workflow:
-`UpdateTask` records its own version last, and only where it changed
+The test workflow runs on pull requests only. What a maintained run pushes
+to `main` has passed the same checks on the way: golangci-lint is one of its
+tasks, the engine runs the tests with the race detector before it commits any
+change they could see, and it pushes only once every task has passed, never
+forcing, so the push fails where `main` has moved since. A run also tests
+before it changes anything, so a merge that broke `main` is reported by the
+next one.
+
+Beside the lint and the tests, the workflow's `verify` job installs the
+devtool `devtool.json` pins and runs `make verify`, which generates again and
+fails on any difference. Without it, a generated file edited by hand in a
+pull request would be overwritten, unremarked, by the next maintained run.
+The job reads the pin as it runs rather than having it written into the
+workflow: `UpdateTask` records its own version last, and only where it changed
 something, so a workflow that named the version would name the one before.
 
 `devtool.json` goes first because the generators read it. It says what kind of
@@ -141,9 +148,8 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
 - **`smoke/smoke.js`:** the app's own, written once from
   `smoke_starter.js` where there is none. It opens the app, and the app adds
   its screens and checks.
-- **`.github/workflows/smoke.yml`:** runs the test on every pull request and
-  every push to `main`. A smoke workflow somebody wrote is left alone, as
-  `test.yml` is.
+- **`.github/workflows/smoke.yml`:** runs the test on every pull request. A
+  smoke workflow somebody wrote is left alone, as `test.yml` is.
 
 `make tools` installs Playwright and its Chromium, and the `.gitignore`
 block ignores what npm installs.

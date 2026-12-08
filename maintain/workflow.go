@@ -23,9 +23,9 @@ var workflowText string
 var workflowTmpl = template.Must(template.New(workflowPath).Parse(workflowText))
 
 // WorkflowTask returns a task that writes the GitHub Actions workflow which
-// lints and tests every pull request and every push to main, with
-// golangci-lint at the version devtool.json pins, and beside that runs make
-// verify with the devtool it pins.
+// lints and tests every pull request, with golangci-lint at the version
+// devtool.json pins, and beside that runs make verify with the devtool it
+// pins.
 //
 // Only where the repository vendors its dependencies: a runner can read no
 // private module, so without vendor/ a private dependency fails the job. A
