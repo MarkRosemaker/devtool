@@ -123,9 +123,13 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
 
 - **`smoke/harness.js`:** rewritten every run, from `smoke_harness.js`. It
   serves `frontend/`, answers `/api` from `api/interactions.json` and opens
-  the app in a headless Chromium. The test fails on anything a page throws or
-  logs as an error, on a request with no recorded answer, and on a missing
-  file.
+  the app in a headless Chromium. The page, `frontend/`'s or one the app's
+  `serve` gives, gets the webapp library's scripts before `</head>`, as the
+  library adds them, from the copy of it under `vendor/`: `notify.js`,
+  `server.js`, whose `/health` the harness answers, `socket.js` without its
+  client, which `app.say` stands in for, and `toasts.js`. The test fails on
+  anything a page throws or logs as an error, on a request with no recorded
+  answer, and on a missing file.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
   under `tools`, below. The file is merged, so whatever else the test
   depends on stays.
@@ -154,8 +158,19 @@ is refused rather than overwritten, as is a section without a `name`, a
 only with the icons `frontend/android-chrome-192x192.png` and
 `android-chrome-512x512.png` and both colours, so the task sets `"pwa": true`
 once all four are there and refuses to go on while it is set and one is
-missing, naming which. It comes before `AGENTS.md`, which reads its
-`go:generate` lines.
+missing, naming which. With `"notifications": true`, it keeps the standard
+`notification` message in `api/asyncapi.json`, from `notification.json`: its
+schemas and message, set over whatever the app had under those names, in
+their place; the message on the spec's one channel; and a `sendNotification`
+operation, unless one sends it already. All else in the spec stays as it
+was, in its order. It writes `pkg/ws/notification.gen.go` beside the code
+`asyncapi-codegen` generates: constructors for each level, `WithTag`,
+`WithURL`, and `Hub.Notify`, which sends the notification to every page and
+pushes it with the library's `push.Pusher`. Unset, it removes that file. A
+spec with no channel or more than one, and a `notification.gen.go` of the
+app's own, are refused. The switch is the app's, for the code its own
+helpers would clash with to move over first. It comes before `AGENTS.md`,
+which reads its `go:generate` lines.
 
 The generated Makefile runs on Windows as well, in `cmd.exe` or Git Bash:
 the binary takes `go env GOEXE` as its extension, the PATH it extends keeps

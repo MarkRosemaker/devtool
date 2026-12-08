@@ -1,0 +1,106 @@
+{
+  "schemas": {
+    "Notification": {
+      "description": "Something the user should know, kept by devtool the same in every web app: each page open shows it as a toast (the webapp library's toasts.js), and where it says so it is pushed to the devices subscribed too. A field of the app's own goes in a message of its own.",
+      "type": "object",
+      "required": ["type", "title"],
+      "properties": {
+        "type": {
+          "$ref": "#/components/schemas/NotificationType"
+        },
+        "level": {
+          "$ref": "#/components/schemas/NotificationLevel"
+        },
+        "title": {
+          "description": "What happened, in a line.",
+          "type": "string",
+          "minLength": 1,
+          "examples": ["Uploaded Holiday to OpenDrive"]
+        },
+        "message": {
+          "description": "More, under the title, such as the error or what was done.",
+          "type": "string",
+          "default": "",
+          "examples": ["412 files, 3.1 GiB"]
+        },
+        "tag": {
+          "description": "What it is about: a later notification of the same tag replaces it, on the page and on a device.",
+          "type": "string",
+          "default": "",
+          "examples": ["upload:7:Holiday"]
+        },
+        "url": {
+          "description": "Where tapping it opens the app, such as `/#/jobs`; the app's start where empty.",
+          "type": "string",
+          "default": "",
+          "x-go-name": "URL",
+          "examples": ["/#/jobs"]
+        },
+        "persistent": {
+          "description": "Whether it stays until dismissed, as an error does.",
+          "type": "boolean",
+          "default": false,
+          "examples": [false]
+        },
+        "duration": {
+          "description": "How many milliseconds it stays, unless `persistent`; 0 for the toasts' own six seconds.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "examples": [0]
+        },
+        "pushed": {
+          "description": "Whether it was pushed to the devices subscribed too: a page on one of them shows no toast, the push showing it.",
+          "type": "boolean",
+          "default": false,
+          "examples": [false]
+        }
+      },
+      "examples": [
+        {
+          "type": "notification",
+          "level": "success",
+          "title": "Uploaded Holiday to OpenDrive",
+          "message": "412 files, 3.1 GiB",
+          "tag": "upload:7:Holiday",
+          "url": "/#/jobs",
+          "pushed": true
+        },
+        {
+          "type": "notification",
+          "level": "error",
+          "title": "Upload of Holiday failed",
+          "message": "connection reset",
+          "tag": "upload:7:Holiday",
+          "persistent": true
+        }
+      ]
+    },
+    "NotificationType": {
+      "description": "Always `notification`: the socket carries more than one kind of message, and a client tells them apart by this field.",
+      "type": "string",
+      "enum": ["notification"],
+      "examples": ["notification"]
+    },
+    "NotificationLevel": {
+      "description": "How it is coloured: `info`, `success`, `warning` (something to act on) or `error`.",
+      "type": "string",
+      "enum": ["info", "success", "warning", "error"],
+      "default": "info",
+      "examples": ["success"]
+    }
+  },
+  "message": {
+    "name": "notification",
+    "title": "Notification",
+    "summary": "Something the user should know, shown on every page open as a toast.",
+    "payload": {
+      "$ref": "#/components/schemas/Notification"
+    }
+  },
+  "operation": {
+    "action": "send",
+    "summary": "The server tells every page open something the user should know.",
+    "description": "Pages listen; they do not send. Where the notification says it was pushed, the devices subscribed get it as a push too."
+  }
+}

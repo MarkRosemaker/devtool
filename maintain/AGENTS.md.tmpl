@@ -263,12 +263,17 @@ shows them in its own way:
   newer one.
 - **`Webapp.notify`:** system notifications, through the service worker.
   `ask()` asks for the permission, and `show(title, {body, tag, url})`
-  resolves false where nothing was shown, for the app to fall back to its
-  own toast.
+  resolves false where nothing was shown. `subscribe()` and `unsubscribe()`
+  turn the server's pushes on and off for this device, and `state()` says
+  what a switch for them shows, and why one failed.
 - **`Webapp.socket`:** connects the client generated as `frontend/src/ws.js`,
   where there is one. `on(type, fn)` gets each message, `opened(ms)` waits
   for the connection, and `simulate(type, payload)` stands in for the server
   in development.
+- **`Webapp.toast`:** `toast({level, title, message, tag, url, persistent,
+  duration})` shows a toast at the bottom right; the app's CSS restyles the
+  `webapp-toast*` classes. It shows the server's `notification` messages by
+  itself.
 {{- if .Auth }}
 - **Sign-in on the page:** a signed-out page goes to `/login` before it asks
   the server anything, even one the service worker kept.
@@ -283,6 +288,32 @@ this app. Change it there, in a pull request of its own, and every app has
 it with the next dependency bump. Only then remove this app's copy. What
 only this app does stays here. The library's `docs/architecture.md` says
 how it works, and its roadmap what it is to take on next.
+
+### Notifications
+
+{{ if .Notifications -}}
+devtool keeps the `notification` message in `api/asyncapi.json`, the same
+in every web app, and writes `pkg/ws/notification.gen.go` to send it:
+`ws.NewNotificationSuccess`, `NewNotificationInfo`, `NewNotificationWarning`
+and `NewNotificationError`, `WithTag` and `WithURL`, and
+`hub.Notify(ctx, n, pusher)`, which shows it on every page open and pushes
+it to the devices subscribed. A field of the app's own goes in a message of
+its own: devtool rewrites the notification's.
+{{- else -}}
+`"notifications": true` in the `webapp` section has devtool keep the
+standard `notification` message in `api/asyncapi.json`, and write
+`pkg/ws/notification.gen.go`, whose `hub.Notify(ctx, n, pusher)` shows it on
+every page open and pushes it to the devices subscribed.
+{{- end }}
+
+The pusher is `push.FromEnv(push.SQLStore(db.DB()), log)`, over a
+`push_subscriptions` table that a database's own migration creates:
+`endpoint TEXT PRIMARY KEY`, `p256dh TEXT NOT NULL` and `auth TEXT NOT NULL`,
+any other column with a default. `push.Handle(mux, store)` keeps the
+subscriptions, and `setup`'s closing function calls `pusher.Wait()` before
+it closes the database. The page needs nothing of its own to show a
+notification, and the smoke test sends one with `app.say("notification",
+{...})`.
 
 ### The smoke test
 
