@@ -29,6 +29,36 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// candidatesCmd is the candidates command.
+	candidatesCmd = &cobra.Command{
+		Use:           "candidates",
+		Short:         "List freepublicapis.com APIs the pipeline suits, best first",
+		Long:          "candidates lists the APIs in freepublicapis.com's catalog that are healthy and\nsmall enough to start a library from with devtool new, best first, leaving out\nthose go-api-libs already has a library for in --dir. The catalog says nothing\nof authentication or of what an API answers in: read its documentation before\nstarting one.",
+		RunE:          runCandidatesCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// downstreamCmd is the downstream command.
+	downstreamCmd = &cobra.Command{
+		Use:           "downstream MODULE=DIR",
+		Short:         "Regenerate and test every API library against a local checkout of a tool",
+		Long:          "downstream regenerates each API library cloned in --dir with MODULE replaced by\nthe checkout at DIR, such as github.com/MarkRosemaker/openapi-codegen=../openapi-codegen,\nand runs its tests: what a change to a tool does to the libraries, before it\nmerges. Each library is worked on in a worktree of its own, which is removed\nafterwards, so the clones are left as they are. It fails if any library fails.",
+		RunE:          runDownstreamCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// namesCmd is the names command.
+	namesCmd = &cobra.Command{
+		Use:           "names",
+		Short:         "List the names in this API library's specification that read as made from paths",
+		Long:          "names lists the schema and response names in api/openapi.json that openapi-flatten\nmade from where a schema is rather than what it holds, such as ListUserOkItem or\nItemListElementItemItem, for a reviewer to rename after what they hold. It\nchanges nothing, and finding names is no failure.",
+		RunE:          runNamesCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// newCmd is the new command.
 	newCmd = &cobra.Command{
 		Use:           "new go-api-libs/NAME",
@@ -84,6 +114,9 @@ func init() {
 	// read in environment variables that match
 	viper.AutomaticEnv()
 
+	devtoolCmd.AddCommand(candidatesCmd)
+	devtoolCmd.AddCommand(downstreamCmd)
+	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)
 	devtoolCmd.AddCommand(selfUpdateCmd)
 	devtoolCmd.AddCommand(testCmd)
@@ -93,6 +126,21 @@ func init() {
 	devtoolCmd.PersistentFlags().Bool("version", false, "report which build this is and exit")
 
 	if err := viper.BindPFlags(devtoolCmd.PersistentFlags()); err != nil {
+		panic(err)
+	}
+
+	candidatesCmd.PersistentFlags().String("dir", "", "where go-api-libs' repositories are cloned, to leave out those already started")
+	candidatesCmd.PersistentFlags().Int("limit", 20, "how many APIs to list")
+	candidatesCmd.PersistentFlags().Int("max-methods", 5, "the most methods an API is listed with")
+	candidatesCmd.PersistentFlags().Int("min-health", 80, "the least health, in percent, an API is listed with")
+
+	if err := viper.BindPFlags(candidatesCmd.PersistentFlags()); err != nil {
+		panic(err)
+	}
+
+	downstreamCmd.PersistentFlags().String("dir", "", "where go-api-libs' repositories are cloned")
+
+	if err := viper.BindPFlags(downstreamCmd.PersistentFlags()); err != nil {
 		panic(err)
 	}
 
