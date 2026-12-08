@@ -3,7 +3,7 @@ package golangcijson
 import (
 	"time"
 
-	. "github.com/golangci/golangci-lint/v2/pkg/config"
+	. "github.com/golangci/golangci-lint/v2/pkg/config" //nolint:staticcheck // fields name its types as its own source does, so a struct copied from there compiles as it is
 )
 
 // The types below mirror golangci-lint's own config types field-for-field,
