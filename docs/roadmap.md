@@ -6,6 +6,15 @@ See also:
 Work not yet done. Entries about the event stream and the runner are on
 `devtool-engine`'s roadmap, and entries about the chat are on `patchpal`'s.
 
+## The smoke harness's settle waits only once
+
+`app.settle()` in `smoke/harness.js` waits for Playwright's `networkidle`,
+which answers at once once the page has been quiet after loading. So after a
+click it does not wait for what the click fetches, though the harness says it
+waits for the page to go quiet again. `expectText` polls, so most checks do
+not notice. A real wait would count the requests in flight, with a cap for
+one a page keeps open, such as a video's.
+
 ## `make verify` fails for a few hours after New Year
 
 `LICENSE`'s year range follows the clock. From New Year until a maintained

@@ -1,6 +1,9 @@
 package maintain
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -106,5 +109,56 @@ func TestSmokeOnlyForWebapps(t *testing.T) {
 
 	if ok, err := afero.DirExists(repo.Fs(), "smoke"); err != nil || ok {
 		t.Errorf("smoke/ written outside a web app (%v)", err)
+	}
+}
+
+// fakePlaywright stands in for Playwright, recording what the harness asks of
+// the page, so the harness runs without a browser.
+const fakePlaywright = `const calls = [];
+const page = {
+  on() {},
+  async evaluate() { calls.push('evaluate'); },
+  async waitForLoadState(state) { calls.push('waitForLoadState ' + state); },
+  async waitForTimeout(ms) { calls.push('waitForTimeout ' + ms); },
+};
+process.on('exit', () => console.log(JSON.stringify(calls)));
+module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+`
+
+// TestSayWaitsForThePageToRender: a socket message is given a moment to be
+// rendered, not a wait for the network to go quiet, which answers at once on a
+// page that has loaded, so a check right after say read the page as before.
+func TestSayWaitsForThePageToRender(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"smoke/harness.js":                       string(smokeHarnessText),
+		"smoke/node_modules/playwright/index.js": fakePlaywright,
+		"smoke/say.js":                           "require('./harness').run(async (app) => { await app.say('note', {}); });\n",
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.CommandContext(t.Context(), node, "say.js")
+	cmd.Dir = filepath.Join(dir, "smoke")
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+
+	if want := `["evaluate","waitForTimeout 100"]`; !strings.Contains(string(out), want) {
+		t.Errorf("say asked the page for something else than %s:\n%s", want, out)
 	}
 }
