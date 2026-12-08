@@ -3,6 +3,7 @@ package maintain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,6 +33,20 @@ echo "$@" > loggo.args
 sleep 0.3
 `
 
+// followTail stands in for tail as a slow machine runs it: it starts the real one only after a moment, by when the
+// app has logged the start of its shutdown, so a recipe that tails from wherever the log ends when tail starts
+// misses it. %s is the real tail, quoted for sh.
+const followTail = `#!/bin/sh
+sleep 0.3
+exec %s "$@"
+`
+
+// shellQuote is s as sh reads it literally, whatever it holds: in single quotes, where nothing is special, each
+// single quote in it ending the quotes, escaped, and starting them again.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
 // runFollow writes the web app's Makefile, the stand-ins and earlier runs' logs
 // beside it, runs make run with app as the binary, and answers what it printed.
 func runFollow(t *testing.T, app string) (string, error) {
@@ -54,11 +69,18 @@ func runFollow(t *testing.T, app string) (string, error) {
 		t.Fatal(err)
 	}
 
+	// looked up before fakebin goes on the PATH, wherever this system keeps it
+	tail, err := exec.LookPath("tail")
+	if err != nil {
+		t.Fatal("the recipe needs tail:", err)
+	}
+
 	bin := filepath.Join(dir, "fakebin")
 	for name, content := range map[string]string{
 		"Makefile":                 string(b),
 		"app.sh":                   app,
 		"fakebin/loggo":            followLoggo,
+		"fakebin/tail":             fmt.Sprintf(followTail, shellQuote(tail)),
 		"logs/19990101_000000.log": `{"msg":"an earlier run"}` + "\n",
 		// An earlier run's on a clock set wrong, sorting after this one's.
 		"logs/30000101_000000.log": `{"msg":"an earlier run"}` + "\n",
@@ -169,5 +191,23 @@ func TestRunPipesOnWindows(t *testing.T) {
 
 	if got := strings.TrimSpace(string(out)); got != `"bin/app.exe"  | loggo stream --template loggo.template` {
 		t.Errorf("make -n run on Windows printed %q; want stdout piped to loggo", got)
+	}
+}
+
+// shellQuote's word is read back by sh as it was, $, backticks, backslashes and single quotes included.
+func TestShellQuote(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sh quoting")
+	}
+
+	for _, s := range []string{"/usr/bin/tail", "/opt/my tools/tail", `/a/$HOME/b`, "/a/`id`/b", `/a\b\\c`, "/it's/tail", "'", ""} {
+		out, err := exec.CommandContext(t.Context(), "sh", "-c", "printf %s "+shellQuote(s)).Output()
+		if err != nil {
+			t.Fatalf("%q: %v", s, err)
+		}
+
+		if string(out) != s {
+			t.Errorf("sh read %q back as %q", s, out)
+		}
 	}
 }

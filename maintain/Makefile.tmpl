@@ -34,7 +34,8 @@ follow = before=" $$(ls logs/*.log 2>/dev/null | tr '\n' ' ') "; \
 	loggo stream -f "$$log" $1; \
 	if kill -0 $$app 2>/dev/null; then \
 		echo "Shutting down; Ctrl+C now quits at once, skipping the rest of the shutdown."; \
-		tail -n 0 -f "$$log" & tail=$$!; \
+		size=$$(wc -c < "$$log"); \
+		tail -c +$$((size + 1)) -f "$$log" & tail=$$!; \
 		kill $$app; \
 	fi; \
 	wait $$app; status=$$?; sleep 1; exit $$status
