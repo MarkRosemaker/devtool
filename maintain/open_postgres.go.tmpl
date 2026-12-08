@@ -64,7 +64,8 @@ func Open(ctx context.Context) (*DB, error) {
 // It is how {{.Package}}test.Open opens a test's schema without setting
 // [EnvURL], which is the whole process's: tests that open the database may
 // run in parallel. Inside a test binary it refuses any address but a test
-// schema on this machine, as Open does.
+// schema on this machine, as Open does. Application code opens the
+// database with [Open], so that its address is set in one place.
 func OpenURL(ctx context.Context, dsn string) (*DB, error) {
 	if testing.Testing() {
 		if err := testOnly(dsn); err != nil {
@@ -74,7 +75,7 @@ func OpenURL(ctx context.Context, dsn string) (*DB, error) {
 
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("{{.Package}}: parsing its URL: %w", err)
+		return nil, fmt.Errorf("{{.Package}}: parsing the database URL: %w", err)
 	}
 
 	if err := migrateAt(ctx, direct(dsn)); err != nil {

@@ -114,6 +114,9 @@ func TestPostgresDatabase(t *testing.T) {
 			"package usertest\n", `const pgVersion = "17.11.0"`, `{"linux-amd64", "0dd7b72b`,
 			`{"darwin-arm64v8", "a1c2786a`, "Credential: &syscall.Credential{Uid: nobody",
 			`read -r _; kill -INT "$pid"`, "http.StatusTooManyRequests", "maven-central.storage-download.googleapis.com",
+			// Room for every test that may run in parallel, or the server refuses them.
+			`fmt.Sprintf("max_connections=%d", maxConnections())`, `flag.Lookup("test.parallel")`,
+			"return max(100, parallel*connsPerTest)",
 		},
 	} {
 		got := readFile(t, fs, file)

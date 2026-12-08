@@ -286,7 +286,11 @@ which is the whole process's: `t.Setenv` would keep every test that opens
 the database from running in parallel. The server is zonky's build
 of Postgres 17 (`testPostgresVersion`, the major version Neon runs) from
 Maven Central, checked against its SHA-256, unpacked once into the user's
-cache, and started on a free port of `127.0.0.1` in a temporary folder.
+cache, and started on a free port of `127.0.0.1` in a temporary folder. It
+allows ten connections for each test that may run in parallel
+(`-test.parallel`, `GOMAXPROCS` unless set), and never fewer than Postgres's
+default of 100: each holds a pool of up to five and a connection or two
+more while it migrates and makes or drops its schema.
 Postgres refuses to run as root, so where a test does, as in a cloud session,
 it runs as `nobody`, with its cache under the system's temporary folder,
 which `nobody` can read. A shell between the test binary and the server waits
@@ -317,8 +321,8 @@ and creates the table under it: two servers starting together otherwise
 collide creating it, even with `IF NOT EXISTS`. The lock is per transaction,
 let go of with it however it ends. A test's schema, one with
 `TestSchemaPrefix`, has a lock of its own (`lockOf`), so that tests running
-in parallel, each migrating its own schema, do not wait on one another; every
-other schema keeps the one lock it always had. A migration's body is sent over the
+in parallel, each migrating its own schema, do not wait on one another;
+every other schema takes `migrateLock`. A migration's body is sent over the
 simple protocol, so it may hold several statements. Migrating on every
 `Open` costs one read of `schema_migrations` when there is nothing to apply,
 the same read a check that the database is not behind the code would make.
