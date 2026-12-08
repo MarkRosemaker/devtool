@@ -527,6 +527,14 @@ the portfolio's list where it has none. They are read from the worktree as
 the repository's maintenance begins, and the engine pushes them to GitHub
 ahead of any task.
 
+The default branch is set too, as a repository is opened
+(`internal/run/default_branch.go`). The first branch pushed to an empty
+repository becomes its default, so a session that pushes its own branch
+before `main` leaves that branch the default, and a run would pull and push
+it. Where the default is neither `main` nor `master` and there is a `main`,
+the run makes `main` the default. If the clone is on the old branch, it is
+removed and cloned afresh, which puts it on `main`.
+
 Coverage is recorded alongside, and there the portfolio's list wins over the
 definition: the list holds what the last run measured, written back after
 every run, while `devtool.json` holds a copy. Preferring the copy would freeze

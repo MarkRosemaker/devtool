@@ -3,10 +3,12 @@ package run
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/plumbing/client"
 	"github.com/google/go-github/v80/github"
 	"github.com/spf13/afero"
 	"golang.org/x/mod/modfile"
@@ -64,12 +66,42 @@ type repoSource interface {
 
 // gitHub is the [repoSource] a run uses: clones under the home directory, with
 // their metadata on GitHub.
-type gitHub struct{ *gorepo.Service }
+type gitHub struct {
+	*gorepo.Service
 
+	// base is where the clones are, each at owner/name, and remote is what
+	// an owner/name is appended to for its address on GitHub, with gitOpts
+	// to read it.
+	base, remote string
+	gitOpts      []client.Option
+}
+
+// open opens a repository, cloning it where there is no clone yet, with main
+// as its default branch where GitHub had another: see [defaultBranch].
 func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, error) {
+	// First, as it creates the repository on GitHub where there is none.
 	repo, err := g.NewRepository(ctx, owner, name)
 	if err != nil {
 		return nil, err
+	}
+
+	head, branches, err := remoteBranches(ctx, g.remote+owner+"/"+name+".git", g.gitOpts...)
+	if err != nil {
+		return nil, fmt.Errorf("listing %s's branches on GitHub: %w", repo, err)
+	}
+
+	reclone, err := mainAsDefault(ctx, filepath.Join(g.base, owner, name), head, branches,
+		func(branch string) error {
+			return repo.Edit(ctx, &github.Repository{DefaultBranch: new(branch)})
+		})
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", repo, err)
+	}
+
+	if reclone {
+		if repo, err = g.NewRepository(ctx, owner, name); err != nil {
+			return nil, err
+		}
 	}
 
 	return &repository{Repository: repo}, nil
