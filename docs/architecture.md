@@ -106,13 +106,25 @@ forcing, so the push fails where `main` has moved since. A run also tests
 before it changes anything, so a merge that broke `main` is reported by the
 next one.
 
-Beside the lint and the tests, the workflow's `verify` job installs the
-devtool `devtool.json` pins and runs `make verify`, which generates again and
-fails on any difference. Without it, a generated file edited by hand in a
-pull request would be overwritten, unremarked, by the next maintained run.
-The job reads the pin as it runs rather than having it written into the
-workflow: `UpdateTask` records its own version last, and only where it changed
-something, so a workflow that named the version would name the one before.
+Beside the lint and the tests, the workflow's `verify` job runs `make
+verify`, which generates again and fails on any difference. Without it, a
+generated file edited by hand in a pull request would be overwritten,
+unremarked, by the next maintained run. Which devtool generates:
+
+- **The one `devtool.json` pins,** read as the job runs rather than written
+  into the workflow: `UpdateTask` records its own version last, and only
+  where it changed something, so a workflow that named the version would
+  name the one before. A repository that records none fails the job, since
+  nothing says which devtool wrote its files.
+- **In devtool's own repository, devtool built from the checkout.** A pull
+  request there changes the templates its own files are written from, and is
+  regenerated with a `go install .` build, which never records its version
+  while the worktree is dirty: the pin would write those files with the
+  templates from before the change.
+
+The tools `make verify` installs are kept between runs in `~/go/bin`, under a
+key of the pins alone, so a pin that moves installs afresh and a coverage
+figure that moves does not.
 
 `devtool.json` goes first because the generators read it. It says what kind of
 repository this is — `library`, `cli` (a command, library or not), `webapp` or

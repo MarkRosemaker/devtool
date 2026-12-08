@@ -71,10 +71,9 @@ the work in hand cannot go on without the fix.
 {{- end }}
 {{- if .Workflow }}
 - A pull request runs `.github/workflows/test.yml`: golangci-lint, then the
-  tests with the race detector, and beside them `make verify` with the
-  devtool `devtool.json` pins, which fails on a generated file that is not
-  what generating again writes. It is generated whole, so a check of your own
-  goes in a workflow beside it.
+  tests with the race detector, and beside them `make verify`, which fails
+  on a generated file that is not what generating again writes. It is
+  generated whole, so a check of your own goes in a workflow beside it.
 {{- end }}
 - One commit per piece of work, not one per session.
 - Push each commit as soon as it is made.

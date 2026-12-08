@@ -25,7 +25,7 @@ var workflowTmpl = template.Must(template.New(workflowPath).Parse(workflowText))
 // WorkflowTask returns a task that writes the GitHub Actions workflow which
 // lints and tests every pull request, with golangci-lint at the version
 // devtool.json pins, and beside that runs make verify with the devtool it
-// pins.
+// pins, or in devtool's own repository with devtool built from the checkout.
 //
 // Only where the repository vendors its dependencies: a runner can read no
 // private module, so without vendor/ a private dependency fails the job. A
@@ -71,7 +71,13 @@ func generateWorkflow(fs afero.Fs) error {
 		return err
 	}
 
-	b, err := renderWorkflow(def)
+	// devtool's own files come from the devtool being changed, not the pin.
+	module, err := modulePath(fs)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+
+	b, err := renderWorkflow(def, module == devtoolModule)
 	if err != nil {
 		return err
 	}
@@ -83,8 +89,9 @@ func generateWorkflow(fs afero.Fs) error {
 	return afero.WriteFile(fs, workflowPath, b, 0o644)
 }
 
-// renderWorkflow is the workflow for a repository with this definition.
-func renderWorkflow(def Definition) ([]byte, error) {
+// renderWorkflow is the workflow for a repository with this definition;
+// self is devtool's own, whose verify job builds devtool from the checkout.
+func renderWorkflow(def Definition, self bool) ([]byte, error) {
 	i := slices.IndexFunc(houseTools, func(t Tool) bool { return t.Name == "golangci-lint" })
 	lint := houseTools[i]
 
@@ -94,12 +101,16 @@ func renderWorkflow(def Definition) ([]byte, error) {
 	}
 
 	buf := &bytes.Buffer{}
-	if err := workflowTmpl.Execute(buf, struct{ Stamp, Lint, Devtool string }{
+	if err := workflowTmpl.Execute(buf, struct {
+		Stamp, Lint, Devtool string
+		Self                 bool
+	}{
 		Stamp: generatedBy,
 		Lint:  lint.Package + "@" + version,
 		// Without its version, which the job reads from devtool.json: this
 		// file is written before devtool records itself there.
 		Devtool: devtoolModule,
+		Self:    self,
 	}); err != nil {
 		return nil, fmt.Errorf("rendering %s: %w", workflowPath, err)
 	}

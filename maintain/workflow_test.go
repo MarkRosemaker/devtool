@@ -103,11 +103,58 @@ func TestWorkflowReadsTheDevtoolPinAsItRuns(t *testing.T) {
 	}
 
 	for _, want := range []string{
-		"go install " + devtoolModule + `@$(jq -r '.devtoolVersion // "latest"' devtool.json)`,
+		"version=$(jq -r '.devtoolVersion // empty' devtool.json)",
+		"go install " + devtoolModule + `@"$version"`,
 		"run: make verify",
 	} {
 		if !strings.Contains(older, want) {
 			t.Errorf("the workflow lacks %q:\n%s", want, older)
+		}
+	}
+}
+
+// devtool's own pull requests change the templates its own files are written
+// from, and make ready there runs a devtool built from the checkout: the pin
+// would write them with the templates before the change. So devtool's verify
+// job builds from the checkout, and every other repository's installs the
+// pin. A repository that records no pin fails, rather than verifying against
+// a devtool nothing says wrote its files.
+func TestWorkflowBuildsDevtoolFromItsOwnCheckoutOnly(t *testing.T) {
+	render := func(module string) string {
+		t.Helper()
+
+		fs := afero.NewMemMapFs()
+		writeFile(t, fs, "vendor/modules.txt", "")
+		writeFile(t, fs, "go.mod", "module "+module+"\n\ngo 1.27\n")
+		writeFile(t, fs, DefinitionPath,
+			`{"devtoolVersion": "v0.0.0-20261201000000-aaaaaaaaaaaa", "tools": {"golangci-lint": "v2.15.0"}}`)
+
+		if err := generateWorkflow(fs); err != nil {
+			t.Fatal(err)
+		}
+
+		return readFile(t, fs, workflowPath)
+	}
+
+	const fromCheckout, fromPin = "      - run: go install .\n", "go install " + devtoolModule + "@"
+
+	own := render(devtoolModule)
+	if !strings.Contains(own, fromCheckout) || strings.Contains(own, fromPin) {
+		t.Errorf("devtool's own workflow does not build devtool from the checkout:\n%s", own)
+	}
+
+	other := render("github.com/MarkRosemaker/atelier")
+	if strings.Contains(other, fromCheckout) || !strings.Contains(other, fromPin) {
+		t.Errorf("another repository's workflow does not install the pin:\n%s", other)
+	}
+
+	if !strings.Contains(other, "records no devtoolVersion") || !strings.Contains(other, "exit 1") {
+		t.Errorf("a repository without a pin is not refused:\n%s", other)
+	}
+
+	for _, wf := range []string{own, other} {
+		if !strings.Contains(wf, "key: tools-${{ runner.os }}-${{ steps.pins.outputs.key }}") {
+			t.Errorf("the pinned tools are not kept between runs:\n%s", wf)
 		}
 	}
 }

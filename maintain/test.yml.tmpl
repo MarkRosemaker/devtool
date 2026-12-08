@@ -16,10 +16,8 @@ jobs:
       - run: golangci-lint run
       - run: go test -race ./...
 
-  # Generates again with the devtool devtool.json pins, which installs the
-  # tools it pins, and fails on any difference: a generated file edited by
-  # hand, or a source changed without generating again. The pin is read as
-  # the job runs, since devtool records itself only after writing this file.
+  # Generates again and fails on any difference: a generated file edited by
+  # hand, or a source changed without generating again.
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -27,5 +25,28 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go install {{ .Devtool }}@$(jq -r '.devtoolVersion // "latest"' devtool.json)
+      # What devtool.json pins, which make verify installs where it is
+      # missing, kept between runs for as long as the pins stay the same.
+      - id: pins
+        run: echo "key=$(jq -c '{devtoolVersion, tools}' devtool.json | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/go/bin
+          key: tools-{{ "${{ runner.os }}" }}-{{ "${{ steps.pins.outputs.key }}" }}
+{{- if .Self }}
+      # devtool's own files are written by the devtool being changed.
+      - run: go install .
+{{- else }}
+      # The devtool devtool.json pins, read as the job runs: devtool records
+      # itself only after writing this file.
+      - run: |
+          version=$(jq -r '.devtoolVersion // empty' devtool.json)
+          if [ -z "$version" ]; then
+            echo "::error file=devtool.json::devtool.json records no devtoolVersion, so nothing says which devtool wrote these files"
+            exit 1
+          fi
+          if [ "$(go version -m ~/go/bin/devtool 2>/dev/null | awk '$1 == "mod" { print $3 }')" != "$version" ]; then
+            go install {{ .Devtool }}@"$version"
+          fi
+{{- end }}
       - run: make verify
