@@ -32,6 +32,17 @@ echo "$@" > loggo.args
 sleep 0.3
 `
 
+// followTail stands in for tail as a slow machine runs it: it starts the real one only after a moment, by when the
+// app has logged the start of its shutdown, so a recipe that tails from wherever the log ends when tail starts
+// misses it.
+const followTail = `#!/bin/sh
+sleep 0.3
+for t in /usr/bin/tail /bin/tail; do
+	[ -x "$t" ] && exec "$t" "$@"
+done
+exit 127
+`
+
 // runFollow writes the web app's Makefile, the stand-ins and earlier runs' logs
 // beside it, runs make run with app as the binary, and answers what it printed.
 func runFollow(t *testing.T, app string) (string, error) {
@@ -59,6 +70,7 @@ func runFollow(t *testing.T, app string) (string, error) {
 		"Makefile":                 string(b),
 		"app.sh":                   app,
 		"fakebin/loggo":            followLoggo,
+		"fakebin/tail":             followTail,
 		"logs/19990101_000000.log": `{"msg":"an earlier run"}` + "\n",
 		// An earlier run's on a clock set wrong, sorting after this one's.
 		"logs/30000101_000000.log": `{"msg":"an earlier run"}` + "\n",
