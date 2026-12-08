@@ -89,6 +89,10 @@ type makefileData struct {
 	// the variable that says which Go to build them with.
 	Tools bool
 
+	// FollowLog is true where the run target starts a web app through
+	// follow, which the generated file then defines.
+	FollowLog bool
+
 	// Flags is mk/flags.mk's path where the repository has one, and empty
 	// where it has not, so the generated file carries no include for a file
 	// that is not there.
@@ -136,6 +140,11 @@ type repoShape struct {
 
 	// LoggoTemplate is true when the repo has a loggo.template
 	LoggoTemplate bool
+
+	// FollowLog is true where the binary is a web app's, which logs to a file
+	// under logs/ as well as to stdout (MarkRosemaker/webapp), so run can have
+	// loggo follow that file (see follow in Makefile.tmpl).
+	FollowLog bool
 
 	// Tools are what the tools target installs: sqlc joins the house
 	// tools where the repository declares a database.
@@ -191,10 +200,16 @@ func houseTargets(shape repoShape) []makeTarget {
 	var build []makeTarget
 
 	if shape.Binary != "" {
-		// Quoted, because cmd.exe runs a path with a slash in it only quoted.
-		runRecipe := `"$(BINARY)" $(ARGS) | loggo stream`
+		loggoArgs := ""
 		if shape.LoggoTemplate {
-			runRecipe += " --template loggo.template"
+			loggoArgs = " --template loggo.template"
+		}
+
+		// Quoted, because cmd.exe runs a path with a slash in it only quoted.
+		runRecipe := `"$(BINARY)" $(ARGS) | loggo stream` + loggoArgs
+		// Silent, as make would otherwise echo all of follow's script.
+		if shape.FollowLog {
+			runRecipe = "@$(call follow," + strings.TrimSpace(loggoArgs) + ")"
 		}
 
 		ready.Prereqs = append(ready.Prereqs, "build")
@@ -519,6 +534,10 @@ func collectMakefileData(fs afero.Fs, name string) (makefileData, error) {
 			data.Tools = true
 		}
 
+		if target.Name == "run" && shape.FollowLog {
+			data.FollowLog = true
+		}
+
 		// Where what this one relies on is the repository's, so is this.
 		if slices.ContainsFunc(target.Needs, func(name string) bool {
 			return fragments.Defined[name]
@@ -568,6 +587,7 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 			return repoShape{}, err
 		} else if isMain {
 			shape.Binary, shape.Pkg = name, "./"
+			shape.FollowLog = true
 		}
 	}
 

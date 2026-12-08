@@ -1,0 +1,173 @@
+package maintain
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// followApp stands in for a web app: it logs to a new file under logs/, a line
+// every 50ms, and on SIGTERM logs its shutdown over half a second, leaves a file
+// named closed, and exits cleanly. Nothing goes to stdout but a line that the
+// recipe must not show.
+const followApp = `#!/bin/sh
+log=logs/$(date +%Y%m%d_%H%M%S).log
+mkdir -p logs
+echo '{"msg":"starting"}' >> "$log"
+echo 'stdout, which nobody reads'
+trap 'echo "{\"msg\":\"closing\"}" >> "$log"; sleep 0.5; echo "{\"msg\":\"closed\"}" >> "$log"; : > closed; exit 0' TERM
+while :; do echo '{"msg":"serving"}' >> "$log"; sleep 0.05; done
+`
+
+// followLoggo stands in for loggo: it notes what it was given, then quits after
+// a moment, as a person does who has read enough.
+const followLoggo = `#!/bin/sh
+echo "$@" > loggo.args
+sleep 0.3
+`
+
+// runFollow writes the web app's Makefile, the stand-ins and earlier runs' logs
+// beside it, runs make run with app as the binary, and answers what it printed.
+func runFollow(t *testing.T, app string) (string, error) {
+	t.Helper()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("follow runs under sh; cmd.exe pipes stdout to loggo")
+	}
+
+	dir := t.TempDir()
+
+	b, err := renderMakefile(makefileData{
+		DefaultGoal: defaultGoal,
+		Binary:      "app",
+		Pkg:         "./",
+		FollowLog:   true,
+		Targets:     houseTargets(repoShape{Binary: "app", Pkg: "./", FollowLog: true}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bin := filepath.Join(dir, "fakebin")
+	for name, content := range map[string]string{
+		"Makefile":                 string(b),
+		"app.sh":                   app,
+		"fakebin/loggo":            followLoggo,
+		"logs/19990101_000000.log": `{"msg":"an earlier run"}` + "\n",
+		// An earlier run's on a clock set wrong, sorting after this one's.
+		"logs/30000101_000000.log": `{"msg":"an earlier run"}` + "\n",
+	} {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(p, []byte(content), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A recipe that never stops the app would wait on it for good.
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+
+	// -o build: the binary is the stand-in, not one built from a package.
+	cmd := exec.CommandContext(ctx, "make", "-o", "build", "run", "BINARY=./app.sh")
+	cmd.WaitDelay = time.Second
+	cmd.Dir = dir
+
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	out, err := cmd.CombinedOutput()
+
+	t.Chdir(dir)
+
+	return string(out), err
+}
+
+// make run has loggo follow the log file the web app writes, not its stdout;
+// once loggo quits, the app is stopped, and its shutdown is shown as it goes.
+func TestRunFollowsTheLogFile(t *testing.T) {
+	out, err := runFollow(t, followApp)
+	if err != nil {
+		t.Fatalf("make run: %v\n%s", err, out)
+	}
+
+	args, err := os.ReadFile("loggo.args")
+	if err != nil {
+		t.Fatalf("loggo never ran: %v\n%s", err, out)
+	}
+
+	if a := strings.TrimSpace(string(args)); !strings.HasPrefix(a, "stream -f logs/") || strings.Contains(a, "1999") || strings.Contains(a, "3000") {
+		t.Errorf("loggo was given %q; want this run's log file to follow", a)
+	}
+
+	if _, err := os.Stat("closed"); err != nil {
+		t.Errorf("the app was not shut down: %v\n%s", err, out)
+	}
+
+	for _, want := range []string{"Shutting down; Ctrl+C now quits at once", `{"msg":"closing"}`, `{"msg":"closed"}`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("make run printed no %q:\n%s", want, out)
+		}
+	}
+
+	for _, unwanted := range []string{"stdout, which nobody reads", "an earlier run", `{"msg":"serving"}`} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("make run printed %q, which loggo was for:\n%s", unwanted, out)
+		}
+	}
+}
+
+// An app that ends before it logs anything ends make run with it, its failure
+// told, and loggo never opens.
+func TestRunEndsWithAnAppThatFailsToStart(t *testing.T) {
+	out, err := runFollow(t, "#!/bin/sh\necho 'no key set' >&2\nexit 3\n")
+
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || !strings.Contains(out, "no key set") {
+		t.Fatalf("make run = %v, printing:\n%s\nwant it failed, saying why", err, out)
+	}
+
+	if _, err := os.Stat("loggo.args"); err == nil {
+		t.Error("loggo opened for an app that never logged")
+	}
+}
+
+// On Windows, cmd.exe pipes the app's stdout to loggo, as before.
+func TestRunPipesOnWindows(t *testing.T) {
+	dir := t.TempDir()
+
+	b, err := renderMakefile(makefileData{
+		DefaultGoal: defaultGoal,
+		Binary:      "app",
+		Pkg:         "./",
+		FollowLog:   true,
+		Targets:     houseTargets(repoShape{Binary: "app", Pkg: "./", FollowLog: true, LoggoTemplate: true}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(dir, "Makefile"), b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := exec.CommandContext(t.Context(), "make", "-n", "-o", "build", "run", "OS=Windows_NT", "BINARY=bin/app.exe")
+	cmd.Dir = dir
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("make -n run: %v\n%s", err, out)
+	}
+
+	if got := strings.TrimSpace(string(out)); got != `"bin/app.exe"  | loggo stream --template loggo.template` {
+		t.Errorf("make -n run on Windows printed %q; want stdout piped to loggo", got)
+	}
+}
