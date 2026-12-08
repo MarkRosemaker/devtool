@@ -59,10 +59,6 @@ const (
 	coverProfile = "cover.out"
 )
 
-// makefileStamp opens every generated Makefile, so a human or an agent
-// reading it finds out, before editing, that the edit will be lost.
-const makefileStamp = "# " + generatedBy + " — edit files in mk/ instead."
-
 //go:embed Makefile.tmpl
 var makefileTmplText string
 
