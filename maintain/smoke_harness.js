@@ -143,8 +143,7 @@ async function run(fn, options = {}) {
 
     async say(type, payload) {
       await page.evaluate((d) => window.dispatchEvent(new CustomEvent('webapp:socket', { detail: d })), { type, payload });
-      // A moment for the page to render it: settle() answers at once once a page has been quiet, and a request it
-      // keeps open, such as a video's, would keep a real wait for quiet from ending.
+      // A fixed moment: settle() returns at once on a quiet page, and a page that keeps a request open never goes quiet.
       await page.waitForTimeout(100);
     },
 
