@@ -46,11 +46,14 @@ var lintConfig = config.Config{
 			"errcheck",
 			// examines Go source code and reports suspicious constructs, roughly the same as 'go vet'
 			"govet",
+			// detects assignments to existing variables whose value is never read
+			"ineffassign",
+			// staticcheck's checks: bugs, simplifications, style, and quick fixes --fix applies
+			"staticcheck",
+			// reports constants, variables, functions, types and fields nothing uses
+			"unused",
 
 			// TODO: possible additions:
-			// - ineffassign # Detects when assignments to existing variables are not used. [fast]
-			// - staticcheck # It's the set of rules from staticcheck. [auto-fix]
-			// - unused # Checks Go code for unused constants, variables, functions and types.
 			// - modernize # A suite of analyzers that suggest simplifications to Go code, using modern language and library features. [auto-fix]
 			// - errorlint # Find code that can cause problems with the error wrapping scheme introduced in Go 1.13. [auto-fix]
 			// - wastedassign # Finds wasted assignment statements.
@@ -87,6 +90,16 @@ var lintConfig = config.Config{
 					// check for possible unintended shadowing of variables
 					// why not: overeager, would force non-idiomatic code
 					"shadow",
+				},
+			},
+			Staticcheck: config.StaticCheckSettings{
+				Checks: []string{
+					// staticcheck's own default, and golangci-lint's: all but a few style checks
+					"all", "-ST1000", "-ST1003", "-ST1016", "-ST1020", "-ST1021", "-ST1022",
+					// could remove embedded field from selector
+					// why not: the long form says which one is meant, as t.Integration.clone()
+					// does beside t.Clone(); and --fix would rewrite it unasked
+					"-QF1008",
 				},
 			},
 			TagAlign: config.TagAlignSettings{
