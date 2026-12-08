@@ -39,13 +39,36 @@ func Migrate(ctx context.Context, conn *pgx.Conn) error {
 		return err
 	}
 
+	lock, err := lockOf(ctx, conn)
+	if err != nil {
+		return err
+	}
+
 	for _, m := range all {
-		if err := apply(ctx, conn, m); err != nil {
+		if err := apply(ctx, conn, m, lock); err != nil {
 			return fmt.Errorf("migration %s: %w", m.file, err)
 		}
 	}
 
 	return nil
+}
+
+// lockOf is the advisory lock migrating conn's schema holds: migrateLock,
+// but a lock of its own for a test's schema. Each test migrates a schema of
+// its own on the one server, and a single lock would have tests that run in
+// parallel migrate one at a time. Any other schema keeps migrateLock, so a
+// server never takes a lock its predecessor did not.
+func lockOf(ctx context.Context, conn *pgx.Conn) (int64, error) {
+	var lock int64
+
+	err := conn.QueryRow(ctx, `SELECT CASE WHEN starts_with(current_schema(), $2::text)
+		THEN $1::bigint # hashtext(current_schema()) ELSE $1::bigint END`,
+		migrateLock, TestSchemaPrefix).Scan(&lock)
+	if err != nil {
+		return 0, fmt.Errorf("choosing the migration lock: %w", err)
+	}
+
+	return lock, nil
 }
 
 type migration struct {
@@ -78,8 +101,8 @@ func migrations() ([]migration, error) {
 }
 
 // apply applies m unless the database has it already, which it asks under
-// the lock, in the same transaction.
-func apply(ctx context.Context, conn *pgx.Conn, m migration) error {
+// lock, in the same transaction.
+func apply(ctx context.Context, conn *pgx.Conn, m migration, lock int64) error {
 	body, err := Migrations.ReadFile(m.file)
 	if err != nil {
 		return err
@@ -91,7 +114,7 @@ func apply(ctx context.Context, conn *pgx.Conn, m migration) error {
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck // a no-op once committed
 
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, migrateLock); err != nil {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, lock); err != nil {
 		return err
 	}
 

@@ -5,6 +5,9 @@
 // when the binary ends, in a schema of the test's own. Nothing needs setting
 // up, and it is the only way a test opens the database: inside a test binary,
 // {{.Package}}.Open refuses anything else, the live database above all.
+//
+// It sets nothing that is the whole process's, so tests that open the
+// database may run in parallel, each in its own schema.
 package {{.Package}}test
 
 import (
@@ -69,9 +72,9 @@ func Open(t testing.TB) *{{.Package}}.DB {
 	q.Set("search_path", schema)
 	u.RawQuery = q.Encode()
 
-	t.Setenv({{.Package}}.EnvURL, u.String())
-
-	db, err := {{.Package}}.Open(ctx)
+	// At the address, not through the environment: setting it would be the
+	// whole process's, and keep the test from running in parallel.
+	db, err := {{.Package}}.OpenURL(ctx, u.String())
 	if err != nil {
 		t.Fatal(err)
 	}
