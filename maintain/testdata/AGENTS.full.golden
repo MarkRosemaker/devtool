@@ -120,6 +120,8 @@ A test opens a real database rather than mocking it, and never the live one:
 test binary's own and gives the test a schema of its own, empty and migrated,
 dropped when the test ends. Nothing is set up for it: the first run on a
 machine downloads Postgres once, and a test run as root runs it as `nobody`.
+It sets no environment variable, so a test that opens one may call
+`t.Parallel()`.
 Inside a test binary `Open` refuses anything else, so the live database is
 out of a test's reach however the environment is set.
 

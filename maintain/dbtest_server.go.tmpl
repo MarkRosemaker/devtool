@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -42,6 +44,28 @@ var builds = map[string]struct{ artifact, sum string }{
 // nobody is who Postgres runs as where a test runs as root, which Postgres
 // refuses to run as.
 const nobody = 65534
+
+// connsPerTest is how many connections a test may hold on the server at
+// once: its pool of up to five, one it migrates over, one it makes or drops
+// its schema over, and room for a test whose parallel subtests run while
+// its own pool is still open.
+const connsPerTest = 10
+
+// maxConnections is how many connections the server allows: enough for as
+// many tests as may run in parallel (-test.parallel, GOMAXPROCS unless set),
+// and never fewer than Postgres's default of 100. Each package's test binary
+// has a server of its own, so only its own tests share it.
+func maxConnections() int {
+	parallel := runtime.GOMAXPROCS(0)
+
+	if f := flag.Lookup("test.parallel"); f != nil {
+		if n, err := strconv.Atoi(f.Value.String()); err == nil && n > 0 {
+			parallel = n
+		}
+	}
+
+	return max(100, parallel*connsPerTest)
+}
 
 var (
 	once      sync.Once
@@ -111,7 +135,8 @@ func start() (string, error) {
 	cmd := exec.Command("/bin/sh", "-c",
 		`"$0" "$@" & pid=$!; read -r _; kill -INT "$pid"; wait "$pid"; rm -rf "$PGTEST_DIR"`,
 		filepath.Join(bin, "bin", "postgres"), "-D", data, "-p", fmt.Sprint(port), "-h", "127.0.0.1",
-		"-F", "-c", "unix_socket_directories=", "-c", "full_page_writes=off", "-c", "synchronous_commit=off")
+		"-F", "-c", "unix_socket_directories=", "-c", "full_page_writes=off", "-c", "synchronous_commit=off",
+		"-c", fmt.Sprintf("max_connections=%d", maxConnections()))
 	cmd.Env = append(os.Environ(), "PGTEST_DIR="+dir)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	unprivileged(cmd)

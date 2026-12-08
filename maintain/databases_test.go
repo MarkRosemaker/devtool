@@ -90,9 +90,12 @@ func TestPostgresDatabase(t *testing.T) {
 		"databases/user/migrate.go": {
 			"package user\n", "//go:embed migrations/*.up.sql", "func Migrate(ctx context.Context, conn *pgx.Conn) error",
 			"pg_advisory_xact_lock", "schema_migrations", "pgx.QueryExecModeSimpleProtocol",
+			"func lockOf(ctx context.Context, conn *pgx.Conn) (int64, error)", "hashtext(current_schema())",
+			"apply(ctx, conn, m, lock)",
 		},
 		"databases/user/open.go": {
-			"package user\n", "func Open(ctx context.Context) (*DB, error)", "pool.Ping(ctx)",
+			"package user\n", "func Open(ctx context.Context) (*DB, error)", "return OpenURL(ctx, dsn)",
+			"func OpenURL(ctx context.Context, dsn string) (*DB, error)", "pool.Ping(ctx)",
 			`const EnvURL = "GOREPO_DATABASE_URL"`, "if testing.Testing() {", "func testOnly(dsn string) error",
 			"migrateAt(ctx, direct(dsn))", `strings.CutSuffix(label, "-pooler")`,
 			"cfg.MaxConns, cfg.MinConns = maxConns, 0", "pgx.QueryExecModeExec",
@@ -104,13 +107,16 @@ func TestPostgresDatabase(t *testing.T) {
 		},
 		"databases/user/usertest/usertest.go": {
 			"package usertest\n", `"example.com/app/databases/user"`, "func Open(t testing.TB) *user.DB",
-			"server()", "user.TestSchemaPrefix", `q.Set("search_path", schema)`, "t.Setenv(user.EnvURL",
+			"server()", "user.TestSchemaPrefix", `q.Set("search_path", schema)`, "user.OpenURL(ctx, u.String())",
 			`"DROP SCHEMA IF EXISTS " + schema + " CASCADE"`,
 		},
 		"databases/user/usertest/server.go": {
 			"package usertest\n", `const pgVersion = "17.11.0"`, `{"linux-amd64", "0dd7b72b`,
 			`{"darwin-arm64v8", "a1c2786a`, "Credential: &syscall.Credential{Uid: nobody",
 			`read -r _; kill -INT "$pid"`, "http.StatusTooManyRequests", "maven-central.storage-download.googleapis.com",
+			// Room for every test that may run in parallel, or the server refuses them.
+			`fmt.Sprintf("max_connections=%d", maxConnections())`, `flag.Lookup("test.parallel")`,
+			"return max(100, parallel*connsPerTest)",
 		},
 	} {
 		got := readFile(t, fs, file)
@@ -132,6 +138,12 @@ func TestPostgresDatabase(t *testing.T) {
 
 	if strings.Contains(readFile(t, fs, "databases/user/open.go"), "func Path(") {
 		t.Error("a Postgres database has no path on this machine")
+	}
+
+	// t.Setenv panics in a parallel test: opening the database through the
+	// environment would keep every test that opens it running one at a time.
+	if strings.Contains(readFile(t, fs, "databases/user/usertest/usertest.go"), "Setenv") {
+		t.Error("usertest.Open sets the environment, so no test that opens the database can run in parallel")
 	}
 }
 
