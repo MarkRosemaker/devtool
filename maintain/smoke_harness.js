@@ -17,7 +17,8 @@
 //
 // app.open(path)                    opens a page and waits for it to settle
 // app.page                          the Playwright page, for anything else
-// app.say(type, payload)            a socket message, as if the server sent it
+// app.say(type, payload)            a socket message, as if the server sent it,
+//                                   and a moment for the page to render it
 // app.expectText(selector, pattern) fails unless the first match reads so
 // app.fail(message)                 fails the test, saying where
 // app.settle()                      waits for the page to go quiet again
@@ -142,7 +143,9 @@ async function run(fn, options = {}) {
 
     async say(type, payload) {
       await page.evaluate((d) => window.dispatchEvent(new CustomEvent('webapp:socket', { detail: d })), { type, payload });
-      await app.settle();
+      // A moment for the page to render it: settle() answers at once once a page has been quiet, and a request it
+      // keeps open, such as a video's, would keep a real wait for quiet from ending.
+      await page.waitForTimeout(100);
     },
 
     async expectText(selector, pattern) {
