@@ -315,8 +315,9 @@ func TestMakefileGolden(t *testing.T) {
 			Pkg:         "./",
 			CleanFiles:  "bin cover.out",
 			Tools:       true,
+			FollowLog:   true,
 			Targets: houseTargets(repoShape{
-				Binary: "vault", Pkg: "./", LoggoTemplate: true, Smoke: true, Tools: goldenTools,
+				Binary: "vault", Pkg: "./", LoggoTemplate: true, FollowLog: true, Smoke: true, Tools: goldenTools,
 			}),
 		}},
 
@@ -870,15 +871,16 @@ func TestGenerateMakefileWebapp(t *testing.T) {
 		return fs
 	}
 
-	t.Run("the root main package is the binary, and smoke runs in ready", func(t *testing.T) {
+	t.Run("the root main package is the binary, run follows its log, and smoke runs in ready", func(t *testing.T) {
 		got := generateAndRead(t, webapp(t))
 
 		checkOrder(t, got, []string{
 			"BINARY := bin/repo",
 			"PKG    := ./",
+			"follow = ",
 			"ready: generate fix vet test-race build smoke",
 			"build:", "go build -o $(BINARY) $(PKG)",
-			"run: build",
+			"run: build", "\t@$(call follow,)",
 			"smoke:", "\tcd smoke && node smoke.js",
 			"tools:", "\tcd smoke && npm install && npx playwright install chromium",
 		})
