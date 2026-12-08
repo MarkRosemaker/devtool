@@ -57,9 +57,9 @@ the work in hand cannot go on without the fix.
   puts that directory on its own `PATH`, so you do not have to.
 {{- if .Smoke }}
 - Here it also runs `make smoke`, the smoke test below, as does every pull
-  request, in `.github/workflows/smoke.yml`. `make tools` installs
-  Playwright and its Chromium, into `PLAYWRIGHT_BROWSERS_PATH` where that
-  is set.
+  request and every push to `main`, in `.github/workflows/smoke.yml`.
+  `make tools` installs Playwright and its Chromium, into
+  `PLAYWRIGHT_BROWSERS_PATH` where that is set.
 {{- end }}
 - Because it regenerates, it may leave changes of its own. Those are its
   output, not a failure: read them, and commit them with the work where they
@@ -70,9 +70,12 @@ the work in hand cannot go on without the fix.
   the network. Run it where you have one; say so where you do not.
 {{- end }}
 {{- if .Workflow }}
-- A pull request runs `.github/workflows/test.yml`: golangci-lint, then the
-  tests with the race detector. It is generated whole, so a check of your own
-  goes in a workflow beside it.
+- Every pull request and every push to `main` runs
+  `.github/workflows/test.yml`: golangci-lint, then the tests with the race
+  detector, and beside them `make verify` with the devtool `devtool.json`
+  pins, which fails on a generated file that is not what generating again
+  writes. It is generated whole, so a check of your own goes in a workflow
+  beside it.
 {{- end }}
 - One commit per piece of work, not one per session.
 - Push each commit as soon as it is made.

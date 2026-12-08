@@ -23,8 +23,9 @@ var workflowText string
 var workflowTmpl = template.Must(template.New(workflowPath).Parse(workflowText))
 
 // WorkflowTask returns a task that writes the GitHub Actions workflow which
-// lints and tests every pull request, with golangci-lint at the version
-// devtool.json pins.
+// lints and tests every pull request and every push to main, with
+// golangci-lint at the version devtool.json pins, and beside that runs make
+// verify with the devtool it pins.
 //
 // Only where the repository vendors its dependencies: a runner can read no
 // private module, so without vendor/ a private dependency fails the job. A
@@ -93,9 +94,12 @@ func renderWorkflow(def Definition) ([]byte, error) {
 	}
 
 	buf := &bytes.Buffer{}
-	if err := workflowTmpl.Execute(buf, struct{ Stamp, Lint string }{
+	if err := workflowTmpl.Execute(buf, struct{ Stamp, Lint, Devtool string }{
 		Stamp: generatedBy,
 		Lint:  lint.Package + "@" + version,
+		// Without its version, which the job reads from devtool.json: this
+		// file is written before devtool records itself there.
+		Devtool: devtoolModule,
 	}); err != nil {
 		return nil, fmt.Errorf("rendering %s: %w", workflowPath, err)
 	}

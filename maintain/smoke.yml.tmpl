@@ -1,8 +1,12 @@
 # {{ .Stamp }} — add a workflow of your own beside it instead.
 name: Smoke
 
+# A maintained run pushes its commits straight to main, so main is tested as
+# well as every pull request.
 on:
   pull_request:
+  push:
+    branches: [main]
 
 jobs:
   smoke:
