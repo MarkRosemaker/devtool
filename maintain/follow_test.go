@@ -3,6 +3,7 @@ package maintain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,13 +35,10 @@ sleep 0.3
 
 // followTail stands in for tail as a slow machine runs it: it starts the real one only after a moment, by when the
 // app has logged the start of its shutdown, so a recipe that tails from wherever the log ends when tail starts
-// misses it.
+// misses it. %q is the real tail.
 const followTail = `#!/bin/sh
 sleep 0.3
-for t in /usr/bin/tail /bin/tail; do
-	[ -x "$t" ] && exec "$t" "$@"
-done
-exit 127
+exec %q "$@"
 `
 
 // runFollow writes the web app's Makefile, the stand-ins and earlier runs' logs
@@ -65,12 +63,18 @@ func runFollow(t *testing.T, app string) (string, error) {
 		t.Fatal(err)
 	}
 
+	// looked up before fakebin goes on the PATH, wherever this system keeps it
+	tail, err := exec.LookPath("tail")
+	if err != nil {
+		t.Fatal("the recipe needs tail:", err)
+	}
+
 	bin := filepath.Join(dir, "fakebin")
 	for name, content := range map[string]string{
 		"Makefile":                 string(b),
 		"app.sh":                   app,
 		"fakebin/loggo":            followLoggo,
-		"fakebin/tail":             followTail,
+		"fakebin/tail":             fmt.Sprintf(followTail, tail),
 		"logs/19990101_000000.log": `{"msg":"an earlier run"}` + "\n",
 		// An earlier run's on a clock set wrong, sorting after this one's.
 		"logs/30000101_000000.log": `{"msg":"an earlier run"}` + "\n",
