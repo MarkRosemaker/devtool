@@ -336,3 +336,16 @@ func TestAListedRunNeedsAToken(t *testing.T) {
 		}
 	}
 }
+
+// TestNewCommitsByDefault: a library devtool new starts is committed, and
+// pushed where it is on GitHub, unless --commit=false says to leave it.
+func TestNewCommitsByDefault(t *testing.T) {
+	f := newCmd.PersistentFlags().Lookup("commit")
+	if f == nil {
+		t.Fatal("new has no --commit")
+	}
+
+	if f.DefValue != "true" {
+		t.Errorf("--commit defaults to %s, want true", f.DefValue)
+	}
+}

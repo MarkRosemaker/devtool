@@ -107,7 +107,7 @@ func TestNewStartsTheLibrary(t *testing.T) {
 	}
 
 	if _, err := exec.CommandContext(t.Context(), "git", "-C", dir, "rev-parse", "HEAD").Output(); err == nil {
-		t.Fatal("committed without -commit")
+		t.Fatal("committed with Commit unset")
 	}
 
 	for _, want := range []string{"3 methods and 1 requests", "not on GitHub yet", "make generate"} {
