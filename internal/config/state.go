@@ -9,7 +9,7 @@ import (
 	"github.com/MarkRosemaker/jsonutil"
 )
 
-// StatePath is where the outcome of the last run is recorded. It is not
+// StateName is the file the outcome of the last run is recorded in. It is not
 // committed: it describes this machine's last run, not the portfolio.
 const StateName = "last_run.json"
 

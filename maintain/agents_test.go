@@ -204,7 +204,7 @@ func TestGenerateAgents(t *testing.T) {
 			}
 		})
 
-		// go:generate is read from the file it is written in, so a
+		// A go:generate directive is read from the file it is written in, so a
 		// directive elsewhere would not be the one editing the root
 		// api/openapi.json.
 		t.Run("directive outside the root", func(t *testing.T) {

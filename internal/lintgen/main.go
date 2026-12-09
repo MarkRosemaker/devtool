@@ -21,7 +21,7 @@ import (
 
 // lintConfig is which linters and formatters every repository in the
 // portfolio is held to, and why. This is the one genuinely personal file in
-// the lint pipeline — the choice of what to enable
+// the lint pipeline — the choice of what to enable.
 var lintConfig = config.Config{
 	Version: "2",
 	Linters: config.Linters{
@@ -53,18 +53,107 @@ var lintConfig = config.Config{
 			// reports constants, variables, functions, types and fields nothing uses
 			"unused",
 
-			// TODO: possible additions:
-			// - modernize # A suite of analyzers that suggest simplifications to Go code, using modern language and library features. [auto-fix]
-			// - errorlint # Find code that can cause problems with the error wrapping scheme introduced in Go 1.13. [auto-fix]
-			// - wastedassign # Finds wasted assignment statements.
-			// # - gocyclo # Computes and checks the cyclomatic complexity of functions. [fast]
-			// # - gosec # Inspects source code for security problems.
-			// - forbidigo # Forbids fmt.Print* in service code — log via log.LoggerFromContext instead (doc/contributing/coding-conventions/logging.md).
-			// - https://golangci-lint.run/docs/linters/configuration/#canonicalheadercanonicalheader
-			// - https://golangci-lint.run/docs/linters/configuration/#exptostd
-			// - https://golangci-lint.run/docs/linters/configuration/#gocritic
-			// - https://golangci-lint.run/docs/linters/configuration/#fatcontext
-			// - https://golangci-lint.run/docs/linters/configuration/#mirror
+			// Bugs. Each finds little today; it is there for the code still to come.
+			// a []any passed where ...any is meant, so the callee sees one argument
+			"asasalint",
+			// non-ASCII identifiers, which read alike and are not alike
+			"asciicheck",
+			// Unicode bidirectional controls, which make code read differently than it compiles
+			"bidichk",
+			// a //go: directive that the compiler ignores for a space or a typo
+			"gocheckcompilerdirectives",
+			// two durations multiplied, which squares the unit
+			"durationcheck",
+			// a json value the encoder cannot write, and an error checked that never occurs
+			"errchkjson",
+			// errors compared or switched on directly, which misses wrapped ones; %v where %w keeps the chain
+			"errorlint",
+			// a context made in a loop or closure from itself, so each round nests one deeper
+			"fatcontext",
+			// a func named like printf but not ending in f, which go vet's printf check then skips
+			"goprintffuncname",
+			// key-value pairs given to slog and its kind with a key missing its value
+			"loggercheck",
+			// append to a slice made with a non-zero length, which leaves zero values in front
+			"makezero",
+			// a struct (un)marshalled without tags, so its field names become the wire format
+			"musttag",
+			// an error logged or returned that a check just showed is nil
+			"nilnesserr",
+			// Sprintf("%s:%d") for a host and port, which breaks on IPv6
+			"nosprintfhostport",
+			// another package's variables assigned to, such as io.EOF
+			"reassign",
+			// rows.Err never checked after a sql.Rows loop
+			"rowserrcheck",
+			// a sql.Rows or sql.Stmt never closed
+			"sqlclosecheck",
+			// slog called with mixed key-value pairs and attributes
+			"sloglint",
+			// an OpenTelemetry span never ended
+			"spancheck",
+			// a type switch over a sum type that misses a member
+			"gochecksumtype",
+			// iota in a const block beside values that do not use it
+			"iotamixing",
+			// a replace directive to a local path, or a retract without a reason, left in go.mod
+			"gomoddirectives",
+			// diagnostics from go-critic's stable checks: bugs, performance and style.
+			// ifElseChain is among them: an if-else chain of three or more reads better as a switch
+			"gocritic",
+			// a value assigned and then always overwritten before it is read
+			"wastedassign",
+
+			// Simpler code. These fix themselves under --fix.
+			// copies of loop variables that Go 1.22 made unnecessary
+			"copyloopvar",
+			// golang.org/x/exp functions that the standard library now has
+			"exptostd",
+			// for i := 0; i < n; i++ where for i := range n says the same
+			"intrange",
+			// bytes and strings functions called through a conversion where the other package has one
+			"mirror",
+			// code that newer Go and its standard library can say more simply
+			"modernize",
+			// net/http header names not in canonical form
+			"canonicalheader",
+			// literals such as "GET" and 200 where net/http has a constant
+			"usestdlibvars",
+			// fmt.Sprintf where concatenation or strconv does the same faster
+			"perfsprint",
+			// conversions to the type a value already has
+			"unconvert",
+			// //nolint directives that suppress nothing, or are malformed
+			"nolintlint",
+
+			// Tests.
+			// examples with no // Output:, which go test compiles but never checks
+			"testableexamples",
+			// test helpers that do not call t.Helper() first, so failures point into the helper
+			"thelper",
+			// a test that is parallel where its subtests are not, or the other way round
+			"tparallel",
+			// parameters that always receive the same value, and results that are always the same
+			"unparam",
+
+			// Documentation.
+			// every exported identifier and every package has a doc comment; see revive's settings
+			"revive",
+			// comments end in a period
+			"godot",
+
+			// Considered and left out, on a survey of every repository in the portfolio:
+			// - style rules at odds with idiomatic Go, or with the code here: varnamelen,
+			//   noinlineerr, paralleltest, lll, goconst, wrapcheck, err113, mnd, gochecknoglobals,
+			//   nonamedreturns, ireturn, testpackage, funcorder, embeddedstructfieldcheck, forbidigo
+			// - nlreturn, which wsl_v5 covers
+			// - complexity thresholds, which mostly hit table-driven tests: cyclop, gocognit,
+			//   gocyclo, funlen, nestif, maintidx, dupl
+			// - tagliatelle, which would fight the JSON names of the APIs the libraries wrap
+			// - misspell, whose findings were all deliberate (test data, golangci-lint's own
+			//   "importas" key) and whose --fix would have broken them
+			// - gosec, contextcheck, bodyclose, nilerr, recvcheck, forcetypeassert, errname:
+			//   mostly what the code does on purpose, such as reading the files a CLI is given
 		},
 		Settings: config.LintersSettings{
 			Errcheck: config.ErrcheckSettings{
@@ -100,6 +189,31 @@ var lintConfig = config.Config{
 					// why not: the long form says which one is meant, as t.Integration.clone()
 					// does beside t.Clone(); and --fix would rewrite it unasked
 					"-QF1008",
+				},
+			},
+			PerfSprint: config.PerfSprintSettings{
+				// golangci-lint's defaults, but for concat-loop: --fix rewrites a string built in a
+				// loop into a strings.Builder named like sSb450, and the strings here are short
+				IntegerFormat: true,
+				IntConversion: true,
+				ErrorFormat:   true,
+				ErrorF:        true,
+				StringFormat:  true,
+				SprintF1:      true,
+				StrConcat:     true,
+				BoolFormat:    true,
+				HexFormat:     true,
+			},
+			Revive: config.ReviveSettings{
+				// Only these two rules; naming and the rest stay with staticcheck.
+				Rules: []config.ReviveRule{
+					{
+						Name: "exported",
+						// A name that repeats its package, as settings.SettingsPath, is a matter for
+						// whoever names it: renaming would break the importers of a library.
+						Arguments: []any{"disableStutteringCheck"},
+					},
+					{Name: "package-comments"},
 				},
 			},
 			TagAlign: config.TagAlignSettings{
@@ -206,30 +320,40 @@ var lintConfig = config.Config{
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run writes lintConfig to maintain/lint.yaml.
+func run() error {
 	// Sort enable/disable lists
 	slices.Sort(lintConfig.Linters.Enable)
 	slices.Sort(lintConfig.Linters.Disable)
 	slices.Sort(lintConfig.Formatters.Enable)
 
-	f, err := os.Create("maintain/lint.yaml")
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer f.Close() //nolint:errcheck
-
 	// golangci-json only marshals to JSON itself (see its README): converting to
 	// YAML, the format golangci-lint actually reads, is this command's job.
 	b, err := golangcijson.Marshal(lintConfig)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	node, err := json2yaml.Convert(jsontext.Value(b))
 	if err != nil {
-		log.Fatal(err)
+		return err
+	}
+
+	f, err := os.Create("maintain/lint.yaml")
+	if err != nil {
+		return err
 	}
 
 	if err := yaml.NewEncoder(f).Encode(node); err != nil {
-		log.Fatal(err)
+		f.Close()
+
+		return err
 	}
+
+	return f.Close()
 }

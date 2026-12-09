@@ -333,12 +333,12 @@ func (r *fakeRepo) pushCount() int {
 	return r.pushes
 }
 
-// writeTask writes a file into the repository, recording when it ran.
-func writeTask(r *fakeRepo, path, content string) engine.Task {
+// writeTask changes a file in the repository, recording when it ran.
+func writeTask(r *fakeRepo, path string) engine.Task {
 	return engine.Task{Name: "write " + path, Run: func(context.Context) error {
 		r.src.record(r.key)
 
-		return os.WriteFile(filepath.Join(r.src.base, r.key, path), []byte(content), 0o600)
+		return os.WriteFile(filepath.Join(r.src.base, r.key, path), []byte("changed\n"), 0o600)
 	}}
 }
 
@@ -468,7 +468,7 @@ func TestRunMaintainsThePortfolio(t *testing.T) {
 	src.coverage["acme/tool"] = 85
 
 	src.tasks["alice/lib"] = func(r *fakeRepo) []engine.Task {
-		return []engine.Task{writeTask(r, "NOTES", "changed\n")}
+		return []engine.Task{writeTask(r, "NOTES")}
 	}
 	src.tasks["alice/app"] = func(r *fakeRepo) []engine.Task {
 		return []engine.Task{{Name: "look", Run: func(context.Context) error {

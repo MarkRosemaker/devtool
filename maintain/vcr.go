@@ -68,7 +68,7 @@ func isCassette(fsys afero.Fs, p string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	defer f.Close() //nolint:errcheck
+	defer f.Close()
 
 	head, err := bufio.NewReader(f).Peek(64)
 	if err != nil && len(head) == 0 {

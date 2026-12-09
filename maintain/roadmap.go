@@ -146,7 +146,7 @@ func linkRoadmap(fs afero.Fs) error {
 		return nil
 	}
 
-	items := append(kept, added...)
+	items := slices.Concat(kept, added)
 
 	out := slices.Clone(lines[:head])
 	if head > 0 {
