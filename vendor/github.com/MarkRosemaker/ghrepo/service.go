@@ -23,6 +23,9 @@ import (
 
 const maxPerPage = 100
 
+// Service reaches GitHub, and its git remotes, with one token. It opens
+// repositories with NewRepository, and keeps those its Prefetch methods
+// listed, so that opening one need not look it up on GitHub.
 type Service struct {
 	githubToken string
 	github      *github.Client
@@ -34,6 +37,9 @@ type Service struct {
 	repos map[string]map[string]*github.Repository
 }
 
+// NewService is a Service that authenticates with githubToken, both to the
+// GitHub API and to git over HTTPS. The options apply to every repository it
+// opens, before those given to NewRepository.
 func NewService(ctx context.Context, githubToken string, opts ...Option) *Service {
 	return &Service{
 		githubToken: githubToken,

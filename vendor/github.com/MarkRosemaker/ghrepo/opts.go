@@ -2,10 +2,10 @@ package ghrepo
 
 import "github.com/google/go-github/v80/github"
 
-// Option is a functional option for configuring Repository creation/opening
+// Option is a functional option for configuring Repository creation/opening.
 type Option func(*repoConfig)
 
-// repoConfig holds the configuration (internal)
+// repoConfig holds the configuration (internal).
 type repoConfig struct {
 	baseDir        string
 	mkdirAll       bool

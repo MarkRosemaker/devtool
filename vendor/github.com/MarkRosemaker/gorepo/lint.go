@@ -12,10 +12,14 @@ import (
 	"github.com/golangci/golangci-lint/v2/pkg/config"
 )
 
+// GolangCILint runs golangci-lint with the repository's own config. A
+// repository with no Go files to lint passes.
 func (r Repository) GolangCILint(ctx context.Context) error {
 	return r.golangCILint(ctx, false, nil)
 }
 
+// GolangCILintFix is GolangCILint with --fix, which applies the fixes
+// golangci-lint can make itself.
 func (r Repository) GolangCILintFix(ctx context.Context) error {
 	return r.golangCILint(ctx, true, nil)
 }
@@ -42,7 +46,7 @@ func (r Repository) golangCILint(ctx context.Context, fix bool, linters *config.
 		if err := writeConfig(tmp, *linters); err != nil {
 			return err
 		}
-		defer tmp.Close() //nolint:errcheck
+		defer tmp.Close()
 
 		args = append(args, "-c", tmp.Name())
 	}

@@ -15,6 +15,10 @@ import (
 
 var reCover = regexp.MustCompile(`^total:\t+\(statements\)\t+([0-9]+.[0-9])%$`)
 
+// GoTestCover runs the tests with the race detector, shuffled, and returns
+// the total coverage in percent of every package a test reaches. It is 0
+// where there are no tests. Where a test fails, the [ghrepo.ExecError]'s
+// output holds only what failed.
 func (r *Repository) GoTestCover(ctx context.Context) (float64, error) {
 	const coverFile = "cover.out"
 	defer func() { _ = r.Remove(coverFile) }() // always clean up, even on early errors

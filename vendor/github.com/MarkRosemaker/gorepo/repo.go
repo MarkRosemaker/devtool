@@ -14,6 +14,7 @@ import (
 // Repository represents a local go repository.
 type Repository struct{ *ghrepo.Repository }
 
+// IsGoRepo reports whether the repository has a go.mod at its root.
 func (r Repository) IsGoRepo() (bool, error) {
 	if _, err := r.Stat("go.mod"); err == nil {
 		return true, nil
@@ -84,6 +85,8 @@ func (r Repository) GoModVendor(ctx context.Context) error {
 	return err
 }
 
+// Goimports runs goimports -w on every .go file outside vendor and .git, the
+// files in parallel.
 func (r Repository) Goimports(ctx context.Context) error {
 	eg := errgroup.Group{}
 
@@ -121,11 +124,13 @@ func (r Repository) Goimports(ctx context.Context) error {
 	return eg.Wait()
 }
 
+// Gofumpt formats the repository with gofumpt, its extra rules included.
 func (r Repository) Gofumpt(ctx context.Context) error {
 	_, err := r.ExecCommand(ctx, "gofumpt", "-extra", "-w", ".")
 	return err
 }
 
+// GoFix runs go fix on the repository.
 func (r Repository) GoFix(ctx context.Context) error {
 	if _, err := r.ExecCommand(ctx, "go", "fix", "./..."); err != nil {
 		return err
@@ -134,7 +139,7 @@ func (r Repository) GoFix(ctx context.Context) error {
 	return nil
 }
 
-// GoVet runs go vet on the repository
+// GoVet runs go vet on the repository.
 func (r Repository) GoVet(ctx context.Context) error {
 	if _, err := r.ExecCommand(ctx, "go", "vet", "./..."); err != nil {
 		const noPackagesMsg = "go: warning: \"./...\" matched no packages\nno packages to vet"
@@ -149,6 +154,7 @@ func (r Repository) GoVet(ctx context.Context) error {
 	return nil
 }
 
+// GoGenerate runs go generate on the repository.
 func (r Repository) GoGenerate(ctx context.Context) error {
 	_, err := r.ExecCommand(ctx, "go", "generate", "./...")
 	return err

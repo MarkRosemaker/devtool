@@ -22,11 +22,14 @@ import (
 // lenChecksum is the length of a SHA-256 checksum when encoded as hexadecimal (64 characters).
 const lenChecksum int64 = 64
 
+// LatestRelease is the repository's latest published release on GitHub.
 func (r *Repository) LatestRelease(ctx context.Context) (*github.RepositoryRelease, error) {
 	rel, _, err := r.s.github.Repositories.GetLatestRelease(ctx, r.owner, r.name)
 	return rel, err
 }
 
+// LatestReleaseVersion is the semantic version the latest release is tagged
+// with, and an error where its tag is not one.
 func (r *Repository) LatestReleaseVersion(ctx context.Context) (*semver.Version, error) {
 	rel, err := r.LatestRelease(ctx)
 	if err != nil {
@@ -89,7 +92,7 @@ func (r *Repository) UploadReleaseBinary(ctx context.Context, relID int,
 	zipName := info.Name() + ".zip"
 
 	// Upload the zip asset, hashing its contents simultaneously via TeeReader.
-	if _, err := r.uploadReleaseAsset(ctx, relID, zipName, io.TeeReader(fi, hash), stat.Size()); err != nil {
+	if err := r.uploadReleaseAsset(ctx, relID, zipName, io.TeeReader(fi, hash), stat.Size()); err != nil {
 		return fmt.Errorf("uploading %q: %w", zipName, err)
 	}
 
@@ -97,10 +100,10 @@ func (r *Repository) UploadReleaseBinary(ctx context.Context, relID int,
 	checksumContent := hex.EncodeToString(hash.Sum(nil))
 
 	// Name of the checksum asset (standard format used by many projects).
-	checksumName := fmt.Sprintf("%s_checksum_sha256.txt", info.Name())
+	checksumName := info.Name() + "_checksum_sha256.txt"
 
 	// Upload the checksum file (fixed size of 64 bytes).
-	if _, err := r.uploadReleaseAsset(ctx, relID, checksumName,
+	if err := r.uploadReleaseAsset(ctx, relID, checksumName,
 		strings.NewReader(checksumContent),
 		lenChecksum); err != nil {
 		return fmt.Errorf("uploading %q: %w", checksumName, err)
@@ -159,11 +162,9 @@ func (r *Repository) zipBinary(fi io.Reader, info fs.FileInfo, suffix string) (s
 //
 // It constructs the upload URL, sets the correct Content-Type based on file extension,
 // and performs the HTTP request using the go-github client.
-//
-// Returns the created ReleaseAsset on success.
 func (r *Repository) uploadReleaseAsset(ctx context.Context, relID int,
 	assetName string, reader io.Reader, size int64,
-) (*github.ReleaseAsset, error) {
+) error {
 	// Create the upload request with known content length.
 	req, err := r.s.github.NewUploadRequest(
 		fmt.Sprintf("repos/%s/%s/releases/%d/assets?name=%s", r.owner, r.name, relID, assetName),
@@ -171,23 +172,20 @@ func (r *Repository) uploadReleaseAsset(ctx context.Context, relID int,
 		mime.TypeByExtension(filepath.Ext(assetName)),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("creating upload request: %w", err)
+		return fmt.Errorf("creating upload request: %w", err)
 	}
 
-	// Execute the request and unmarshal the response into a ReleaseAsset.
-	asset := &github.ReleaseAsset{}
-
-	resp, err := r.s.github.Do(ctx, req, asset)
+	resp, err := r.s.github.Do(ctx, req, nil)
 	if err != nil {
-		return nil, fmt.Errorf("performing upload request: %w", err)
+		return fmt.Errorf("performing upload request: %w", err)
 	}
 
 	// Check for successful creation.
 	if resp.StatusCode != http.StatusCreated {
 		b, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("upload failed with status %d %s: %s",
+		return fmt.Errorf("upload failed with status %d %s: %s",
 			resp.StatusCode, http.StatusText(resp.StatusCode), string(b))
 	}
 
-	return asset, nil
+	return nil
 }

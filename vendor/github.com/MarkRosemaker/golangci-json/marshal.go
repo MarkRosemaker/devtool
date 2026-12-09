@@ -1,3 +1,5 @@
+// Package golangcijson marshals golangci-lint v2's config.Config to JSON, with
+// the keys golangci-lint's own config file uses.
 package golangcijson
 
 import (

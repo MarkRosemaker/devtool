@@ -167,7 +167,10 @@ type exhaustiveSettings struct {
 	IgnoreConstants            []string `json:"ignore-constants,omitempty"`
 	DefaultSignifiesExhaustive bool     `json:"default-signifies-exhaustive,omitzero"`
 	DefaultCaseRequired        bool     `json:"default-case-required,omitzero"`
+	CaseNilRequired            bool     `json:"case-nil-required,omitzero"`
 	PackageScopeOnly           bool     `json:"package-scope-only,omitzero"`
+	OnlyIotaConstants          bool     `json:"only-iota-constants,omitzero"`
+	DisregardConstantsBitwise  bool     `json:"disregard-constants-bitwise,omitzero"`
 
 	// Deprecated: use IgnoreConstants instead.
 	IgnoreEnumMembers string `json:"ignore-enum-members,omitzero"`

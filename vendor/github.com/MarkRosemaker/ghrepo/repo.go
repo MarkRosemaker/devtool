@@ -208,7 +208,7 @@ func (r *Repository) Commit(paths []string, message string) error {
 	return nil
 }
 
-// Commit adds all changes, commits with the given message.
+// CommitAll adds all changes and commits them with the given message.
 func (r *Repository) CommitAll(msg string) error {
 	return r.Commit([]string{"."}, msg)
 }
@@ -273,7 +273,7 @@ func hasChanges(initial, update *github.Repository) bool {
 	uv := reflect.Indirect(reflect.ValueOf(update))
 	iv := reflect.Indirect(reflect.ValueOf(initial))
 
-	for i := 0; i < uv.NumField(); i++ {
+	for i := range uv.NumField() {
 		uField := uv.Field(i)
 		if uField.IsNil() {
 			continue // skip nil fields in update
