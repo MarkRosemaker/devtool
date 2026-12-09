@@ -28,7 +28,7 @@ starting the rest. A workaround in a library is a fix not made.
 
 ```sh
 GITHUB_TOKEN=… devtool new go-api-libs/NAME -freepublicapis=ID \
-  -request URL [-request URL …] -commit
+  -request URL [-request URL …]
 cd NAME && make generate
 ```
 

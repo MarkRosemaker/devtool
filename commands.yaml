@@ -41,7 +41,8 @@ devtool:
         new starts an API library under go-api-libs from its freepublicapis.com entry
         (--freepublicapis), or, for an API the catalog does not list, from --title and
         --description. Give one --request per method. With GITHUB_TOKEN set, it also
-        creates the repository on GitHub.
+        creates the repository on GitHub. It commits what it lays out, and pushes it
+        where it created the repository on GitHub; --commit=false leaves it uncommitted.
       flags:
         freepublicapis:
           usage: the API's ID in freepublicapis.com's catalog
@@ -59,8 +60,8 @@ devtool:
           usage: a URL to send a GET to and record; give one per method
           default: []
         commit:
-          usage: make the first commit, and push it where the repository was created on GitHub
-          default: false
+          usage: make the first commit, and push it where the repository was created on GitHub; --commit=false leaves what was laid out uncommitted
+          default: true
     candidates:
       short: List freepublicapis.com APIs the pipeline suits, best first
       long: |-
