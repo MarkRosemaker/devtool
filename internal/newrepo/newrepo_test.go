@@ -274,3 +274,54 @@ func gitInit(t *testing.T, dir string) {
 		t.Fatalf("%v: %s", err, out)
 	}
 }
+
+// TestStartMain: the first branch pushed to an empty repository on GitHub
+// becomes its default, so main is pushed first, empty, before anything else
+// can be.
+func TestStartMain(t *testing.T) {
+	updated := 0
+	cfg, _ := config(t, t.TempDir(), &updated)
+
+	git := func(dir string, args ...string) string {
+		t.Helper()
+
+		out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+
+		return strings.TrimSpace(string(out))
+	}
+
+	remote := filepath.Join(t.TempDir(), "remote.git")
+	git(t.TempDir(), "init", "-q", "--bare", "--initial-branch=main", remote)
+
+	dir := filepath.Join(t.TempDir(), "gamerpower")
+	git(t.TempDir(), "init", "-q", "--initial-branch=main", dir)
+	git(dir, "config", "commit.gpgsign", "false")
+	git(dir, "remote", "add", "origin", remote)
+
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := startMain(t.Context(), dir, startMessage(cfg)); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := git(remote, "for-each-ref", "--format=%(refname)", "refs/heads"); got != "refs/heads/main" {
+		t.Errorf("the remote has %q, want main alone", got)
+	}
+
+	if got := git(remote, "log", "--format=%s", "main"); got != "Start gamerpower from its freepublicapis.com entry" {
+		t.Errorf("main's commits: %q", got)
+	}
+
+	if got := git(remote, "ls-tree", "-r", "--name-only", "main"); got != "" {
+		t.Errorf("the first commit carries %q, want nothing: what was laid out is the user's to commit", got)
+	}
+
+	if got := git(dir, "rev-parse", "--abbrev-ref", "main@{upstream}"); got != "origin/main" {
+		t.Errorf("main tracks %q, want origin/main, so a plain push works", got)
+	}
+}
