@@ -593,6 +593,13 @@ it. Where the default is neither `main` nor `master` and there is a `main`,
 the run makes `main` the default. If the clone is on the old branch, it is
 removed and cloned afresh, which puts it on `main`.
 
+A push go-git refuses because the remote's branch moved, as when a pull
+request is merged while the run works, is marked `engine.ErrRemoteMoved`
+(`remoteMoved` in `internal/run/repository.go`). go-git says so only in
+prose, so the mark matches its words: "non-fast-forward", or the server's
+"fetch first". The engine then starts the repository again from the branch
+as the remote has it.
+
 Coverage is recorded alongside, and there the portfolio's list wins over the
 definition: the list holds what the last run measured, written back after
 every run, while `devtool.json` holds a copy. Preferring the copy would freeze
