@@ -4,14 +4,14 @@ go 1.27.0
 
 require (
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261209150704-f6398ff82ef5
-	github.com/MarkRosemaker/ghrepo v0.0.0-20261209150723-1eaaedc4d715
+	github.com/MarkRosemaker/ghrepo v0.0.0-20261209230325-f1bb7e4a0bd7
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261209150757-60347566493a
-	github.com/MarkRosemaker/gorepo v0.0.0-20261209151652-9341f81f0b12
+	github.com/MarkRosemaker/gorepo v0.0.0-20261209230939-6e6115b189f8
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261209150629-3709140f2747
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261209150631-6517a100f848
-	github.com/MarkRosemaker/openapi v0.0.0-20261209133355-24b8278f641f
+	github.com/MarkRosemaker/openapi v0.0.0-20261209230456-ca9f5a0a1d66
 	github.com/MarkRosemaker/ordmap v0.0.0-20261209150725-560194fd7e9d
-	github.com/go-api-libs/freepublicapis v0.0.0-20261209152746-e82f2401c833
+	github.com/go-api-libs/freepublicapis v0.0.0-20261209231647-9f361ca5bfc3
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
@@ -19,7 +19,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/spf13/viper v1.21.0
-	golang.org/x/mod v0.43.0
+	golang.org/x/mod v0.44.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -36,7 +36,7 @@ require (
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-api-libs/api v0.0.0-20261209151121-c58209d1bc68 // indirect
+	github.com/go-api-libs/api v0.0.0-20261209230545-3a29172011cb // indirect
 	github.com/go-api-libs/types v0.0.0-20261209150618-07fd588e9b89 // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1 // indirect
@@ -59,10 +59,10 @@ require (
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

@@ -11,6 +11,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,7 +168,7 @@ func (r *Repository) uploadReleaseAsset(ctx context.Context, relID int,
 ) error {
 	// Create the upload request with known content length.
 	req, err := r.s.github.NewUploadRequest(
-		fmt.Sprintf("repos/%s/%s/releases/%d/assets?name=%s", r.owner, r.name, relID, assetName),
+		fmt.Sprintf("repos/%s/%s/releases/%d/assets?name=%s", r.owner, r.name, relID, url.QueryEscape(assetName)),
 		reader, size,
 		mime.TypeByExtension(filepath.Ext(assetName)),
 	)
@@ -180,11 +181,10 @@ func (r *Repository) uploadReleaseAsset(ctx context.Context, relID int,
 		return fmt.Errorf("performing upload request: %w", err)
 	}
 
-	// Check for successful creation.
+	// Do has already closed the body and turned any non-2xx status into an error.
 	if resp.StatusCode != http.StatusCreated {
-		b, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("upload failed with status %d %s: %s",
-			resp.StatusCode, http.StatusText(resp.StatusCode), string(b))
+		return fmt.Errorf("upload failed with status %d %s",
+			resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
 
 	return nil
