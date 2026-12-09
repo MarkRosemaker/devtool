@@ -61,6 +61,46 @@ devtool:
         commit:
           usage: make the first commit, and push it where the repository was created on GitHub
           default: false
+    candidates:
+      short: List freepublicapis.com APIs the pipeline suits, best first
+      long: |-
+        candidates lists the APIs in freepublicapis.com's catalog that are healthy and
+        small enough to start a library from with devtool new, best first, leaving out
+        those go-api-libs already has a library for in --dir. The catalog says nothing
+        of authentication or of what an API answers in: read its documentation before
+        starting one.
+      flags:
+        min-health:
+          usage: the least health, in percent, an API is listed with
+          default: 80
+        max-methods:
+          usage: the most methods an API is listed with
+          default: 5
+        limit:
+          usage: how many APIs to list
+          default: 20
+        dir:
+          usage: where go-api-libs' repositories are cloned, to leave out those already started
+          default: ''
+    names:
+      short: List the names in this API library's specification that read as made from paths
+      long: |-
+        names lists the schema and response names in api/openapi.json that openapi-flatten
+        made from where a schema is rather than what it holds, such as ListUserOkItem or
+        ItemListElementItemItem, for a reviewer to rename after what they hold. It
+        changes nothing, and finding names is no failure.
+    downstream MODULE=DIR:
+      short: Regenerate and test every API library against a local checkout of a tool
+      long: |-
+        downstream regenerates each API library cloned in --dir with MODULE replaced by
+        the checkout at DIR, such as github.com/MarkRosemaker/openapi-codegen=../openapi-codegen,
+        and runs its tests: what a change to a tool does to the libraries, before it
+        merges. Each library is worked on in a worktree of its own, which is removed
+        afterwards, so the clones are left as they are. It fails if any library fails.
+      flags:
+        dir:
+          usage: where go-api-libs' repositories are cloned
+          default: ''
     test:
       short: Run the tests and record the coverage
       flags:
