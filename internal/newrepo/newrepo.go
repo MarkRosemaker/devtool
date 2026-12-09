@@ -109,6 +109,13 @@ func New(ctx context.Context, cfg Config) (string, error) {
 		return "", err
 	}
 
+	// Committed and pushed below where asked; otherwise main is claimed now.
+	if cfg.Token != "" && !cfg.Commit {
+		if err := startMain(ctx, dir, startMessage(cfg)); err != nil {
+			return dir, err
+		}
+	}
+
 	if err := writeSpecification(ctx, dir, repo.Fs, cfg, api); err != nil {
 		return dir, err
 	}
@@ -291,6 +298,22 @@ func commit(ctx context.Context, dir string, cfg Config) error {
 	return nil
 }
 
+// startMain pushes an empty first commit on main to the empty repository on
+// GitHub. GitHub makes the first branch pushed its default, and a session that
+// pushes its own branch first leaves that branch the default for good.
+func startMain(ctx context.Context, dir, message string) error {
+	for _, s := range [][]string{
+		{"git", "commit", "-q", "--allow-empty", "-m", message},
+		{"git", "push", "-q", "-u", "origin", "main"},
+	} {
+		if err := run(ctx, dir, s[0], s[1:]...); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // startMessage is the first commit's message.
 func startMessage(cfg Config) string {
 	if cataloged(cfg) {
@@ -331,7 +354,8 @@ func tell(cfg Config, dir string, api freepublicapis.API) {
 			"or create github.com/%s/%s, private, and push to it.\n", cfg.Owner, cfg.Name)
 	case !cfg.Commit:
 		//nolint:errcheck
-		fmt.Fprintf(w, "github.com/%s/%s is created, private and empty: commit and push to fill it.\n", cfg.Owner, cfg.Name)
+		fmt.Fprintf(w, "github.com/%s/%s is created, private, with an empty first commit on main, "+
+			"so main is its default branch: commit on top of it and push.\n", cfg.Owner, cfg.Name)
 	}
 
 	//nolint:errcheck

@@ -514,7 +514,10 @@ where `GITHUB_TOKEN` is set, the repository on GitHub, private. It writes
 `go.mod`, `devtool.json` (`apilib`, private, debug), `freepublicapis.json` and
 `api/interactions.json` with a GET for each request, and lays the rest out
 as `devtool update` does. With `--commit` it makes the first commit, pushed
-where the repository is on GitHub. It warns where fewer requests were given
+where the repository is on GitHub. Without it, a repository it created on
+GitHub gets an empty first commit on `main`, pushed before anything is laid
+out: GitHub makes the first branch pushed the default, and a session that
+pushed its own branch first would leave that branch the default. It warns where fewer requests were given
 than the catalog counts methods; `make generate` is next.
 
 ## Versions, and how a stale build does damage
