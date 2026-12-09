@@ -160,7 +160,7 @@ type repoShape struct {
 // every invocation.
 func houseTargets(shape repoShape) []makeTarget {
 	if shape.NoGo {
-		return noGoTargets(shape)
+		return noGoTargets()
 	}
 
 	// Three bundles, each a superset of the last. ready is what somebody
@@ -324,7 +324,7 @@ func houseTargets(shape repoShape) []makeTarget {
 // noGoTargets are the house targets of a module with no Go code: the
 // bundles keep their names, which AGENTS.md tells everybody to run, and keep
 // only what has something to work on.
-func noGoTargets(shape repoShape) []makeTarget {
+func noGoTargets() []makeTarget {
 	return []makeTarget{
 		{Name: "all", Comment: "Everything there is to check: there is no Go code here.", Prereqs: []string{"ci"}},
 		{Name: "ci", Comment: "ready, plus a stop on anything left unregenerated.", Prereqs: []string{"ready", "verify"}},

@@ -124,10 +124,10 @@ func TestATaskThatBreaksTheTestsIsFiledWithItsChange(t *testing.T) {
 			svc, src := app(t, "")
 
 			src.tasks["alice/app"] = func(r *fakeRepo) []engine.Task {
-				change := writeTask(r, "go.sum", "changed\n")
+				change := writeTask(r, "go.sum")
 				change.Name = tc.task
 
-				return []engine.Task{writeTask(r, "NOTES", "changed\n"), change}
+				return []engine.Task{writeTask(r, "NOTES"), change}
 			}
 			// The suite passes before any change and after the first task, and
 			// fails after the second.
@@ -328,7 +328,7 @@ func TestABuildFailureOnMainIsClosedOnceItBuilds(t *testing.T) {
 // passes before any change, and fails after the change.
 func brokenChange(src *fakeSource) {
 	src.tasks["alice/app"] = func(r *fakeRepo) []engine.Task {
-		return []engine.Task{writeTask(r, "go.sum", "changed\n")}
+		return []engine.Task{writeTask(r, "go.sum")}
 	}
 	src.coverErrs["alice/app"] = []error{nil, testsFail(failingOutput)}
 }
@@ -405,7 +405,7 @@ func TestAnUnrelatedFailureClosesNothing(t *testing.T) {
 	// The change goes in now, but a later task fails: no issue is about that.
 	src.tasks["alice/app"] = func(r *fakeRepo) []engine.Task {
 		return []engine.Task{
-			writeTask(r, "go.sum", "changed\n"),
+			writeTask(r, "go.sum"),
 			{Name: "go vet", Run: func(context.Context) error { return errors.New("vet: bad") }},
 		}
 	}

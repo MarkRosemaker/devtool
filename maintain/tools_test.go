@@ -66,11 +66,11 @@ func (f *fakeTools) Latest(_ context.Context, t Tool) (string, error) {
 	return v, nil
 }
 
-// every pins all house tools at v.
-func every(v string) map[string]string {
+// every pins all house tools at v1.0.0.
+func every() map[string]string {
 	m := map[string]string{}
 	for _, t := range houseTools {
-		m[t.Name] = v
+		m[t.Name] = "v1.0.0"
 	}
 
 	return m
@@ -90,45 +90,45 @@ func TestPinTools(t *testing.T) {
 	}{
 		{
 			name: "equal costs nothing",
-			pins: every("v1.0.0"), installed: every("v1.0.0"),
+			pins: every(), installed: every(),
 			wantPin: "v1.0.0",
 		},
 		{
 			name: "an installed tool newer than its pin moves the pin",
-			pins: every("v1.0.0"), installed: with(every("v1.0.0"), lint, "v1.2.0"),
+			pins: every(), installed: with(every(), lint, "v1.2.0"),
 			wantPin: "v1.2.0",
 		},
 		{
 			name: "an installed tool behind its pin is replaced",
-			pins: every("v1.0.0"), installed: with(every("v1.0.0"), lint, "v0.9.0"),
+			pins: every(), installed: with(every(), lint, "v0.9.0"),
 			wantPin: "v1.0.0", wantInstalls: []string{lint + "@v1.0.0"},
 		},
 		{
 			name: "a missing tool is installed at its pin",
-			pins: every("v1.0.0"), installed: without(every("v1.0.0"), lint),
+			pins: every(), installed: withoutLint(every()),
 			wantPin: "v1.0.0", wantInstalls: []string{lint + "@v1.0.0"},
 		},
 		{
 			name: "an unpinned tool is pinned at what is installed",
-			pins: without(every("v1.0.0"), lint), installed: every("v1.0.0"),
+			pins: withoutLint(every()), installed: every(),
 			wantPin: "v1.0.0",
 		},
 		{
 			name: "neither pinned nor installed: latest",
-			pins: without(every("v1.0.0"), lint), installed: without(every("v1.0.0"), lint),
+			pins: withoutLint(every()), installed: withoutLint(every()),
 			latest:  map[string]string{lint: "v2.0.0"},
 			wantPin: "v2.0.0", wantInstalls: []string{lint + "@latest"},
 		},
 		{
 			name: "a maintained run moves to a newer release",
-			pins: every("v1.0.0"), installed: every("v1.0.0"),
-			latest: with(every("v1.0.0"), lint, "v1.3.0"), checkLatest: true,
+			pins: every(), installed: every(),
+			latest: with(every(), lint, "v1.3.0"), checkLatest: true,
 			wantPin: "v1.3.0", wantInstalls: []string{lint + "@v1.3.0"},
 		},
 		{
 			name: "a pin never moves back, even to what the proxy calls latest",
-			pins: every("v1.0.0"), installed: every("v1.0.0"),
-			latest: with(every("v1.0.0"), lint, "v0.9.0"), checkLatest: true,
+			pins: every(), installed: every(),
+			latest: with(every(), lint, "v0.9.0"), checkLatest: true,
 			wantPin: "v1.0.0",
 		},
 	} {
@@ -158,19 +158,19 @@ func TestPinTools(t *testing.T) {
 // TestPinToolsRefusesAShadowedInstall: an install that does not reach PATH
 // must not pin whatever older copy answers instead.
 func TestPinToolsRefusesAShadowedInstall(t *testing.T) {
-	ops := &fakeTools{installed: with(every("v1.0.0"), "golangci-lint", "v0.9.0"), shadowed: true}
+	ops := &fakeTools{installed: with(every(), "golangci-lint", "v0.9.0"), shadowed: true}
 
-	if _, err := pinTools(t.Context(), ops, Definition{Tools: every("v1.0.0")}, false); err == nil {
+	if _, err := pinTools(t.Context(), ops, Definition{Tools: every()}, false); err == nil {
 		t.Error("pinned a tool whose install never reached PATH")
 	}
 }
 
 // TestPinToolsDropsAPinNoLongerNeeded keeps devtool.json to what is used.
 func TestPinToolsDropsAPinNoLongerNeeded(t *testing.T) {
-	ops := &fakeTools{installed: every("v1.0.0")}
+	ops := &fakeTools{installed: every()}
 
 	pins, err := pinTools(t.Context(), ops,
-		Definition{Tools: with(every("v1.0.0"), "retired", "v1.0.0")}, false)
+		Definition{Tools: with(every(), "retired", "v1.0.0")}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,14 +183,14 @@ func TestPinToolsDropsAPinNoLongerNeeded(t *testing.T) {
 // TestSharedToolsAsksAndInstallsOnce: repositories maintained side by side
 // ask for each latest version once, and do not install the same binary twice.
 func TestSharedToolsAsksAndInstallsOnce(t *testing.T) {
-	ops := &fakeTools{installed: every("v1.0.0"), latest: with(every("v1.0.0"), "golangci-lint", "v1.3.0")}
+	ops := &fakeTools{installed: every(), latest: with(every(), "golangci-lint", "v1.3.0")}
 	shared := NewSharedTools(ops)
 
 	var wg sync.WaitGroup
 
 	for range 8 {
 		wg.Go(func() {
-			if _, err := pinTools(t.Context(), shared, Definition{Tools: every("v1.0.0")}, true); err != nil {
+			if _, err := pinTools(t.Context(), shared, Definition{Tools: every()}, true); err != nil {
 				t.Error(err)
 			}
 		})
@@ -214,7 +214,7 @@ func TestUpdateRecordsThePins(t *testing.T) {
 	writeFile(t, repo.Fs(), "go.mod", "module example.com/m\n\ngo 1.27\n")
 	withGo(t, repo.Fs())
 
-	ops := &fakeTools{installed: every("v1.0.0")}
+	ops := &fakeTools{installed: every()}
 	if err := UpdateTask(repo, UpdateOptions{Tools: ops}).Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestUpdateRecordsThePins(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !maps.Equal(def.Tools, every("v1.0.0")) {
+	if !maps.Equal(def.Tools, every()) {
 		t.Errorf("devtool.json pins %v", def.Tools)
 	}
 
@@ -242,9 +242,10 @@ func with(m map[string]string, k, v string) map[string]string {
 	return m
 }
 
-func without(m map[string]string, k string) map[string]string {
+// withoutLint is m with no pin for golangci-lint.
+func withoutLint(m map[string]string) map[string]string {
 	m = maps.Clone(m)
-	delete(m, k)
+	delete(m, "golangci-lint")
 
 	return m
 }
@@ -257,7 +258,7 @@ func TestPinToolsPlaywright(t *testing.T) {
 		return Definition{Kind: KindWebapp, Webapp: &Webapp{Port: 8080}, Tools: pins}
 	}
 
-	installed := every("v1.0.0")
+	installed := every()
 
 	for _, tc := range []struct {
 		name        string
@@ -266,24 +267,24 @@ func TestPinToolsPlaywright(t *testing.T) {
 		checkLatest bool
 		want        string
 	}{
-		{name: "unpinned, without asking: the default", def: webapp(every("v1.0.0")), want: playwrightTool.Default},
-		{name: "pinned, without asking: the pin", def: webapp(with(every("v1.0.0"), "playwright", "1.64.0")), want: "1.64.0"},
+		{name: "unpinned, without asking: the default", def: webapp(every()), want: playwrightTool.Default},
+		{name: "pinned, without asking: the pin", def: webapp(with(every(), "playwright", "1.64.0")), want: "1.64.0"},
 		{
-			name: "a maintained run moves to the latest", def: webapp(with(every("v1.0.0"), "playwright", "1.63.0")),
+			name: "a maintained run moves to the latest", def: webapp(with(every(), "playwright", "1.63.0")),
 			latest: "1.65.1", checkLatest: true, want: "1.65.1",
 		},
 		{
-			name: "and never back", def: webapp(with(every("v1.0.0"), "playwright", "1.65.1")),
+			name: "and never back", def: webapp(with(every(), "playwright", "1.65.1")),
 			latest: "1.64.0", checkLatest: true, want: "1.65.1",
 		},
 		{
-			name: "compared as versions, not text", def: webapp(with(every("v1.0.0"), "playwright", "1.9.0")),
+			name: "compared as versions, not text", def: webapp(with(every(), "playwright", "1.9.0")),
 			latest: "1.10.0", checkLatest: true, want: "1.10.0",
 		},
-		{name: "not a web app: no pin", def: Definition{Tools: with(every("v1.0.0"), "playwright", "1.63.0")}},
+		{name: "not a web app: no pin", def: Definition{Tools: with(every(), "playwright", "1.63.0")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			latest := with(every("v1.0.0"), "playwright", tc.latest)
+			latest := with(every(), "playwright", tc.latest)
 			ops := &fakeTools{installed: maps.Clone(installed), latest: latest}
 
 			pins, err := pinTools(t.Context(), ops, tc.def, tc.checkLatest)

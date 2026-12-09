@@ -184,7 +184,7 @@ func TestFreePublicAPIsOnlyWithAnEntry(t *testing.T) {
 			runFreePublicAPIs(t, repo)
 
 			for _, f := range []string{openAPIPath, "generate.go"} {
-				if ok, _ := afeExists(repo, f); ok {
+				if afeExists(repo, f) {
 					t.Errorf("%s written", f)
 				}
 			}
@@ -192,10 +192,10 @@ func TestFreePublicAPIsOnlyWithAnEntry(t *testing.T) {
 	}
 }
 
-func afeExists(repo *fakeRepo, name string) (bool, error) {
+func afeExists(repo *fakeRepo, name string) bool {
 	_, err := repo.Fs().Stat(name)
 
-	return err == nil, nil
+	return err == nil
 }
 
 func TestPackageName(t *testing.T) {

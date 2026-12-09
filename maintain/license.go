@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -144,7 +145,7 @@ func earliestYear(out []byte) (int, error) {
 	}
 
 	if earliest == 0 {
-		return 0, fmt.Errorf("no root commit found")
+		return 0, errors.New("no root commit found")
 	}
 
 	return earliest, nil

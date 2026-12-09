@@ -245,26 +245,40 @@ func TestWebappRefuses(t *testing.T) {
 		change     func(t *testing.T, fs afero.Fs)
 	}{
 		{"not a web app", `"kind": "webapp"`, func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			writeFile(t, fs, DefinitionPath, strings.Replace(gardenDefinition, `"kind": "webapp"`, `"kind": "cli"`, 1))
 		}},
 		{"no name", `"name"`, func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			writeFile(t, fs, DefinitionPath, strings.Replace(gardenDefinition, `"name": "Pocket Garden",`, "", 1))
 		}},
 		{"no port", `"port" 0`, func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			writeFile(t, fs, DefinitionPath, strings.Replace(gardenDefinition, `"port": 8090, `, "", 1))
 		}},
 		{"no such port", `"port" 70000`, func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			writeFile(t, fs, DefinitionPath, strings.Replace(gardenDefinition, "8090", "70000", 1))
 		}},
 		{"no frontend", "frontend/", func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			if err := fs.RemoveAll("frontend"); err != nil {
 				t.Fatal(err)
 			}
 		}},
 		{"no library", "go get it", func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			writeFile(t, fs, "go.mod", "module example.com/garden\n\ngo 1.27\n")
 		}},
 		{"a main.go of its own", "move what it does into setup", func(t *testing.T, fs afero.Fs) {
+			t.Helper()
+
 			writeFile(t, fs, webappMain, "package main\n\nfunc main() {}\n")
 		}},
 	} {

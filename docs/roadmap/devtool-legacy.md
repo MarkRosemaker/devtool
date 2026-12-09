@@ -730,23 +730,25 @@ worth nothing here.
 
 The two files take opposite postures, which is the real difference:
 `golangci.go` starts from `config.NewDefault()` and opts *out*, while ours
-starts from `Default: none` and opts *in*. The settings worth reading before
-extending ours are `nolintlint` (`RequireExplanation`, `RequireSpecific`),
-`godot` (`Scope: all`, `Capital`, close to what the comment conventions ask
-for anyway), `errcheck` (`CheckAssignToBlank`, `CheckTypeAssertions`),
-`unparam.CheckExported`, and the complexity ceilings — `cyclop` 10,
-`gocognit`/`gocyclo` 20, `nestif` 4, `nakedret` 10.
+starts from `Default: none` and opts *in*. The settings still worth reading
+are `nolintlint` (`RequireExplanation`, `RequireSpecific`), `godot`
+(`Scope: all`, `Capital`, close to what the comment conventions ask for
+anyway), `errcheck` (`CheckAssignToBlank`, `CheckTypeAssertions`) and
+`unparam.CheckExported`: ours enables those four linters at golangci-lint's
+defaults. So is `nakedret` 10, a linter ours does not enable. Its other
+complexity ceilings — `cyclop` 10, `gocognit`/`gocyclo` 20, `nestif` 4 — ours
+leaves off, for the reason `internal/lintgen` gives.
 `exhaustive.DefaultSignifiesExhaustive` and `tagalign` we already set the
 same way.
 
-Adding one of these is a change to `internal/lintgen`, which writes
+Adopting one of these is a change to `internal/lintgen`, which writes
 `maintain/lint.yaml` from a Go value:
 
 ```go
 // in the value internal/lintgen marshals
 Linters: config.Linters{
 	Default: "none",
-	Enable:  append(enabled, "nolintlint"),
+	Enable:  enabled,
 	Settings: config.LintersSettings{
 		NoLintLint: config.NoLintLintSettings{
 			RequireExplanation: true,
