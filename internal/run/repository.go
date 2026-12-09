@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/gorepo"
@@ -40,6 +41,29 @@ func (r *repository) Fs() afero.Fs { return r.Repository.Fs }
 // Supplying the constant is this side's job.
 func (r *repository) HardReset() error { return r.GitReset(git.HardReset) }
 func (r *repository) Clean() error     { return r.GitClean() }
+
+// Push satisfies [engine.Repo], marking a refusal for the remote's branch
+// having moved with [engine.ErrRemoteMoved], so the engine starts the
+// repository again from it.
+func (r *repository) Push(ctx context.Context) error {
+	return remoteMoved(r.Repository.Push(ctx))
+}
+
+// remoteMoved wraps [engine.ErrRemoteMoved] into err where it says the
+// remote's branch has commits ours has not. go-git says so in prose only:
+// "non-fast-forward update" where it refuses before sending, and the
+// server's "fetch first" or "non-fast-forward" where the branch moved after.
+func remoteMoved(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	if msg := err.Error(); strings.Contains(msg, "non-fast-forward") || strings.Contains(msg, "fetch first") {
+		return fmt.Errorf("%w: %w", engine.ErrRemoteMoved, err)
+	}
+
+	return err
+}
 
 // maintainedRepo is what a run needs of one repository: what the engine asks
 // for, its module's requirements, a commit of named files, and its sequence.
