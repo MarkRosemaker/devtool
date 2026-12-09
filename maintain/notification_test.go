@@ -107,7 +107,7 @@ func TestNotificationsKept(t *testing.T) {
 	}
 
 	written := readFile(t, fs, asyncapiPath)
-	if schemas := written[strings.Index(written, `"schemas"`):]; strings.Index(schemas, `"Notification"`) < strings.Index(schemas, `"Watered"`) {
+	if _, schemas, _ := strings.Cut(written, `"schemas"`); strings.Index(schemas, `"Notification"`) < strings.Index(schemas, `"Watered"`) {
 		t.Error("the app's own schema no longer comes first")
 	}
 

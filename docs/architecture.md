@@ -250,10 +250,12 @@ takes for `make generate` to build it. The table has a column of each type
 that maps cleanly to Go, commented with the Go type: a date is `civil.Date`,
 and `*civil.Date` where NULL is allowed, in SQLite as in Postgres. Where
 `go.mod` requires no driver, devtool runs `go get` for one, modernc's for
-SQLite, ncruces' for an encrypted one, pgx for Postgres. After either, it
-runs sqlc, whose code imports what the example's types need, then
-`go mod tidy`, and `go mod vendor` where the repository vendors, so this is
-the one part of a run that reaches the network.
+SQLite, ncruces' for an encrypted one, pgx for Postgres. After either, and
+after a Postgres `open.go` written anew, whose imports may name a package of
+pgx's that `vendor/` has yet to hold, it runs sqlc, whose code imports what
+the example's types need, then `go mod tidy`, and `go mod vendor` where the
+repository vendors, so this is the one part of a run that reaches the
+network.
 | `sqlc.yaml`, `generate.go` | written by devtool: sqlc's configuration, and the directive that runs it there |
 | `migrate.go` | written by devtool: the migrations embedded, and `Migrate` to apply them |
 | `open.go` | written by devtool: `DB`, which is every query plus `WithTx` and `Close`; `Open`, which creates, configures and migrates a database file and returns one; and `Path`, `~/.<repo>/<name>.db`, or for a database declared `"per": "world"`, `Path(world)`, `~/.<repo>/<world>/<name>.db` |
@@ -356,8 +358,11 @@ derived from it. Then it opens a `pgxpool` of at most five connections,
 which a hosted free tier allows, sends statements unprepared, so a pooler
 that hands each transaction its own connection, as Neon's does, never meets
 one prepared on another, and pings, so a pooler that cannot be reached
-fails `Open` rather than the first query. It has no `Path`, no `"per"` and
-no `"encrypted"`. `migrate.go`'s `Migrate` takes that connection and keeps
+fails `Open` rather than the first query. `Pool()` is that pool, and `DB()`
+the same pool as `database/sql` has it (`stdlib.OpenDBFromPool`), as the
+SQLite `DB()` is, for a library that takes one, such as the webapp
+library's `push.SQLStore`. It has no `Path`, no `"per"` and no
+`"encrypted"`. `migrate.go`'s `Migrate` takes that connection and keeps
 the version in the same `schema_migrations(version, dirty)` table. It
 applies each migration in a transaction that first takes an advisory lock
 and creates the table under it: two servers starting together otherwise

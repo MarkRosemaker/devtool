@@ -154,7 +154,8 @@ const generateGo = goGenerated + "\n\npackage %s\n\n" +
 // A database declared with no migrations gets an example of each, so that
 // declaring it is all it takes to generate and build: see [writeStarter].
 // Where go.mod requires no driver to open it with, the task adds one and
-// tidies the module, vendoring it where the repository vendors.
+// tidies the module, vendoring it where the repository vendors; it does the
+// same for a Postgres open.go written anew, which may import more of pgx.
 func DatabasesTask(repo engine.Repo) engine.Task {
 	return engine.Task{
 		Name:  "databases",
@@ -246,7 +247,9 @@ func writeDatabase(ctx context.Context, repo engine.Repo, db Database, only bool
 			}
 		}
 
-		return added, writePostgres(fs, dir, db, envURL(repo.Name(), db.Name, only))
+		imports, err := writePostgres(fs, dir, db, envURL(repo.Name(), db.Name, only))
+
+		return added || imports, err
 	}
 
 	driver, imports, err := sqliteDriver(fs)
@@ -316,10 +319,10 @@ func writeDatabase(ctx context.Context, repo engine.Repo, db Database, only bool
 // address given when it is opened, so it has no path, nor a copy per
 // anything, and the server encrypts what it keeps. Beside them is the package
 // a test opens it with.
-func writePostgres(fs afero.Fs, dir string, db Database, env string) error {
+func writePostgres(fs afero.Fs, dir string, db Database, env string) (bool, error) {
 	module, err := modulePath(fs)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	testPkg := db.Name + "test"
@@ -348,22 +351,30 @@ func writePostgres(fs afero.Fs, dir string, db Database, env string) error {
 		},
 	}
 
+	// An open.go written anew may import a package of a module go.mod has, which vendor/ has yet to hold.
+	imports := false
+
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		b, err := files[name]()
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return false, fmt.Errorf("%s: %w", name, err)
 		}
 
 		if err := fs.MkdirAll(path.Dir(path.Join(dir, name)), 0o755); err != nil {
-			return err
+			return false, err
+		}
+
+		if name == "open.go" {
+			was, _ := afero.ReadFile(fs, path.Join(dir, name))
+			imports = !bytes.Equal(was, b)
 		}
 
 		if err := afero.WriteFile(fs, path.Join(dir, name), b, 0o644); err != nil {
-			return err
+			return false, err
 		}
 	}
 
-	return nil
+	return imports, nil
 }
 
 // modulePath is the module go.mod declares.
