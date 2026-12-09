@@ -94,3 +94,15 @@ What is theirs to decide; ask before settling it.
 - coverage at or above the floor, `make ready` passing;
 - a README that shows the main call.
 ```
+
+## 7. Publish
+
+```sh
+GITHUB_TOKEN=… devtool publish go-api-libs/NAME
+```
+
+makes a library public once its pull request has merged and its tests cover
+at least 80% of it, refusing it otherwise or where it has no
+`api/openapi.json`. It prints the two showcase projects to submit, the
+library and its specification on its own, and the post, which it also copies
+to the clipboard where there is one.
