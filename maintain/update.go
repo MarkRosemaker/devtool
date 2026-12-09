@@ -86,6 +86,8 @@ var owners = []struct{ path, part string }{
 	{gitignorePath, "gitignore"},
 	{webappMain, "webapp"},
 	{webappApp, "webapp"},
+	{asyncapiPath, "webapp"},
+	{notificationGo, "webapp"},
 	{commandsGen, "commands"},
 	{commandsDir + "/", "commands"},
 	{agentsPath, "agents"},

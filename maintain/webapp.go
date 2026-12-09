@@ -97,6 +97,10 @@ func writeWebapp(fs afero.Fs) error {
 		return fmt.Errorf("%s: %w", DefinitionPath, err)
 	}
 
+	if err := settleNotifications(fs, *def.Webapp); err != nil {
+		return err
+	}
+
 	existing, err := afero.ReadFile(fs, webappMain)
 
 	first := errors.Is(err, os.ErrNotExist)

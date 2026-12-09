@@ -99,8 +99,9 @@ type agentsData struct {
 	Roadmap bool
 
 	// Webapp is true where devtool.json has a webapp section, whose main.go is
-	// generated, and Auth where it asks for sign-in.
-	Webapp, Auth bool
+	// generated, Auth where it asks for sign-in, and Notifications where
+	// devtool keeps its notification message.
+	Webapp, Auth, Notifications bool
 
 	// Workflow is true where [WorkflowTask] wrote the test workflow.
 	Workflow bool
@@ -270,6 +271,7 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		Roadmap:          roadmap,
 		Webapp:           def.Webapp != nil,
 		Auth:             def.Webapp != nil && def.Webapp.Auth,
+		Notifications:    def.Webapp != nil && def.Webapp.Notifications,
 		Databases:        databaseNames(def, ""),
 		Stores:           agentsStores(def, repoName),
 		SQLite:           databaseNames(def, sqlite),
