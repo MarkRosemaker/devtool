@@ -520,6 +520,16 @@ out: GitHub makes the first branch pushed the default, and a session that
 pushed its own branch first would leave that branch the default. It warns where fewer requests were given
 than the catalog counts methods; `make generate` is next.
 
+`devtool publish go-api-libs/NAME` (`internal/publish`) makes such a library
+public on GitHub. It reads `devtool.json`, `freepublicapis.json` and
+`api/openapi.json` from the default branch, and refuses a repository that is
+no API library, has no specification, or whose recorded coverage is below
+`maintain.CoverageFloor`. A repository public already is left as it is. It
+prints the two showcase links, the library and its specification, and the
+post, copied to the clipboard by the first of `pbcopy`, `wl-copy`, `xclip`,
+`xsel` and `clip.exe` the machine has. The next maintained run records the
+new visibility in `devtool.json`.
+
 ## Versions, and how a stale build does damage
 
 Each repository's `devtool.json` records the newest devtool build known to

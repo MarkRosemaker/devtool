@@ -69,6 +69,16 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// publishCmd is the publish command.
+	publishCmd = &cobra.Command{
+		Use:           "publish OWNER/NAME",
+		Short:         "Make an API library public and print its showcase post",
+		Long:          "publish makes an API library's repository public on GitHub, provided its tests\ncover at least 80% of it and it has its OpenAPI specification. It then prints\nthe two showcase links, the library and the specification on its own, and the\npost, which it also copies to the clipboard where there is one. A repository\npublic already is left as it is. It needs GITHUB_TOKEN.",
+		RunE:          runPublishCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// selfUpdateCmd is the self-update command.
 	selfUpdateCmd = &cobra.Command{
 		Use:           "self-update",
@@ -118,6 +128,7 @@ func init() {
 	devtoolCmd.AddCommand(downstreamCmd)
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)
+	devtoolCmd.AddCommand(publishCmd)
 	devtoolCmd.AddCommand(selfUpdateCmd)
 	devtoolCmd.AddCommand(testCmd)
 	devtoolCmd.AddCommand(updateCmd)

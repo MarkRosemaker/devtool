@@ -101,6 +101,14 @@ devtool:
         dir:
           usage: where go-api-libs' repositories are cloned
           default: ''
+    publish OWNER/NAME:
+      short: Make an API library public and print its showcase post
+      long: |-
+        publish makes an API library's repository public on GitHub, provided its tests
+        cover at least 80% of it and it has its OpenAPI specification. It then prints
+        the two showcase links, the library and the specification on its own, and the
+        post, which it also copies to the clipboard where there is one. A repository
+        public already is left as it is. It needs GITHUB_TOKEN.
     test:
       short: Run the tests and record the coverage
       flags:
