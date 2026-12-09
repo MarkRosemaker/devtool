@@ -1,6 +1,8 @@
 package maintain
 
 import (
+	"bytes"
+	"encoding/json/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -243,5 +245,81 @@ func TestThePageGetsTheSharedScripts(t *testing.T) {
 				t.Errorf("/health does not answer, which server.js waits on:\n%s", out)
 			}
 		})
+	}
+}
+
+// requestingPlaywright stands in for Playwright with a page whose requests a
+// test starts and ends itself, through page.begin and page.end.
+const requestingPlaywright = `const listeners = {};
+const page = {
+  on(event, fn) { (listeners[event] = listeners[event] || []).push(fn); },
+  begin(r) { (listeners.request || []).forEach((fn) => fn(r)); },
+  end(r) { (listeners.requestfinished || []).forEach((fn) => fn(r)); },
+};
+module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+`
+
+// TestSettleWaitsForTheRequests: settle waits for a request a click starts to
+// end and half a second after, rather than answering at once as Playwright's
+// networkidle does on a page that has loaded, and lets go of one the page
+// keeps open, such as a video's, after two seconds.
+func TestSettleWaitsForTheRequests(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"smoke/harness.js":                       string(smokeHarnessText),
+		"smoke/node_modules/playwright/index.js": requestingPlaywright,
+		"smoke/settle.js": `require('./harness').run(async (app) => {
+  const took = async () => { const t = Date.now(); await app.settle(); return Date.now() - t; };
+  // a page quiet a while since it loaded, as a click finds it
+  await new Promise((done) => setTimeout(done, 700));
+  setTimeout(() => app.page.begin('click'), 200);
+  setTimeout(() => app.page.end('click'), 600);
+  const click = await took();
+  app.page.begin('video');
+  const video = await took();
+  console.log(JSON.stringify({ click, video }));
+});
+`,
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.CommandContext(t.Context(), node, "settle.js")
+	cmd.Dir = filepath.Join(dir, "smoke")
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+
+	var took struct {
+		Click int `json:"click"`
+		Video int `json:"video"`
+	}
+
+	line := out[:bytes.IndexByte(out, '\n')+1]
+	if err := json.Unmarshal(line, &took); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+
+	// The click's request ends at 600ms, and half a second of quiet follows.
+	if took.Click < 1100 || took.Click > 2500 {
+		t.Errorf("settle took %dms after a click whose request ends at 600ms, want 1100 to 2500", took.Click)
+	}
+
+	if took.Video < 2000 || took.Video > 4000 {
+		t.Errorf("settle took %dms beside a request kept open, want 2000 to 4000", took.Video)
 	}
 }

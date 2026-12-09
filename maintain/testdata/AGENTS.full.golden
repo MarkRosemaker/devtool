@@ -256,9 +256,12 @@ every screen there, and check what each one must show:
 - **`app.expectText(selector, pattern)`:** fails unless the first match
   reads so.
 - **`app.say(type, payload)`:** a socket message, as if the server sent it,
-  and a moment for the page to render it, whatever requests it keeps open.
-  Check what it changed with `app.expectText`, which waits for it: on a slow
-  machine the page may render later than that moment.
+  a moment for the page to render it, and what it fetched. Check what it
+  changed with `app.expectText`, which waits for it: on a slow machine the
+  page may render later than that moment.
+- **`app.settle()`:** waits for the page's requests to end, as after a
+  click, leaving one it keeps open, such as a video's, and five seconds at
+  the most.
 - **`app.page`:** the Playwright page, for anything else.
 
 An answer the interactions do not record, such as a refusal, comes from the
