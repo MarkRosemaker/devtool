@@ -19,10 +19,15 @@
 // app.open(path)                    opens a page and waits for it to settle
 // app.page                          the Playwright page, for anything else
 // app.say(type, payload)            a socket message, as if the server sent it,
-//                                   and a moment for the page to render it
+//                                   a moment for the page to render it, and
+//                                   then settles
 // app.expectText(selector, pattern) fails unless the first match reads so
 // app.fail(message)                 fails the test, saying where
-// app.settle()                      waits for the page to go quiet again
+// app.settle()                      waits for the page's requests to end and
+//                                   half a second without one, as after a
+//                                   click; one open two seconds, such as a
+//                                   video's, is the page's to keep, and five
+//                                   seconds is the most it waits
 //
 // harness.run(fn, options) takes, in options:
 //
@@ -151,11 +156,24 @@ async function run(fn, options = {}) {
   });
   page.on('dialog', (d) => d.accept());
 
+  // The requests in flight, by when each began, and when one last began or ended: what settle() waits on.
+  const inFlight = new Map();
+  let lastChange = Date.now();
+  page.on('request', (r) => { inFlight.set(r, Date.now()); lastChange = Date.now(); });
+  for (const end of ['requestfinished', 'requestfailed']) page.on(end, (r) => { inFlight.delete(r); lastChange = Date.now(); });
+
   const app = {
     page,
 
     async settle() {
-      await page.waitForLoadState('networkidle');
+      // Quiet for half a second, as Playwright's networkidle, which answers at once on a page that has loaded, is only
+      // once. A request open for two seconds, such as a video's, is the page's to keep; a page that never stops asking
+      // is given five.
+      const start = Date.now();
+      for (const until = start + 5000; Date.now() < until; await new Promise((done) => setTimeout(done, 50))) {
+        const young = [...inFlight.values()].some((began) => Date.now() - began < 2000);
+        if (!young && Date.now() - Math.max(lastChange, start) >= 500) return;
+      }
     },
 
     async open(at) {
@@ -171,8 +189,9 @@ async function run(fn, options = {}) {
 
     async say(type, payload) {
       await page.evaluate((d) => window.dispatchEvent(new CustomEvent('webapp:socket', { detail: d })), { type, payload });
-      // A fixed moment: settle() returns at once on a quiet page, and a page that keeps a request open never goes quiet.
+      // A moment to render it, then whatever it fetched.
       await page.waitForTimeout(100);
+      await app.settle();
     },
 
     async expectText(selector, pattern) {
