@@ -96,11 +96,9 @@ func StartedIDs(dir string) (map[int]bool, error) {
 func RepoName(title string) string {
 	var words []string
 
-	for _, w := range strings.FieldsFunc(strings.ToLower(title), func(r rune) bool {
+	words = append(words, strings.FieldsFunc(strings.ToLower(title), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsDigit(r) || r > unicode.MaxASCII
-	}) {
-		words = append(words, w)
-	}
+	})...)
 
 	if len(words) > 1 && words[len(words)-1] == "api" {
 		words = words[:len(words)-1]
