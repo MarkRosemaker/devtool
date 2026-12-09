@@ -6,6 +6,27 @@ See also:
 Work not yet done. Entries about the event stream and the runner are on
 `devtool-engine`'s roadmap, and entries about the chat are on `patchpal`'s.
 
+## Starting API libraries in bulk: what is the owner's
+
+devtool now lists candidates, flags names made from paths and tests a tool's
+change against every library (see [api-libraries.md](api-libraries.md)). What
+is left needs the owner:
+
+- **A network for recording.** A cloud environment whose allowed hosts take in
+  freepublicapis.com, for `devtool candidates`, and each API being recorded;
+  recording otherwise happens on the owner's machine.
+- **A token for `devtool new`.** `GITHUB_TOKEN`, allowed to create
+  repositories under go-api-libs, wherever libraries are started.
+- **The pilot.** Choosing the first three to five APIs from `devtool
+  candidates`, after reading their documentation for authentication and
+  content types.
+- **Reviewing each library.** The naming pass of `devtool names` and the rest
+  of the review list stay a person's, as does merging.
+- **`devtool downstream` in CI.** Running it on each pull request of
+  openapi-enrich and openapi-codegen needs a workflow with a token that can
+  clone every go-api-libs repository, which is the owner's to grant; until
+  then, it is run by hand before merging.
+
 ## The smoke harness's settle waits only once
 
 `app.settle()` in `smoke/harness.js` waits for Playwright's `networkidle`,
