@@ -41,6 +41,15 @@ sleep 0.3
 exec %s "$@"
 `
 
+// followWc stands in for wc as a slow machine runs it: a moment passes before it measures and another before it
+// ends. A recipe that tells the app to stop before measuring, without holding it still, misses the start of the
+// shutdown; one that tells it only afterwards shows lines logged before it. %s is the real wc, quoted for sh.
+const followWc = `#!/bin/sh
+sleep 0.3
+%s "$@"
+sleep 0.3
+`
+
 // shellQuote is s as sh reads it literally, whatever it holds: in single quotes, where nothing is special, each
 // single quote in it ending the quotes, escaped, and starting them again.
 func shellQuote(s string) string {
@@ -69,10 +78,15 @@ func runFollow(t *testing.T, app string) (string, error) {
 		t.Fatal(err)
 	}
 
-	// looked up before fakebin goes on the PATH, wherever this system keeps it
+	// looked up before fakebin goes on the PATH, wherever this system keeps them
 	tail, err := exec.LookPath("tail")
 	if err != nil {
 		t.Fatal("the recipe needs tail:", err)
+	}
+
+	wc, err := exec.LookPath("wc")
+	if err != nil {
+		t.Fatal("the recipe needs wc:", err)
 	}
 
 	bin := filepath.Join(dir, "fakebin")
@@ -81,6 +95,7 @@ func runFollow(t *testing.T, app string) (string, error) {
 		"app.sh":                   app,
 		"fakebin/loggo":            followLoggo,
 		"fakebin/tail":             fmt.Sprintf(followTail, shellQuote(tail)),
+		"fakebin/wc":               fmt.Sprintf(followWc, shellQuote(wc)),
 		"logs/19990101_000000.log": `{"msg":"an earlier run"}` + "\n",
 		// An earlier run's on a clock set wrong, sorting after this one's.
 		"logs/30000101_000000.log": `{"msg":"an earlier run"}` + "\n",
