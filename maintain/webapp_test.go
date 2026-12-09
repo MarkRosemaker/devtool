@@ -163,8 +163,8 @@ func TestWebappGeneratesFromTheSpecs(t *testing.T) {
 		writeFile(t, repo.Fs(), interactionsPath, "{}\n")
 
 		got := mainGo(t, written(t, repo))
-		if !(strings.Index(got, enrich) < strings.Index(got, openapi[0]) &&
-			strings.Index(got, openapi[2]) < strings.Index(got, openapi[3])) {
+		if strings.Index(got, enrich) >= strings.Index(got, openapi[0]) ||
+			strings.Index(got, openapi[2]) >= strings.Index(got, openapi[3]) {
 			t.Errorf("out of order:\n%s", got)
 		}
 	})

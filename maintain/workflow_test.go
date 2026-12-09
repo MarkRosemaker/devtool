@@ -3,6 +3,7 @@ package maintain
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/afero"
@@ -73,5 +74,87 @@ func TestWorkflowLeavesAHandWrittenOneAlone(t *testing.T) {
 
 	if got := readFile(t, fs, workflowPath); got != "name: Test\n" {
 		t.Errorf("a hand-written workflow was rewritten:\n%s", got)
+	}
+}
+
+// devtool records its own version after writing the workflow, and only where
+// it changed something, so a workflow naming the version would name the one
+// before it: the verify job reads the pin as it runs instead, and the
+// workflow is the same whichever version devtool.json records.
+func TestWorkflowReadsTheDevtoolPinAsItRuns(t *testing.T) {
+	render := func(version string) string {
+		t.Helper()
+
+		fs := afero.NewMemMapFs()
+		writeFile(t, fs, "vendor/modules.txt", "")
+		writeFile(t, fs, DefinitionPath,
+			`{"devtoolVersion": "`+version+`", "tools": {"golangci-lint": "v2.15.0"}}`)
+
+		if err := generateWorkflow(fs); err != nil {
+			t.Fatal(err)
+		}
+
+		return readFile(t, fs, workflowPath)
+	}
+
+	older := render("v0.0.0-20261201000000-aaaaaaaaaaaa")
+	if newer := render("v0.0.0-20261208000000-bbbbbbbbbbbb"); newer != older {
+		t.Errorf("the workflow changed with the recorded devtool version:\n%s", newer)
+	}
+
+	for _, want := range []string{
+		"version=$(jq -r '.devtoolVersion // empty' devtool.json)",
+		"go install " + devtoolModule + `@"$version"`,
+		"run: make verify",
+	} {
+		if !strings.Contains(older, want) {
+			t.Errorf("the workflow lacks %q:\n%s", want, older)
+		}
+	}
+}
+
+// devtool's own pull requests change the templates its own files are written
+// from, and make ready there runs a devtool built from the checkout: the pin
+// would write them with the templates before the change. So devtool's verify
+// job builds from the checkout, and every other repository's installs the
+// pin. A repository that records no pin fails, rather than verifying against
+// a devtool nothing says wrote its files.
+func TestWorkflowBuildsDevtoolFromItsOwnCheckoutOnly(t *testing.T) {
+	render := func(module string) string {
+		t.Helper()
+
+		fs := afero.NewMemMapFs()
+		writeFile(t, fs, "vendor/modules.txt", "")
+		writeFile(t, fs, "go.mod", "module "+module+"\n\ngo 1.27\n")
+		writeFile(t, fs, DefinitionPath,
+			`{"devtoolVersion": "v0.0.0-20261201000000-aaaaaaaaaaaa", "tools": {"golangci-lint": "v2.15.0"}}`)
+
+		if err := generateWorkflow(fs); err != nil {
+			t.Fatal(err)
+		}
+
+		return readFile(t, fs, workflowPath)
+	}
+
+	const fromCheckout, fromPin = "      - run: go install .\n", "go install " + devtoolModule + "@"
+
+	own := render(devtoolModule)
+	if !strings.Contains(own, fromCheckout) || strings.Contains(own, fromPin) {
+		t.Errorf("devtool's own workflow does not build devtool from the checkout:\n%s", own)
+	}
+
+	other := render("github.com/MarkRosemaker/atelier")
+	if strings.Contains(other, fromCheckout) || !strings.Contains(other, fromPin) {
+		t.Errorf("another repository's workflow does not install the pin:\n%s", other)
+	}
+
+	if !strings.Contains(other, "records no devtoolVersion") || !strings.Contains(other, "exit 1") {
+		t.Errorf("a repository without a pin is not refused:\n%s", other)
+	}
+
+	for _, wf := range []string{own, other} {
+		if !strings.Contains(wf, "key: tools-${{ runner.os }}-${{ steps.pins.outputs.key }}") {
+			t.Errorf("the pinned tools are not kept between runs:\n%s", wf)
+		}
 	}
 }

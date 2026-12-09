@@ -148,6 +148,10 @@ type Webapp struct {
 	// PWA says the app installs: a run sets it once it can, and refuses to
 	// go on, naming what is missing, while it is set and cannot.
 	PWA bool `json:"pwa,omitzero"`
+
+	// Notifications has devtool keep the standard notification message in
+	// api/asyncapi.json, and write pkg/ws/notification.go to send it with.
+	Notifications bool `json:"notifications,omitzero"`
 }
 
 // equal reports whether two definitions say the same thing.

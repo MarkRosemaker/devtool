@@ -1,6 +1,9 @@
 package maintain
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -106,5 +109,139 @@ func TestSmokeOnlyForWebapps(t *testing.T) {
 
 	if ok, err := afero.DirExists(repo.Fs(), "smoke"); err != nil || ok {
 		t.Errorf("smoke/ written outside a web app (%v)", err)
+	}
+}
+
+// fakePlaywright stands in for Playwright, recording what the harness asks of
+// the page, so the harness runs without a browser.
+const fakePlaywright = `const calls = [];
+const page = {
+  on() {},
+  async evaluate() { calls.push('evaluate'); },
+  async waitForLoadState(state) { calls.push('waitForLoadState ' + state); },
+  async waitForTimeout(ms) { calls.push('waitForTimeout ' + ms); },
+};
+process.on('exit', () => console.log(JSON.stringify(calls)));
+module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+`
+
+// TestSayWaitsForThePageToRender: a socket message is given a moment to be
+// rendered, not a wait for the network to go quiet, which answers at once on a
+// page that has loaded, so a check right after say read the page as before.
+func TestSayWaitsForThePageToRender(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"smoke/harness.js":                       string(smokeHarnessText),
+		"smoke/node_modules/playwright/index.js": fakePlaywright,
+		"smoke/say.js":                           "require('./harness').run(async (app) => { await app.say('note', {}); });\n",
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.CommandContext(t.Context(), node, "say.js")
+	cmd.Dir = filepath.Join(dir, "smoke")
+
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+
+	if want := `["evaluate","waitForTimeout 100"]`; !strings.Contains(string(out), want) {
+		t.Errorf("say asked the page for something else than %s:\n%s", want, out)
+	}
+}
+
+// fetchingPlaywright stands in for Playwright with a page that fetches what it
+// goes to, so a test sees what the harness serves; it prints each body fetched.
+const fetchingPlaywright = `const http = require('http');
+const get = (url) => new Promise((done, fail) => http.get(url, (res) => {
+  let body = '';
+  res.on('data', (c) => { body += c; });
+  res.on('end', () => done({ status: res.statusCode, body }));
+}).on('error', fail));
+const fetched = {};
+const page = {
+  on() {},
+  async goto(url) { if (url.startsWith('http')) fetched[new URL(url).pathname] = await get(url); this.base = new URL(url).origin; },
+  async waitForLoadState() {},
+  locator() { return { async innerText() { return 'a page'; } }; },
+  async get(path) { fetched[path] = await get(this.base + path); },
+};
+process.on('exit', () => console.log(JSON.stringify(fetched)));
+module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+`
+
+// TestThePageGetsTheSharedScripts: the page, frontend/'s or the app's own, gets
+// the webapp library's scripts, from its vendored copy, as the library adds
+// them, and /health answers, as server.js asks it.
+func TestThePageGetsTheSharedScripts(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	shell := "vendor/github.com/MarkRosemaker/webapp/shell/"
+
+	for name, own := range map[string]string{
+		"frontend's":    "",
+		"the app's own": `, { serve: ({ path }) => path === '/' ? { type: 'text/html', body: '<html><head><title>own</title></head><body>own</body></html>' } : undefined }`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for path, content := range map[string]string{
+				"smoke/harness.js":                       string(smokeHarnessText),
+				"smoke/node_modules/playwright/index.js": fetchingPlaywright,
+				"smoke/open.js": "require('./harness').run(async (app) => { await app.open('/'); " +
+					"await app.page.get('/webapp/toasts.js'); await app.page.get('/health'); }" + own + ");\n",
+				"frontend/index.html": "<html><head><title>garden</title></head><body>garden</body></html>",
+				shell + "notify.js":   "// notify",
+				shell + "server.js":   "// server",
+				shell + "socket.js":   "// socket",
+				shell + "toasts.js":   "// toasts",
+			} {
+				path = filepath.Join(dir, path)
+				if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+					t.Fatal(err)
+				}
+
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			cmd := exec.CommandContext(t.Context(), node, "open.js")
+			cmd.Dir = filepath.Join(dir, "smoke")
+
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+
+			want := `<script src=\"/webapp/notify.js\"></script><script src=\"/webapp/server.js\"></script>` +
+				`<script src=\"/webapp/socket.js\"></script><script src=\"/webapp/toasts.js\"></script></head>`
+			if !strings.Contains(string(out), want) {
+				t.Errorf("the page has not the shared scripts before </head>:\n%s", out)
+			}
+
+			if !strings.Contains(string(out), `"/webapp/toasts.js":{"status":200,"body":"// toasts"}`) {
+				t.Errorf("the shared script is not served from the vendored library:\n%s", out)
+			}
+
+			if !strings.Contains(string(out), `"/health":{"status":200`) {
+				t.Errorf("/health does not answer, which server.js waits on:\n%s", out)
+			}
+		})
 	}
 }

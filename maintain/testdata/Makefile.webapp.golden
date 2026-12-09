@@ -12,8 +12,10 @@ PKG    := ./
 # app writes under logs/ rather than its stdout. Quitting loggo, whose screen
 # keeps Ctrl+C from the app, then stops the app, showing its shutdown as it
 # goes, where a pipe would have it killed at its next line; a second on, for a
-# tail that looks once a second, the rest is shown. cmd.exe on Windows pipes
-# stdout to loggo, as there is no such kill there.
+# tail that looks once a second, the rest is shown. The app is held still while
+# its log is measured and it is told to stop, so a line it logs in between is
+# not shown as its shutdown. cmd.exe on Windows pipes stdout to loggo, as there
+# is no such kill there.
 ifeq ($(OS),Windows_NT)
 follow = "$(BINARY)" $(ARGS) | loggo stream $1
 else
@@ -30,9 +32,10 @@ follow = before=" $$(ls logs/*.log 2>/dev/null | tr '\n' ' ') "; \
 	loggo stream -f "$$log" $1; \
 	if kill -0 $$app 2>/dev/null; then \
 		echo "Shutting down; Ctrl+C now quits at once, skipping the rest of the shutdown."; \
+		kill -STOP $$app; kill $$app; \
 		size=$$(wc -c < "$$log"); \
+		kill -CONT $$app; \
 		tail -c +$$((size + 1)) -f "$$log" & tail=$$!; \
-		kill $$app; \
 	fi; \
 	wait $$app; status=$$?; sleep 1; exit $$status
 endif

@@ -101,7 +101,7 @@ func init() {
 			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.ExhaustiveSettings) error {
 				return json.MarshalEncode(enc, exhaustiveSettings(v))
 			}),
-			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.ExhaustructSettings) error {
+			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.ExhaustructSettings) error { //nolint:staticcheck // golangci-lint still reads exhaustruct into it, so it is still output
 				return json.MarshalEncode(enc, exhaustructSettings(v))
 			}),
 			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.ExhaustructV5Settings) error {
@@ -182,7 +182,7 @@ func init() {
 			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.GoModGuardBlocked) error {
 				return json.MarshalEncode(enc, goModGuardBlocked(v))
 			}),
-			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.GoModGuardSettings) error {
+			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.GoModGuardSettings) error { //nolint:staticcheck // golangci-lint still reads gomodguard into it, so it is still output
 				return json.MarshalEncode(enc, goModGuardSettings(v))
 			}),
 			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.GoModGuardv2Base) error {
@@ -435,7 +435,7 @@ func init() {
 			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.VarnamelenSettings) error {
 				return json.MarshalEncode(enc, varnamelenSettings(v))
 			}),
-			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.WSLv4Settings) error {
+			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.WSLv4Settings) error { //nolint:staticcheck // golangci-lint still reads wsl into it, so it is still output
 				return json.MarshalEncode(enc, wSLv4Settings(v))
 			}),
 			json.MarshalToFunc(func(enc *jsontext.Encoder, v config.WSLv5Settings) error {

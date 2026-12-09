@@ -98,6 +98,34 @@ keeps: where `docs/roadmap/` holds Markdown files, `docs/roadmap.md` lists under
 file's first heading, and drops a listed link whose file has gone. The rest
 of the file is left as it is.
 
+The test workflow runs on pull requests only. What a maintained run pushes
+to `main` has passed the same checks on the way: golangci-lint is one of its
+tasks, the engine runs the tests with the race detector before it commits any
+change they could see, and it pushes only once every task has passed, never
+forcing, so the push fails where `main` has moved since. A run also tests
+before it changes anything, so a merge that broke `main` is reported by the
+next one.
+
+Beside the lint and the tests, the workflow's `verify` job runs `make
+verify`, which generates again and fails on any difference. Without it, a
+generated file edited by hand in a pull request would be overwritten,
+unremarked, by the next maintained run. Which devtool generates:
+
+- **The one `devtool.json` pins,** read as the job runs rather than written
+  into the workflow: `UpdateTask` records its own version last, and only
+  where it changed something, so a workflow that named the version would
+  name the one before. A repository that records none fails the job, since
+  nothing says which devtool wrote its files.
+- **In devtool's own repository, devtool built from the checkout.** A pull
+  request there changes the templates its own files are written from, and is
+  regenerated with a `go install .` build, which never records its version
+  while the worktree is dirty: the pin would write those files with the
+  templates from before the change.
+
+The tools `make verify` installs are kept between runs in `~/go/bin`, under a
+key of the pins alone, so a pin that moves installs afresh and a coverage
+figure that moves does not.
+
 `devtool.json` goes first because the generators read it. It says what kind of
 repository this is — `library`, `cli` (a command, library or not), `webapp` or
 `apilib` — inferred once from the owner `go-api-libs`, `frontend/`, `cmd/` or
@@ -123,9 +151,13 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
 
 - **`smoke/harness.js`:** rewritten every run, from `smoke_harness.js`. It
   serves `frontend/`, answers `/api` from `api/interactions.json` and opens
-  the app in a headless Chromium. The test fails on anything a page throws or
-  logs as an error, on a request with no recorded answer, and on a missing
-  file.
+  the app in a headless Chromium. The page, `frontend/`'s or one the app's
+  `serve` gives, gets the webapp library's scripts before `</head>`, as the
+  library adds them, from the copy of it under `vendor/`: `notify.js`,
+  `server.js`, whose `/health` the harness answers, `socket.js` without its
+  client, which `app.say` stands in for, and `toasts.js`. The test fails on
+  anything a page throws or logs as an error, on a request with no recorded
+  answer, and on a missing file.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
   under `tools`, below. The file is merged, so whatever else the test
   depends on stays.
@@ -154,8 +186,19 @@ is refused rather than overwritten, as is a section without a `name`, a
 only with the icons `frontend/android-chrome-192x192.png` and
 `android-chrome-512x512.png` and both colours, so the task sets `"pwa": true`
 once all four are there and refuses to go on while it is set and one is
-missing, naming which. It comes before `AGENTS.md`, which reads its
-`go:generate` lines.
+missing, naming which. With `"notifications": true`, it keeps the standard
+`notification` message in `api/asyncapi.json`, from `notification.json`: its
+schemas and message, set over whatever the app had under those names, in
+their place; the message on the spec's one channel; and a `sendNotification`
+operation, unless one sends it already. All else in the spec stays as it
+was, in its order. It writes `pkg/ws/notification.gen.go` beside the code
+`asyncapi-codegen` generates: constructors for each level, `WithTag`,
+`WithURL`, and `Hub.Notify`, which sends the notification to every page and
+pushes it with the library's `push.Pusher`. Unset, it removes that file. A
+spec with no channel or more than one, and a `notification.gen.go` of the
+app's own, are refused. The switch is the app's, for the code its own
+helpers would clash with to move over first. It comes before `AGENTS.md`,
+which reads its `go:generate` lines.
 
 The generated Makefile runs on Windows as well, in `cmd.exe` or Git Bash:
 the binary takes `go env GOEXE` as its extension, the PATH it extends keeps
@@ -207,10 +250,12 @@ takes for `make generate` to build it. The table has a column of each type
 that maps cleanly to Go, commented with the Go type: a date is `civil.Date`,
 and `*civil.Date` where NULL is allowed, in SQLite as in Postgres. Where
 `go.mod` requires no driver, devtool runs `go get` for one, modernc's for
-SQLite, ncruces' for an encrypted one, pgx for Postgres. After either, it
-runs sqlc, whose code imports what the example's types need, then
-`go mod tidy`, and `go mod vendor` where the repository vendors, so this is
-the one part of a run that reaches the network.
+SQLite, ncruces' for an encrypted one, pgx for Postgres. After either, and
+after a Postgres `open.go` written anew, whose imports may name a package of
+pgx's that `vendor/` has yet to hold, it runs sqlc, whose code imports what
+the example's types need, then `go mod tidy`, and `go mod vendor` where the
+repository vendors, so this is the one part of a run that reaches the
+network.
 | `sqlc.yaml`, `generate.go` | written by devtool: sqlc's configuration, and the directive that runs it there |
 | `migrate.go` | written by devtool: the migrations embedded, and `Migrate` to apply them |
 | `open.go` | written by devtool: `DB`, which is every query plus `WithTx` and `Close`; `Open`, which creates, configures and migrates a database file and returns one; and `Path`, `~/.<repo>/<name>.db`, or for a database declared `"per": "world"`, `Path(world)`, `~/.<repo>/<world>/<name>.db` |
@@ -313,8 +358,11 @@ derived from it. Then it opens a `pgxpool` of at most five connections,
 which a hosted free tier allows, sends statements unprepared, so a pooler
 that hands each transaction its own connection, as Neon's does, never meets
 one prepared on another, and pings, so a pooler that cannot be reached
-fails `Open` rather than the first query. It has no `Path`, no `"per"` and
-no `"encrypted"`. `migrate.go`'s `Migrate` takes that connection and keeps
+fails `Open` rather than the first query. `Pool()` is that pool, and `DB()`
+the same pool as `database/sql` has it (`stdlib.OpenDBFromPool`), as the
+SQLite `DB()` is, for a library that takes one, such as the webapp
+library's `push.SQLStore`. It has no `Path`, no `"per"` and no
+`"encrypted"`. `migrate.go`'s `Migrate` takes that connection and keeps
 the version in the same `schema_migrations(version, dirty)` table. It
 applies each migration in a transaction that first takes an advisory lock
 and creates the table under it: two servers starting together otherwise
