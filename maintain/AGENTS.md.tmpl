@@ -54,7 +54,9 @@ the work in hand cannot go on without the fix.
   a machine's first run the Postgres its database tests start, so it
   runs in a sandbox.{{ else }}, so it runs in a
   sandbox.{{ end }} `make tools` installs what it shells out to, and the Makefile
-  puts that directory on its own `PATH`, so you do not have to.
+  puts that directory on its own `PATH`, so you do not have to. In a fresh
+  checkout, run `make tools` first: `make ready` stops at the first tool it
+  cannot find.
 {{- if .Smoke }}
 - Here it also runs `make smoke`, the smoke test below, as does every pull
   request, in `.github/workflows/smoke.yml`. `make tools` installs
