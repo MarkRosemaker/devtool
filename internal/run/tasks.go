@@ -5,6 +5,7 @@ import (
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/MarkRosemaker/hugorepo"
 )
 
 // licenseHolder is who the copyright is asserted by: the legal person, with the
@@ -38,17 +39,7 @@ func tasks(
 	r *engine.Runner, repo *repository, spec engine.Spec, version string,
 ) []engine.Task {
 	return []engine.Task{
-		maintain.UpdateTask(repo, maintain.UpdateOptions{
-			Holder:         licenseHolder,
-			Coverage:       spec.Coverage,
-			Version:        version,
-			Description:    spec.Description,
-			Topics:         spec.Topics,
-			RecordPrivate:  true,
-			Tools:          tools,
-			CheckLatest:    true,
-			RefreshCatalog: true,
-		}),
+		updateTask(repo, spec, version),
 		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet},
@@ -58,6 +49,31 @@ func tasks(
 		{Name: "update tools", Short: "tools", Run: repo.UpdateTools},
 		{Name: "go generate", Short: "generate", Run: repo.generate},
 	}
+}
+
+// hugoTasks is the sequence applied to a Hugo module or theme: what devtool
+// owns, then its modules. Go's fixers, linters and generators have no Go
+// code to work on.
+func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, version string) []engine.Task {
+	return []engine.Task{
+		updateTask(repo, spec, version),
+		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies},
+	}
+}
+
+// updateTask is the task every sequence begins with.
+func updateTask(repo *repository, spec engine.Spec, version string) engine.Task {
+	return maintain.UpdateTask(repo, maintain.UpdateOptions{
+		Holder:         licenseHolder,
+		Coverage:       spec.Coverage,
+		Version:        version,
+		Description:    spec.Description,
+		Topics:         spec.Topics,
+		RecordPrivate:  true,
+		Tools:          tools,
+		CheckLatest:    true,
+		RefreshCatalog: true,
+	})
 }
 
 // updateDependencies updates the dependencies, then generates with the new
@@ -87,13 +103,24 @@ func (repo *repository) generate(ctx context.Context) error {
 //
 // It ignores the [engine.Repo] the engine hands it, having the concrete
 // repository already: [tasks] reaches for gorepo operations that
-// engine.Repo deliberately does not name.
+// engine.Repo deliberately does not name. A sequence cannot fail, so a kind
+// that cannot be read becomes a task that fails with the reason.
 func (repo *repository) sequence(version string) engine.Sequence {
 	return func(r *engine.Runner, _ engine.Repo, spec engine.Spec) []engine.Task {
-		return tasks(r, repo, spec, version)
+		hugo, err := repo.hugo()
+		switch {
+		case err != nil:
+			return []engine.Task{{Name: "read the kind", Short: "kind", Run: func(context.Context) error {
+				return err
+			}}}
+		case hugo != nil:
+			return hugoTasks(repo, hugo, spec, version)
+		default:
+			return tasks(r, repo, spec, version)
+		}
 	}
 }
 
 // tools is shared by every repository a run maintains, since they install
-// into the same directory.
-var tools = maintain.NewSharedTools(maintain.SystemTools{})
+// into the same directory. A test swaps it for a fake.
+var tools maintain.ToolOps = maintain.NewSharedTools(maintain.SystemTools{})

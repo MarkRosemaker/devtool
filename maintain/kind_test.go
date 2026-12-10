@@ -42,6 +42,9 @@ func TestKindIsInferredOnce(t *testing.T) {
 		{"under go-api-libs", "go-api-libs", []string{"cmd/tool/main.go"}, KindAPILib},
 		// A file of that name is not the directory.
 		{"a file named cmd", "", []string{"cmd"}, KindLibrary},
+		{"a Hugo module", "", []string{"go.mod", "layouts/partials/x.html"}, KindHugo},
+		// Go code makes it Go, whatever else is there.
+		{"layouts beside Go code", "", []string{"go.mod", "layouts/partials/x.html", "lib.go"}, KindLibrary},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &fakeRepo{owner: tc.owner}
