@@ -38,17 +38,7 @@ func tasks(
 	r *engine.Runner, repo *repository, spec engine.Spec, version string,
 ) []engine.Task {
 	return []engine.Task{
-		maintain.UpdateTask(repo, maintain.UpdateOptions{
-			Holder:         licenseHolder,
-			Coverage:       spec.Coverage,
-			Version:        version,
-			Description:    spec.Description,
-			Topics:         spec.Topics,
-			RecordPrivate:  true,
-			Tools:          tools,
-			CheckLatest:    true,
-			RefreshCatalog: true,
-		}),
+		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet},
@@ -97,3 +87,21 @@ func (repo *repository) sequence(version string) engine.Sequence {
 // tools is shared by every repository a run maintains, since they install
 // into the same directory.
 var tools = maintain.NewSharedTools(maintain.SystemTools{})
+
+// updateOptions is how a maintained run brings what devtool owns up to date:
+// with what only a maintained run does, the network asked about the latest
+// tools and the catalog, and LICENSE's years moved up to this one.
+func updateOptions(spec engine.Spec, version string) maintain.UpdateOptions {
+	return maintain.UpdateOptions{
+		Holder:         licenseHolder,
+		Coverage:       spec.Coverage,
+		Version:        version,
+		Description:    spec.Description,
+		Topics:         spec.Topics,
+		RecordPrivate:  true,
+		Tools:          tools,
+		CheckLatest:    true,
+		RefreshCatalog: true,
+		AdvanceYear:    true,
+	}
+}
