@@ -6,12 +6,12 @@ require (
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261209150704-f6398ff82ef5
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261209230325-f1bb7e4a0bd7
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261209150757-60347566493a
-	github.com/MarkRosemaker/gorepo v0.0.0-20261209230939-6e6115b189f8
+	github.com/MarkRosemaker/gorepo v0.0.0-20261210051046-b91e12b2b2c0
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261209150629-3709140f2747
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261209150631-6517a100f848
 	github.com/MarkRosemaker/openapi v0.0.0-20261209230456-ca9f5a0a1d66
 	github.com/MarkRosemaker/ordmap v0.0.0-20261209150725-560194fd7e9d
-	github.com/go-api-libs/freepublicapis v0.0.0-20261209231647-9f361ca5bfc3
+	github.com/go-api-libs/freepublicapis v0.0.0-20261210051910-2e92afedfba5
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
