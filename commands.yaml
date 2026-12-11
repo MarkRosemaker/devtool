@@ -119,6 +119,28 @@ devtool:
         jsonl:
           usage: the same as --json
           default: false
+    hugo:
+      short: Test or update the Hugo module or theme you are standing in
+      long: |-
+        hugo works on a Hugo module or theme, as the Makefile devtool writes for
+        one calls it: test builds its example site, and deps moves its modules.
+      commands:
+        test:
+          short: Build the example site strictly and report the share of the templates it used
+          long: |-
+            test builds the example site twice, as the maintained run tests a Hugo
+            repository: first to list the templates no page used, then strictly,
+            failing at the first warning. It builds a copy, so nothing in the
+            repository changes, and installs the Hugo devtool.json pins first where
+            the one on PATH is missing or older. Unlike "devtool test" it records
+            nothing.
+        deps:
+          short: Move every module to its latest version
+          long: |-
+            deps runs "hugo mod get -u ./...", then "hugo mod tidy" in the repository
+            and each project in it, and "hugo mod vendor" where one vendors. A
+            require replaced with a local folder, such as the example site's on the
+            repository itself, keeps its version.
     self-update:
       short: Update this binary
       flags:

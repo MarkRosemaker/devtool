@@ -4,7 +4,7 @@ cloud.google.com/go/civil
 # github.com/MarkRosemaker/cassette v0.0.0-20261210170607-c10ce15d87f0
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
-# github.com/MarkRosemaker/devtool-engine v0.0.0-20261210170349-e54e8c6bd941
+# github.com/MarkRosemaker/devtool-engine v0.0.0-20261210123041-30104a22ee6a
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/devtool-engine/depgraph
 github.com/MarkRosemaker/devtool-engine/event
@@ -22,6 +22,9 @@ github.com/MarkRosemaker/golangci-json
 # github.com/MarkRosemaker/gorepo v0.0.0-20261210171719-57c619750843
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261211075704-bc990550ecdb
+## explicit; go 1.27.0
+github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261210170349-bcd2c1127d65
 ## explicit; go 1.27
 github.com/MarkRosemaker/json2yaml

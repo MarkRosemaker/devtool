@@ -9,6 +9,8 @@ wrong.
 writes the files an owner would otherwise write by hand — `LICENSE`,
 `README.md`, `Makefile`, `.gitignore`, `AGENTS.md`, the golangci-lint config,
 the workflow that tests a pull request — and, when asked to, tests, commits and pushes them.
+It maintains Hugo modules and themes too, as the `hugo` kind
+([Hugo repositories](#hugo-repositories)).
 
 It is one of three:
 
@@ -42,7 +44,8 @@ catastrophic for the one somebody is working in.
 
 **`internal/run`** is the list. It pulls the repository holding
 `config.json` before reading it, since the list is not on itself and nothing
-else would, then opens every repository named in it, reads each `go.mod` to work out which of them depend on which
+else would, then opens every repository named in it, reads each `go.mod`, and a Hugo
+repository's configured imports, to work out which of them depend on which
 others, orders them with the engine's dependency graph, and maintains them as
 parallel as that order allows. A required repository of an owner in
 `config.json` that is not in it is a gap, reported as an `unmaintained` event
@@ -127,9 +130,10 @@ key of the pins alone, so a pin that moves installs afresh and a coverage
 figure that moves does not.
 
 `devtool.json` goes first because the generators read it. It says what kind of
-repository this is — `library`, `cli` (a command, library or not), `webapp` or
-`apilib` — inferred once from the owner `go-api-libs`, `frontend/`, `cmd/` or
-a root `main` package where it does not say yet, and authoritative from then
+repository this is — `library`, `cli` (a command, library or not), `webapp`,
+`apilib` or `hugo` — inferred once from the owner `go-api-libs`, a Hugo
+repository's shape, `frontend/`, `cmd/` or a root `main` package where it
+does not say yet, and authoritative from then
 on. It also says whether the repository is private: a maintained run records
 GitHub's answer, and a local run, which has nobody to ask, reads it back. So
 the generated Makefile runs plain `devtool update`, and a local rebuild of a
@@ -418,7 +422,8 @@ which also reads the environment. An app's own subcommands are named alone
 (`runFormatCmd`), deeper ones after their parent (`runFormatGofilesCmd`).
 
 A command whose `run…Cmd` is not declared in `internal/cmd` gets a stub at
-`internal/cmd/<name>.go` that returns an error. The run fails, writing
+`internal/cmd/<name>.go` that returns an error, `<name>_cmd.go` where the name
+ends in `_test`, which would make it a file only `go test` compiles. The run fails, writing
 nothing, on a key it does not know, a flag whose default tells no type, a
 shorthand that is not one character, or a hand-written file in
 `internal/cmd` that declares what `cmds.gen.go` declares.
@@ -634,8 +639,8 @@ good enough, so one below it is wrong until it is fixed or made private.
 ## Tool versions are pinned too
 
 `devtool.json`'s `tools` pins each tool the Makefile shells out to:
-golangci-lint, govulncheck and pkgsite everywhere, and sqlc where a database
-is declared. devtool is not among them, because it pins itself as
+golangci-lint, govulncheck and pkgsite in every Go repository, and sqlc where
+a database is declared. A Hugo repository pins Hugo alone. devtool is not among them, because it pins itself as
 `devtoolVersion`. Pinning means every machine lints by the same rules,
 and a new release arrives as a commit that can be read and reverted.
 
@@ -677,6 +682,55 @@ writes, so here only the pin moves. It starts at `playwrightTool`'s default,
 moves only forward, and on a maintained run moves to what the npm registry
 tags `latest`. devtool asks the registry over HTTP, so a machine needs no npm
 to maintain a web app.
+
+## Hugo repositories
+
+A Hugo module or theme is the `hugo` kind: a go.mod, no Go code, and a Hugo
+configuration or one of the folders Hugo mounts (`layouts/`, `assets/`, …) at
+the root, as `hugorepo.IsHugo` tells. It is inferred before anything but the
+owner, since a repository with no Go code can be nothing else here. A module
+of data with a `config.json` or `data/` at its root, as `portfolio` has,
+looks the same: one with no kind recorded yet is inferred as Hugo, and put
+right by editing the kind.
+
+`internal/run` reads the kind with `maintain.KindOf` each time it needs it,
+not once at opening: a run opens a repository before it pulls it, and a new
+one has no kind recorded until its first update task. A kind that cannot be
+read gives a sequence of one task, which fails saying why.
+
+What differs from Go:
+
+- **Generators.** The licence and the Makefile. The others write for Go code
+  and have no Hugo variants yet, so no README, `AGENTS.md` or workflow.
+- **Makefile.** `ready` is `generate` and `test`, `ci` adds `verify`, and `all`
+  is `ci`. `test` runs `devtool hugo test`, the maintained run's build of a
+  copy, which records nothing: the example sites commit the `hugo_stats.json`
+  a build in place would rewrite. `deps` runs `devtool hugo deps`, hugorepo's
+  update, which keeps a local replacement's version where `hugo mod get`
+  alone moves it to the last commit pushed. `tools` installs Hugo and
+  devtool. There is no `clean`: nothing writes into the repository.
+- **Sequence.** `devtool update`, then `update dependencies`: hugorepo's
+  `hugo mod get -u ./...`, then `hugo mod tidy`, and `hugo mod vendor` where
+  a project vendors. No go fix, vet, lint, tool update or go generate.
+- **Test.** `engine.Spec.Test` stands in for the Go tests with hugorepo's
+  `BuildCover`: a strict build of `exampleSite/`, whose figure is the share of
+  the repository's own templates the build used. The coverage floors apply
+  to it as they do to Go's.
+- **Order.** `Dependencies` is go.mod's requires and then the modules the
+  configuration imports and go.mod lacks, since Hugo builds with the
+  configuration.
+- **Tools.** Hugo alone. `go install github.com/gohugoio/hugo@<version>`
+  builds a complete Hugo, WebP encoding included, on Linux and macOS, and
+  stamps the version `pinTools` reads; Hugo's release archives cover Linux
+  only. The build that tests a repository runs before the update task pins
+  anything, so it calls `EnsureHugo` first, which installs the pinned Hugo,
+  or the latest, where the one on `PATH` is missing or behind. `devtool hugo
+  test` and `deps` do the same.
+
+`devtool hugo test` and `devtool hugo deps` (`internal/local/hugo.go`) work on
+the checkout they stand in, through hugorepo's `Checkout` interface, and
+refuse one whose kind is not `hugo`. An example site that is not there is
+reported, and passes, as a Go package with no tests does.
 
 ## What the toolchain stamps, and why it differs per machine
 

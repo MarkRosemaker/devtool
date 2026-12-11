@@ -49,6 +49,36 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// hugoCmd is the hugo command.
+	hugoCmd = &cobra.Command{
+		Use:           "hugo",
+		Short:         "Test or update the Hugo module or theme you are standing in",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, and deps moves its modules.",
+		RunE:          runHugoCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// hugoDepsCmd is the deps command.
+	hugoDepsCmd = &cobra.Command{
+		Use:           "deps",
+		Short:         "Move every module to its latest version",
+		Long:          "deps runs \"hugo mod get -u ./...\", then \"hugo mod tidy\" in the repository\nand each project in it, and \"hugo mod vendor\" where one vendors. A\nrequire replaced with a local folder, such as the example site's on the\nrepository itself, keeps its version.",
+		RunE:          runHugoDepsCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// hugoTestCmd is the test command.
+	hugoTestCmd = &cobra.Command{
+		Use:           "test",
+		Short:         "Build the example site strictly and report the share of the templates it used",
+		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo devtool.json pins first where\nthe one on PATH is missing or older. Unlike \"devtool test\" it records\nnothing.",
+		RunE:          runHugoTestCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// namesCmd is the names command.
 	namesCmd = &cobra.Command{
 		Use:           "names",
@@ -126,6 +156,9 @@ func init() {
 
 	devtoolCmd.AddCommand(candidatesCmd)
 	devtoolCmd.AddCommand(downstreamCmd)
+	devtoolCmd.AddCommand(hugoCmd)
+	hugoCmd.AddCommand(hugoDepsCmd)
+	hugoCmd.AddCommand(hugoTestCmd)
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)
 	devtoolCmd.AddCommand(publishCmd)

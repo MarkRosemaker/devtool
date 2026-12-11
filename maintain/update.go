@@ -167,7 +167,12 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 		}
 	}
 
-	for _, t := range generators(repo, opts) {
+	def, _, err := LoadDefinition(repo.Fs())
+	if err != nil {
+		return err
+	}
+
+	for _, t := range generators(repo, opts, def.Kind) {
 		if err := t.Run(ctx); err != nil {
 			return fmt.Errorf("%s: %w", t.Name, err)
 		}
@@ -212,7 +217,14 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //     adding a driver or a client where go.mod has none, and can refuse a
 //     declaration they cannot lay out, and the files above are worth having
 //     regardless.
-func generators(repo engine.Repo, opts UpdateOptions) []engine.Task {
+//
+// A Hugo repository gets its licence and its Makefile: the others write for
+// Go code, and have no Hugo variants yet.
+func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
+	if kind == KindHugo {
+		return []engine.Task{LicenseTask(repo, opts.Holder), MakefileTask(repo)}
+	}
+
 	return []engine.Task{
 		LicenseTask(repo, opts.Holder),
 		FreePublicAPIsTask(repo, opts.RefreshCatalog),

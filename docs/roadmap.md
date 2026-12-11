@@ -109,18 +109,36 @@ shadowing does.
 
 ## Per-repository task sequences
 
-Every repository gets the same sequence, whatever its kind.
-
-The sequence is already a function of the repository, so this is a matter of
-letting a repository's definition carry an opt-in list rather than a schema
-change. `devtool.json` already names the repository's kind, which is the
-obvious first thing to choose a sequence by. `devtool-legacy`'s `required:` predicates — `repo.UsesGo`,
+A Hugo repository has a sequence of its own; every other kind gets Go's.
+Letting a repository's definition carry an opt-in list would let the rest
+differ too. `devtool-legacy`'s `required:` predicates — `repo.UsesGo`,
 `repo.IsMicroservice`, `always` — are the design for it.
 
-This is also the prerequisite for maintaining a repository that is not a Go
-repository at all. As things stand a repository with no `go.mod` takes the
-bootstrap branch — `go mod init`, an initial commit, a push — and then a
-`Makefile`, a `LICENSE` and an `AGENTS.md` on the next run.
+A repository with no `go.mod` still takes the bootstrap branch — `go mod
+init`, an initial commit, a push — so one that is no Go module at all, not
+even a Hugo one, cannot be maintained yet.
+
+## Generators for the hugo kind
+
+A Hugo repository gets only its licence and Makefile. The README, `.gitignore`
+and `AGENTS.md` need Hugo variants: an `AGENTS.md` without Go's rules, a README
+badge for template coverage.
+
+## A pull request guard for Hugo repositories
+
+`make ci` on every pull request, as the Go workflow runs `make verify`. A
+runner reads no private module, and the faetools example sites import
+private faetools modules, so the workflow fits only where the example site
+vendors them (`exampleSite/_vendor/`) or imports none, unless the runner is
+given read access. It also needs Hugo, from `go install` at the pin and
+cached by it, Node where the example site has a `package.json`, and Dart
+Sass where it compiles SCSS, as every importer of css-bundler does.
+
+## Hugo in local runs
+
+`devtool test` and `devtool update --commit` test with the Go tests whatever
+the kind, so in a Hugo checkout they fail: `go test` finds no packages. They
+want the build `devtool hugo test` runs, recording what it measured.
 
 ## README/examples.md written from source
 

@@ -47,6 +47,8 @@ const nestedCommands = `tool:
         gofiles:
           short: Format Go files
           hidden: true
+        test:
+          short: Check the formatting
 `
 
 func commandsFs(t *testing.T, yaml string, files map[string]string) afero.Fs {
@@ -158,6 +160,8 @@ func TestCommandsNested(t *testing.T) {
 		"internal/cmd/tool.go":           "func runToolCmd(",
 		"internal/cmd/format.go":         "func runFormatCmd(",
 		"internal/cmd/format_gofiles.go": "func runFormatGofilesCmd(",
+		// Not format_test.go, which only go test would compile.
+		"internal/cmd/format_test_cmd.go": "func runFormatTestCmd(",
 	} {
 		b, err := afero.ReadFile(fsys, file)
 		if err != nil || !strings.Contains(string(b), run) {
