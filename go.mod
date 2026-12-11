@@ -4,15 +4,15 @@ go 1.27.0
 
 require (
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261210123041-30104a22ee6a
-	github.com/MarkRosemaker/ghrepo v0.0.0-20261209230325-f1bb7e4a0bd7
-	github.com/MarkRosemaker/golangci-json v0.0.0-20261209150757-60347566493a
-	github.com/MarkRosemaker/gorepo v0.0.0-20261210051046-b91e12b2b2c0
+	github.com/MarkRosemaker/ghrepo v0.0.0-20261210170351-74d66b418f2d
+	github.com/MarkRosemaker/golangci-json v0.0.0-20261210170442-d5c79a49ebb2
+	github.com/MarkRosemaker/gorepo v0.0.0-20261210171719-57c619750843
 	github.com/MarkRosemaker/hugorepo v0.0.0-20261211075704-bc990550ecdb
-	github.com/MarkRosemaker/json2yaml v0.0.0-20261209150629-3709140f2747
-	github.com/MarkRosemaker/jsonutil v0.0.0-20261209150631-6517a100f848
-	github.com/MarkRosemaker/openapi v0.0.0-20261209230456-ca9f5a0a1d66
-	github.com/MarkRosemaker/ordmap v0.0.0-20261209150725-560194fd7e9d
-	github.com/go-api-libs/freepublicapis v0.0.0-20261210111524-c6ae0e04855d
+	github.com/MarkRosemaker/json2yaml v0.0.0-20261210170349-bcd2c1127d65
+	github.com/MarkRosemaker/jsonutil v0.0.0-20261210170349-2d6fd6a9fd8c
+	github.com/MarkRosemaker/openapi v0.0.0-20261210170657-644b4cf27455
+	github.com/MarkRosemaker/ordmap v0.0.0-20261210170439-9401509d5af5
+	github.com/go-api-libs/freepublicapis v0.0.0-20261210200813-6991fdf92f18
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
@@ -26,10 +26,10 @@ require (
 
 require (
 	cloud.google.com/go v0.123.0 // indirect
-	github.com/MarkRosemaker/cassette v0.0.0-20261209150912-4d659c6f2546 // indirect
-	github.com/MarkRosemaker/errpath v0.0.0-20261209150618-2dd485f52353 // indirect
-	github.com/MarkRosemaker/yaml v0.0.0-20261209150852-4080d06f4b6b // indirect
-	github.com/MarkRosemaker/yaml2json v0.0.0-20261209150629-9ab7272a6968 // indirect
+	github.com/MarkRosemaker/cassette v0.0.0-20261210170607-c10ce15d87f0 // indirect
+	github.com/MarkRosemaker/errpath v0.0.0-20261210170348-cda417162b63 // indirect
+	github.com/MarkRosemaker/yaml v0.0.0-20261210170536-9b896b41ba4d // indirect
+	github.com/MarkRosemaker/yaml2json v0.0.0-20261210170349-a62ec2e50273 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
@@ -37,8 +37,8 @@ require (
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-api-libs/api v0.0.0-20261209230545-3a29172011cb // indirect
-	github.com/go-api-libs/types v0.0.0-20261209150618-07fd588e9b89 // indirect
+	github.com/go-api-libs/api v0.0.0-20261210170812-cb573007f9a4 // indirect
+	github.com/go-api-libs/types v0.0.0-20261210170348-de58b310453c // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
