@@ -92,7 +92,7 @@ func (r Repository) npmInstall(ctx context.Context, dir string) error {
 		return err
 	}
 
-	_, err := r.ExecCommand(ctx, "npm", cmd, "--prefix", dir, "--no-audit", "--no-fund")
+	_, err := r.run(ctx, "npm", cmd, "--prefix", dir, "--no-audit", "--no-fund")
 
 	return err
 }

@@ -1,0 +1,90 @@
+package local
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+
+	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/MarkRosemaker/hugorepo"
+	"github.com/spf13/afero"
+)
+
+// ErrNoExampleSite is a Hugo repository with no example site to build.
+var ErrNoExampleSite = errors.New("no " + hugorepo.ExampleSite + " to build")
+
+// HugoTest builds the example site of the Hugo repository at dir as a
+// maintained run tests one, with the Hugo its definition pins installed
+// first through tools where the one on PATH is missing or older, and returns
+// the share of its templates the build used. It records nothing.
+func HugoTest(ctx context.Context, dir string, tools maintain.ToolOps) (float64, error) {
+	r, hugo, err := openHugo(ctx, dir)
+	if err != nil {
+		return 0, err
+	}
+
+	if ok, err := afero.DirExists(r.fs, hugorepo.ExampleSite); err != nil {
+		return 0, err
+	} else if !ok {
+		return 0, ErrNoExampleSite
+	}
+
+	if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+		return 0, err
+	}
+
+	return hugo.BuildCover(ctx)
+}
+
+// HugoDeps moves the modules of the Hugo repository at dir to their latest
+// versions, with the Hugo its definition pins, as a maintained run does.
+func HugoDeps(ctx context.Context, dir string, tools maintain.ToolOps) error {
+	r, hugo, err := openHugo(ctx, dir)
+	if err != nil {
+		return err
+	}
+
+	if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+		return err
+	}
+
+	return hugo.UpdateDependencies(ctx)
+}
+
+// openHugo opens the repository at dir, refusing one that is not a Hugo
+// module or theme.
+func openHugo(ctx context.Context, dir string) (*repo, *hugorepo.Repository, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("resolving %s: %w", dir, err)
+	}
+
+	r, err := open(ctx, abs, Options{})
+	if err != nil {
+		return nil, nil, err
+	}
+
+	kind, err := maintain.KindOf(r.fs, r.owner)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if kind != maintain.KindHugo {
+		return nil, nil, fmt.Errorf("%s is of the kind %q, not a Hugo module or theme", r, kind)
+	}
+
+	return r, &hugorepo.Repository{Checkout: checkout{Fs: r.fs, r: r}}, nil
+}
+
+// checkout is the repository as hugorepo works in it: its files, and
+// commands run in its directory.
+type checkout struct {
+	afero.Fs
+
+	r *repo
+}
+
+func (c checkout) ExecCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return c.r.ExecCommand(ctx, name, args...)
+}

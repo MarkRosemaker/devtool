@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/spf13/afero"
@@ -40,10 +41,10 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
-// TestAHugoRepositoryGetsOnlyItsLicence: the other generators write for Go
-// code, so a Hugo repository's update task writes its licence and
-// devtool.json and nothing else.
-func TestAHugoRepositoryGetsOnlyItsLicence(t *testing.T) {
+// TestAHugoRepositoryGetsItsLicenceAndMakefile: the other generators write
+// for Go code, so a Hugo repository's update task writes its licence, its
+// Makefile and devtool.json, and nothing else.
+func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
 	repo := &fakeRepo{output: []byte("2025\n")}
 	hugoModule(t, repo.Fs())
 
@@ -65,7 +66,7 @@ func TestAHugoRepositoryGetsOnlyItsLicence(t *testing.T) {
 
 	slices.Sort(written)
 
-	if want := []string{licensePath, DefinitionPath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
+	if want := []string{licensePath, makefilePath, DefinitionPath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
 		t.Errorf("the repository holds %v, want %v", written, want)
 	}
 
@@ -127,5 +128,37 @@ func TestEnsureHugo(t *testing.T) {
 				t.Errorf("installs = %v, want %v", ops.installs, tc.wantInstalls)
 			}
 		})
+	}
+}
+
+// TestAHugoMakefile: the bundles keep their names, test and deps run Hugo
+// through devtool, and nothing runs a go command, which finds no package in
+// a Hugo repository.
+func TestAHugoMakefile(t *testing.T) {
+	fs := afero.NewMemMapFs()
+	hugoModule(t, fs)
+	writeFile(t, fs, DefinitionPath, `{"kind": "hugo"}`)
+
+	if err := generateMakefile(fs, "module-x"); err != nil {
+		t.Fatal(err)
+	}
+
+	got := readFile(t, fs, makefilePath)
+
+	for _, want := range []string{
+		"\nall: ci\n", "\nci: ready verify\n", "\nready: generate test\n",
+		"\ntest:\n\tdevtool hugo test\n", "\ndeps:\n\tdevtool hugo deps\n", "\ngenerate:\n\tdevtool update\n",
+		"\nverify: generate\n\tgit diff --exit-code\n",
+		"\ntools:\n\tgo install github.com/gohugoio/hugo@latest\n\tgo install " + devtoolModule + "@latest\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("lacks %q:\n%s", want, got)
+		}
+	}
+
+	for _, unwanted := range []string{"\tgo test", "\tgo vet", "\tgo mod", "golangci-lint", "clean", "CLEAN_FILES"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("has %q, which a Hugo repository has no use for:\n%s", unwanted, got)
+		}
 	}
 }

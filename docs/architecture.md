@@ -422,7 +422,8 @@ which also reads the environment. An app's own subcommands are named alone
 (`runFormatCmd`), deeper ones after their parent (`runFormatGofilesCmd`).
 
 A command whose `run…Cmd` is not declared in `internal/cmd` gets a stub at
-`internal/cmd/<name>.go` that returns an error. The run fails, writing
+`internal/cmd/<name>.go` that returns an error, `<name>_cmd.go` where the name
+ends in `_test`, which would make it a file only `go test` compiles. The run fails, writing
 nothing, on a key it does not know, a flag whose default tells no type, a
 shorthand that is not one character, or a hand-written file in
 `internal/cmd` that declares what `cmds.gen.go` declares.
@@ -699,8 +700,15 @@ read gives a sequence of one task, which fails saying why.
 
 What differs from Go:
 
-- **Generators.** Only the licence. The others write for Go code and have no
-  Hugo variants yet, so no README, Makefile, `AGENTS.md` or workflow.
+- **Generators.** The licence and the Makefile. The others write for Go code
+  and have no Hugo variants yet, so no README, `AGENTS.md` or workflow.
+- **Makefile.** `ready` is `generate` and `test`, `ci` adds `verify`, and `all`
+  is `ci`. `test` runs `devtool hugo test`, the maintained run's build of a
+  copy, which records nothing: the example sites commit the `hugo_stats.json`
+  a build in place would rewrite. `deps` runs `devtool hugo deps`, hugorepo's
+  update, which keeps a local replacement's version where `hugo mod get`
+  alone moves it to the last commit pushed. `tools` installs Hugo and
+  devtool. There is no `clean`: nothing writes into the repository.
 - **Sequence.** `devtool update`, then `update dependencies`: hugorepo's
   `hugo mod get -u ./...`, then `hugo mod tidy`, and `hugo mod vendor` where
   a project vendors. No go fix, vet, lint, tool update or go generate.
@@ -716,7 +724,13 @@ What differs from Go:
   stamps the version `pinTools` reads; Hugo's release archives cover Linux
   only. The build that tests a repository runs before the update task pins
   anything, so it calls `EnsureHugo` first, which installs the pinned Hugo,
-  or the latest, where the one on `PATH` is missing or behind.
+  or the latest, where the one on `PATH` is missing or behind. `devtool hugo
+  test` and `deps` do the same.
+
+`devtool hugo test` and `devtool hugo deps` (`internal/local/hugo.go`) work on
+the checkout they stand in, through hugorepo's `Checkout` interface, and
+refuse one whose kind is not `hugo`. An example site that is not there is
+reported, and passes, as a Go package with no tests does.
 
 ## What the toolchain stamps, and why it differs per machine
 

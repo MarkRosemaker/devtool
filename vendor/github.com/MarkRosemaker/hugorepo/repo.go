@@ -1,6 +1,7 @@
 package hugorepo
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -16,10 +17,17 @@ import (
 // its go.mod and shows what the repository does.
 const ExampleSite = "exampleSite"
 
-// Repository is a Hugo module or theme in a local clone of a GitHub
-// repository.
+// Checkout is the working tree a [Repository] works in: its files, and
+// commands run in its root. A *ghrepo.Repository is one, and so is any
+// checkout on the machine that can run a command.
+type Checkout interface {
+	afero.Fs
+	ExecCommand(ctx context.Context, name string, args ...string) ([]byte, error)
+}
+
+// Repository is a Hugo module or theme in a checkout.
 type Repository struct {
-	*ghrepo.Repository
+	Checkout
 
 	// Hugo is the hugo binary to run. The one on PATH runs where it is empty.
 	Hugo string
@@ -32,7 +40,28 @@ func (r Repository) hugo(ctx context.Context, args ...string) ([]byte, error) {
 		bin = "hugo"
 	}
 
-	return r.ExecCommand(ctx, bin, args...)
+	return r.run(ctx, bin, args...)
+}
+
+// run runs a command in the repository's root. It fails with a
+// [ghrepo.ExecError] holding the command's output, however the checkout
+// reports a failure: ghrepo's does so, and one that returns the output beside
+// a bare error, as os/exec does, would otherwise lose it.
+func (r Repository) run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	out, err := r.ExecCommand(ctx, name, args...)
+	if err == nil {
+		return out, nil
+	}
+
+	if _, ok := errors.AsType[ghrepo.ExecError](err); ok {
+		return out, err
+	}
+
+	return out, ghrepo.ExecError{
+		Cmd: strings.Join(append([]string{name}, args...), " "),
+		Out: string(bytes.TrimSpace(out)),
+		Err: err,
+	}
 }
 
 // components are the folders Hugo mounts from a module by default.
@@ -77,10 +106,11 @@ const (
 	RoleTheme Role = "theme"
 )
 
-// Role reports a theme where the repository has a theme.toml or a name
-// starting "theme-", and a module otherwise.
-func (r Repository) Role() (Role, error) {
-	if strings.HasPrefix(r.Name(), "theme-") {
+// Role reports a theme where the repository has a theme.toml or its name,
+// starts "theme-", and a module otherwise. The name is the caller's to
+// give: a checkout's own Name is afero's, the filesystem's.
+func (r Repository) Role(name string) (Role, error) {
+	if strings.HasPrefix(name, "theme-") {
 		return RoleTheme, nil
 	}
 

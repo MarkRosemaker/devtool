@@ -18,7 +18,7 @@ func (repo *repository) hugo() (*hugorepo.Repository, error) {
 		return nil, err
 	}
 
-	return &hugorepo.Repository{Repository: repo.Repository.Repository}, nil
+	return &hugorepo.Repository{Checkout: repo.Repository.Repository}, nil
 }
 
 // Dependencies are what the run orders the repository by. A Hugo

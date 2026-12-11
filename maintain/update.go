@@ -218,11 +218,11 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //     declaration they cannot lay out, and the files above are worth having
 //     regardless.
 //
-// A Hugo repository gets its licence and nothing else: the others write for
+// A Hugo repository gets its licence and its Makefile: the others write for
 // Go code, and have no Hugo variants yet.
 func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 	if kind == KindHugo {
-		return []engine.Task{LicenseTask(repo, opts.Holder)}
+		return []engine.Task{LicenseTask(repo, opts.Holder), MakefileTask(repo)}
 	}
 
 	return []engine.Task{
