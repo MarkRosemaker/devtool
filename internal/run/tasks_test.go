@@ -74,3 +74,20 @@ func TestTheListsCoverageWinsOverTheDefinitions(t *testing.T) {
 		t.Errorf("the definition did not take over description and topics: %+v", got)
 	}
 }
+
+// TestAMaintainedRunMovesWhatOnlyItMoves: the latest tools, the catalog and
+// LICENSE's years are a maintained run's to move. A local update, which make
+// verify runs on every pull request, leaves them, so it writes the same on
+// every machine and every day.
+func TestAMaintainedRunMovesWhatOnlyItMoves(t *testing.T) {
+	opts := updateOptions(engine.Spec{Coverage: 91.5, Description: "A thing."}, "v1.2.3")
+
+	if !opts.CheckLatest || !opts.RefreshCatalog || !opts.AdvanceYear || !opts.RecordPrivate {
+		t.Errorf("a maintained run's update: CheckLatest %v, RefreshCatalog %v, AdvanceYear %v, RecordPrivate %v",
+			opts.CheckLatest, opts.RefreshCatalog, opts.AdvanceYear, opts.RecordPrivate)
+	}
+
+	if opts.Coverage != 91.5 || opts.Description != "A thing." || opts.Version != "v1.2.3" {
+		t.Errorf("the spec did not reach the update: %+v", opts)
+	}
+}

@@ -92,6 +92,14 @@ declared databases and stores last. That one task is the whole of a local rebuil
 the first task of a maintained run, so the two paths cannot disagree about what
 devtool owns, and a maintained run commits all of it as one commit.
 
+A few things only a maintained run moves, through `UpdateOptions`: the tool
+pins to the latest releases (`CheckLatest`), an API library's catalog entry
+(`RefreshCatalog`), and the year `LICENSE`'s copyright line ends in
+(`AdvanceYear`). Anywhere else the licence keeps the year it ends in, and a
+new one ends in the current year. A year from the clock differs between
+machines and days, and `make verify`, which regenerates everything, would
+fail on every pull request from New Year until a maintained run had moved it.
+
 Like the `.gitignore` block, the roadmap's links go into a file a person
 keeps: where `docs/roadmap/` holds Markdown files, `docs/roadmap.md` lists under
 "See also:" after its title each file it does not already link, named by the

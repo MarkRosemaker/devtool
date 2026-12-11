@@ -31,13 +31,17 @@ var licenseTmpl = template.Must(template.New(licensePath).Parse(licenseText))
 
 // LicenseTask returns a task that gives the repository the Apache 2.0 licence,
 // naming holder in the copyright line with the years running from the
-// repository's first commit to now.
+// repository's first commit to now where advance is set, as on a maintained
+// run. Otherwise an existing licence keeps the year it ends in: the clock
+// differs between machines and days, and make verify, which regenerates
+// everything, failed on every pull request from New Year until a maintained
+// run had moved the year.
 //
 // Private repositories are skipped. A licence is what lets other people use the
 // code, so it only means anything once they can see it — and a repository GitHub
 // has told us nothing about reads as private, so an unknown one is left alone
 // rather than published to.
-func LicenseTask(repo engine.Repo, holder string) engine.Task {
+func LicenseTask(repo engine.Repo, holder string, advance bool) engine.Task {
 	return engine.Task{
 		Name:  "license",
 		Short: "license",
@@ -46,7 +50,7 @@ func LicenseTask(repo engine.Repo, holder string) engine.Task {
 				return nil
 			}
 
-			years, err := copyrightYears(ctx, repo)
+			years, err := copyrightYears(ctx, repo, time.Now().Year(), advance)
 			if err != nil {
 				return fmt.Errorf("determining copyright years: %w", err)
 			}
@@ -66,8 +70,9 @@ func LicenseTask(repo engine.Repo, holder string) engine.Task {
 }
 
 // copyrightYears returns the range covered by the repository's work:
-// "2025-2026" while it spans years, or a single "2026" while it does not.
-func copyrightYears(ctx context.Context, repo engine.Repo) (string, error) {
+// "2025-2026" while it spans years, or a single "2026" while it does not. It
+// ends in now where advance is set or there is no licence to keep the end of.
+func copyrightYears(ctx context.Context, repo engine.Repo, now int, advance bool) (string, error) {
 	first, err := firstCommitYear(ctx, repo)
 	if err != nil {
 		return "", err
@@ -78,11 +83,37 @@ func copyrightYears(ctx context.Context, repo engine.Repo) (string, error) {
 		return "", err
 	}
 
-	return yearRange(startYear(first, existing), time.Now().Year()), nil
+	end := now
+	if recorded, ok := endYear(existing); ok && !advance {
+		end = recorded
+	}
+
+	return yearRange(startYear(first, existing), end), nil
 }
 
 // licenseStart matches the first year on an existing copyright line.
 var licenseStart = regexp.MustCompile(`(?m)^\s*Copyright (\d{4})\b`)
+
+// licenseEnd matches an existing copyright line's years, the last of them the
+// second group where it is a range.
+var licenseEnd = regexp.MustCompile(`(?m)^\s*Copyright (\d{4})(?:-(\d{4}))?\b`)
+
+// endYear is the year an existing licence's copyright line ends in.
+func endYear(existing []byte) (int, bool) {
+	m := licenseEnd.FindSubmatch(existing)
+	if m == nil {
+		return 0, false
+	}
+
+	last := m[1]
+	if len(m[2]) > 0 {
+		last = m[2]
+	}
+
+	year, err := strconv.Atoi(string(last))
+
+	return year, err == nil
+}
 
 // startYear is the earlier of the first commit's year and the year the
 // existing licence already starts from. History can only move the start
