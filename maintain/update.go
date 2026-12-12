@@ -46,6 +46,11 @@ type UpdateOptions struct {
 	// RefreshCatalog asks freepublicapis.com again for an API library's
 	// catalog entry on its day of the week: a maintained run.
 	RefreshCatalog bool
+
+	// AdvanceYear moves LICENSE's years up to the current one: a maintained
+	// run. Elsewhere the licence keeps the year it ends in, so that make
+	// verify writes the same on every machine, whatever the date.
+	AdvanceYear bool
 }
 
 // UpdateTask returns the one task that brings everything devtool owns up to
@@ -214,7 +219,7 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //     regardless.
 func generators(repo engine.Repo, opts UpdateOptions) []engine.Task {
 	return []engine.Task{
-		LicenseTask(repo, opts.Holder),
+		LicenseTask(repo, opts.Holder, opts.AdvanceYear),
 		FreePublicAPIsTask(repo, opts.RefreshCatalog),
 		ReadmeTask(repo, opts.Coverage),
 		RoadmapTask(repo),

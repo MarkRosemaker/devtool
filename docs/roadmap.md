@@ -27,13 +27,6 @@ is left needs the owner:
   clone every go-api-libs repository, which is the owner's to grant; until
   then, it is run by hand before merging.
 
-## `make verify` fails for a few hours after New Year
-
-`LICENSE`'s year range follows the clock. From New Year until a maintained
-run brings `LICENSE` up to date, at most six hours, every pull request's
-`verify` job writes a different year and fails. The year of the last commit,
-rather than the clock's, would be the same on every machine.
-
 ## A test's Postgres on Windows
 
 `<name>test` starts Postgres on Linux and macOS only. zonky builds it for
