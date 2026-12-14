@@ -109,6 +109,10 @@ type agentsData struct {
 	// NoGo is true where the module has no Go code, so make ready only
 	// regenerates and there is nothing for govulncheck to read.
 	NoGo bool
+
+	// APIClients is true where Go code here may call an API: any Go
+	// repository but an API library, which is the client itself.
+	APIClients bool
 }
 
 // generatedRoot is one generated root file and the directory it is built
@@ -278,6 +282,7 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		Postgres:         databaseNames(def, postgres),
 		Workflow:         workflow,
 		NoGo:             !hasGo,
+		APIClients:       hasGo && def.Kind != KindAPILib,
 	}, nil
 }
 
