@@ -649,3 +649,53 @@ func TestOpenAPIGenerator(t *testing.T) {
 		}
 	})
 }
+
+// TestGenerateAgentsCallingAnAPI: Go code that may call an API is told to do
+// it through a go-api-libs library, with its debug file and its own
+// credentials. An API library is that client itself, and a repository with
+// no Go code calls nothing.
+func TestGenerateAgentsCallingAnAPI(t *testing.T) {
+	const section = "## Calling an API"
+
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		want  bool
+	}{
+		{"Go code", map[string]string{"main.go": "package main\n\nfunc main() {}\n"}, true},
+		{"an API library", map[string]string{
+			"client.go":    "package pets\n",
+			DefinitionPath: `{"kind": "apilib"}`,
+		}, false},
+		{"no Go code", map[string]string{"README.md": "# Docs\n"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := afero.NewMemMapFs()
+			for path, content := range tc.files {
+				writeFile(t, fs, path, content)
+			}
+
+			got := generateAgentsAndRead(t, fs)
+			if strings.Contains(got, section) != tc.want {
+				t.Errorf("has %q: %v, want %v:\n%s", section, !tc.want, tc.want, got)
+			}
+
+			if !tc.want {
+				return
+			}
+
+			for _, want := range []string{
+				"[go-api-libs](https://github.com/go-api-libs)",
+				"Never hand-roll a call.",
+				`always create its
+  client with ` + "`NewClient(WithDebugFile(\"debug/<library>.json\"))`",
+				"key passed in.",
+				"`NewClient` fails without them",
+			} {
+				if !strings.Contains(got, want) {
+					t.Errorf("the section lacks %q:\n%s", want, got)
+				}
+			}
+		})
+	}
+}
