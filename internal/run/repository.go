@@ -66,12 +66,14 @@ func remoteMoved(err error) error {
 }
 
 // maintainedRepo is what a run needs of one repository: what the engine asks
-// for, its module's requirements, a commit of named files, and its sequence.
+// for, its module's requirements, a commit of named files, its sequence, and
+// what tests it where its Go tests do not.
 type maintainedRepo interface {
 	engine.Repo
 	Dependencies() ([]*modfile.Require, error)
 	Commit(paths []string, message string) error
 	sequence(version string) engine.Sequence
+	test() (func(context.Context) (float64, error), error)
 
 	// The issues a run files about the repository, and their labels.
 	FindOpenIssue(ctx context.Context, text string, labels ...string) (*github.Issue, error)

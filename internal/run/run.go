@@ -452,7 +452,8 @@ func recordCoverage(ctx context.Context, u *unit, res event.Result) {
 const pruneRate = 0.05
 
 // spec is what this run holds about the repository: the list's entry, merged
-// with the repository's own definition by [withDefinition].
+// with the repository's own definition by [withDefinition], and what to test
+// it with where not its Go tests.
 func (s *Service) spec(ctx context.Context, u *unit) engine.Spec {
 	def, found, err := maintain.LoadDefinition(u.repo.Fs())
 	if err != nil {
@@ -465,6 +466,13 @@ func (s *Service) spec(ctx context.Context, u *unit) engine.Spec {
 	spec := withDefinition(u.cfg.Spec(), def, found)
 	spec.CoverageFloor = maintain.CoverageFloor
 	spec.PublicCoverage = maintain.CoverageFloor
+
+	// A kind that cannot be read fails the sequence's first task, which says
+	// why; the test is left to Go until then.
+	if spec.Test, err = u.repo.test(); err != nil {
+		slog.WarnContext(ctx, "could not tell what to test the repository with",
+			"repo", u.repo.String(), "error", err)
+	}
 
 	return spec
 }

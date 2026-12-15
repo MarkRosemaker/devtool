@@ -150,6 +150,9 @@ type repoShape struct {
 	// repository holding only data does, where every go command given
 	// ./... fails for want of a package.
 	NoGo bool
+
+	// Hugo is true for a Hugo module or theme, whose targets run Hugo.
+	Hugo bool
 }
 
 // houseTargets are the targets every repository gets, so anything — a
@@ -159,6 +162,10 @@ type repoShape struct {
 // this one is left out, since make warns about an overridden recipe on
 // every invocation.
 func houseTargets(shape repoShape) []makeTarget {
+	if shape.Hugo {
+		return hugoTargets(shape.Tools)
+	}
+
 	if shape.NoGo {
 		return noGoTargets()
 	}
@@ -347,6 +354,43 @@ func noGoTargets() []makeTarget {
 	}
 }
 
+// hugoTargets are the house targets of a Hugo module or theme. The bundles
+// keep their names; test and deps go through devtool, which tests and updates
+// one as a maintained run does: a build of a copy, since the example site
+// commits the hugo_stats.json a build in place would rewrite, and an update
+// that keeps a local replacement's version, which hugo mod get alone moves to
+// the last commit pushed.
+func hugoTargets(tools []Tool) []makeTarget {
+	return []makeTarget{
+		{Name: "all", Comment: "Everything there is to check.", Prereqs: []string{"ci"}},
+		{Name: "ci", Comment: "ready, plus a stop on anything left unregenerated.", Prereqs: []string{"ready", "verify"}},
+		{
+			Name:    "ready",
+			Comment: "After any change. Needs the network only for modules and npm packages not cached yet.",
+			Prereqs: []string{"generate", "test"},
+		},
+		{
+			Name:    "test",
+			Comment: "Builds the example site, failing at the first warning.",
+			Recipe:  []string{"devtool hugo test"},
+		},
+		{Name: "deps", Comment: "Moves every module to its latest version.", Recipe: []string{"devtool hugo deps"}},
+		{Name: "generate", Comment: "The files devtool owns.", Recipe: []string{"devtool update"}},
+		{
+			Name: "verify",
+			Comment: "For a runner that did not just regenerate: it reports through git, " +
+				"so your own uncommitted edits look like drift.",
+			Prereqs: []string{"generate"},
+			Recipe:  []string{"git diff --exit-code"},
+		},
+		{
+			Name:    "tools",
+			Comment: "Installs Hugo and devtool into $(go env GOPATH)/bin.",
+			Recipe:  toolInstalls(tools),
+		},
+	}
+}
+
 // toolInstalls is the recipe that installs the tools, and devtool — the
 // generator itself, installed like any other tool rather than vendored into
 // every repository it writes.
@@ -501,7 +545,13 @@ func collectMakefileData(fs afero.Fs, name string) (makefileData, error) {
 		return makefileData{}, err
 	}
 
-	cleanFiles := []string{coverProfile}
+	// A Hugo repository's build writes nothing into it, so there is nothing
+	// to clean.
+	var cleanFiles []string
+	if !shape.Hugo {
+		cleanFiles = []string{coverProfile}
+	}
+
 	if shape.Binary != "" {
 		cleanFiles = append([]string{binDir}, cleanFiles...)
 	}
@@ -565,7 +615,7 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 		return repoShape{}, err
 	}
 
-	shape := repoShape{Tools: toolsFor(def)}
+	shape := repoShape{Tools: toolsFor(def), Hugo: def.Kind == KindHugo}
 
 	command, err := repoCommand(fs)
 	if err != nil {

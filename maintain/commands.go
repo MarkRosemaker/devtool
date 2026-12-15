@@ -298,9 +298,16 @@ func writeCommands(fsys afero.Fs) error {
 	return nil
 }
 
-// writeRunStub starts the file a command's run function is written in, at internal/cmd/<long name>.go.
+// writeRunStub starts the file a command's run function is written in, at internal/cmd/<long name>.go, with _cmd
+// added where the name would make it a test file: a "test" under "hugo" would otherwise go to hugo_test.go, which
+// only go test compiles.
 func writeRunStub(fsys afero.Fs, c *command) error {
-	file := path.Join(commandsDir, c.LongName+".go")
+	name := c.LongName
+	if strings.HasSuffix(name, "_test") {
+		name += "_cmd"
+	}
+
+	file := path.Join(commandsDir, name+".go")
 	if ok, err := afero.Exists(fsys, file); err != nil || ok {
 		if ok {
 			return fmt.Errorf("%w: %s has no %s for the command %q", ErrCommands, file, c.RunE(), c.Name())

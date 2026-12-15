@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/MarkRosemaker/hugorepo"
 	"github.com/spf13/afero"
 )
 
@@ -26,9 +27,13 @@ const (
 
 	// KindAPILib is an API client library under go-api-libs.
 	KindAPILib Kind = "apilib"
+
+	// KindHugo is a Hugo module or theme: a Go module of templates and
+	// assets, with no Go code.
+	KindHugo Kind = "hugo"
 )
 
-var kinds = []Kind{KindLibrary, KindCLI, KindWebapp, KindAPILib}
+var kinds = []Kind{KindLibrary, KindCLI, KindWebapp, KindAPILib, KindHugo}
 
 func kindList() string {
 	names := make([]string, len(kinds))
@@ -46,12 +51,19 @@ const apiLibOwner = "go-api-libs"
 // repository whose definition does not say yet. It runs once: the answer is
 // recorded, and the record wins from then on.
 //
-// The owner first, because an API library may well have a cmd/; then
-// frontend/, because a web app has a command to serve it too. A command is
-// cmd/ or a main package at the root, which is where devtool keeps its own.
+// The owner first, because an API library may well have a cmd/; then a Hugo
+// repository, which has no Go code to be anything else; then frontend/,
+// because a web app has a command to serve it too. A command is cmd/ or a
+// main package at the root, which is where devtool keeps its own.
 func inferKind(fs afero.Fs, owner string) (Kind, error) {
 	if owner == apiLibOwner {
 		return KindAPILib, nil
+	}
+
+	if ok, err := hugorepo.IsHugo(fs); err != nil {
+		return "", fmt.Errorf("checking for a Hugo repository: %w", err)
+	} else if ok {
+		return KindHugo, nil
 	}
 
 	for _, c := range []struct {
@@ -80,6 +92,22 @@ func inferKind(fs afero.Fs, owner string) (Kind, error) {
 	}
 
 	return KindLibrary, nil
+}
+
+// KindOf is the kind the repository's definition records, or the one
+// [inferKind] gives where it records none yet: what a run needs to know
+// before the update task has written it down.
+func KindOf(fs afero.Fs, owner string) (Kind, error) {
+	def, _, err := LoadDefinition(fs)
+	if err != nil {
+		return "", err
+	}
+
+	if def.Kind != "" {
+		return def.Kind, nil
+	}
+
+	return inferKind(fs, owner)
 }
 
 // rootIsMain reports whether the root package is a command.

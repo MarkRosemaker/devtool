@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/spf13/afero"
 	"golang.org/x/mod/semver"
 )
 
@@ -53,8 +54,18 @@ var sqlcTool = Tool{Name: "sqlc", Package: "github.com/sqlc-dev/sqlc/cmd/sqlc", 
 // playwrightTool runs a web app's smoke test, from smoke/package.json.
 var playwrightTool = Tool{Name: "playwright", Package: "playwright", NPM: true, Default: "1.63.0"}
 
-// toolsFor are the tools a repository with this definition needs.
+// hugoTool builds a Hugo repository. go install builds a complete Hugo, WebP
+// encoding included, on every platform devtool runs on; Hugo's own release
+// archives cover Linux only.
+var hugoTool = Tool{Name: "hugo", Package: "github.com/gohugoio/hugo", Module: "github.com/gohugoio/hugo"}
+
+// toolsFor are the tools a repository with this definition needs. A Hugo
+// repository needs only Hugo: there is no Go code to lint, scan or document.
 func toolsFor(def Definition) []Tool {
+	if def.Kind == KindHugo {
+		return []Tool{hugoTool}
+	}
+
 	tools := slices.Clone(houseTools)
 	if len(def.Resources.Databases) > 0 {
 		tools = append(tools, sqlcTool)
@@ -166,6 +177,35 @@ func pinTools(ctx context.Context, ops ToolOps, def Definition, checkLatest bool
 	}
 
 	return pins, nil
+}
+
+// EnsureHugo installs the Hugo the repository's definition pins, or the
+// latest where it pins none, unless the one on PATH is at least that. A Hugo
+// repository's test is a build, and the first one runs before the update task
+// has pinned or installed anything, on a machine that may have no Hugo yet.
+func EnsureHugo(ctx context.Context, ops ToolOps, fs afero.Fs) error {
+	def, _, err := LoadDefinition(fs)
+	if err != nil {
+		return err
+	}
+
+	pin := def.Tools[hugoTool.Name]
+
+	installed := ops.Installed(hugoTool)
+	if installed != "" && newest(pin, installed) == installed {
+		return nil
+	}
+
+	version := pin
+	if !usable(version) {
+		version = "latest"
+	}
+
+	if err := ops.Install(ctx, hugoTool, version); err != nil {
+		return fmt.Errorf("installing hugo@%s: %w", version, err)
+	}
+
+	return nil
 }
 
 // newerNPM reports whether npm version a is later than b. npm writes them

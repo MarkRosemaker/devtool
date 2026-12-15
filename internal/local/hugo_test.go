@@ -1,0 +1,148 @@
+package local
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/MarkRosemaker/devtool/maintain"
+)
+
+// fakeHugo is a machine's tools as far as Hugo goes: what is installed, and
+// every install asked of it.
+type fakeHugo struct {
+	installed string
+	installs  []string
+}
+
+func (f *fakeHugo) Installed(maintain.Tool) string { return f.installed }
+
+func (f *fakeHugo) Install(_ context.Context, t maintain.Tool, version string) error {
+	f.installs = append(f.installs, t.Name+"@"+version)
+	f.installed = "v0.172.0"
+
+	return nil
+}
+
+func (f *fakeHugo) Latest(context.Context, maintain.Tool) (string, error) { return "v0.172.0", nil }
+
+// hugoOnPath puts a hugo first on PATH that logs its arguments, one run a
+// line, to the file it returns, and does nothing else.
+func hugoOnPath(t *testing.T) string {
+	t.Helper()
+
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+
+	if err := os.WriteFile(filepath.Join(bin, "hugo"),
+		[]byte("#!/bin/sh\necho \"$*\" >> '"+log+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	return log
+}
+
+// hugoDir is a Hugo module in a directory of its own: a partial, and an
+// example site where site is true.
+func hugoDir(t *testing.T, site bool) string {
+	t.Helper()
+
+	dir := t.TempDir()
+	write(t, dir, "go.mod", "module example.com/module-x\n\ngo 1.27.0\n")
+
+	for _, sub := range []string{"layouts/partials", "exampleSite"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(t, dir, "layouts/partials/x.html", "x")
+
+	if site {
+		write(t, dir, "exampleSite/hugo.toml", "")
+	} else if err := os.Remove(filepath.Join(dir, "exampleSite")); err != nil {
+		t.Fatal(err)
+	}
+
+	return dir
+}
+
+// TestHugoTest: make test in a Hugo repository builds its example site with
+// the Hugo it pins, installing one where there is none, and records nothing.
+func TestHugoTest(t *testing.T) {
+	log := hugoOnPath(t)
+	dir := hugoDir(t, true)
+	ops := &fakeHugo{}
+
+	got, err := HugoTest(t.Context(), dir, ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The fake reports no template unused.
+	if got != 100 {
+		t.Errorf("coverage = %v, want 100", got)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+
+	if b, err := os.ReadFile(log); err != nil || strings.Count(string(b), "--source") != 2 {
+		t.Errorf("hugo ran %q, %v; want the two builds", b, err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, maintain.DefinitionPath)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("wrote %s: %v", maintain.DefinitionPath, err)
+	}
+}
+
+// TestHugoTestWithoutAnExampleSite: there is nothing to build, which the
+// command reports and passes on, as go test does a package with no tests.
+func TestHugoTestWithoutAnExampleSite(t *testing.T) {
+	hugoOnPath(t)
+
+	ops := &fakeHugo{}
+	if _, err := HugoTest(t.Context(), hugoDir(t, false), ops); !errors.Is(err, ErrNoExampleSite) {
+		t.Errorf("err = %v, want %v", err, ErrNoExampleSite)
+	}
+
+	if len(ops.installs) > 0 {
+		t.Errorf("installed %v with nothing to build", ops.installs)
+	}
+}
+
+// TestHugoDeps: make deps moves the modules through hugorepo, as a
+// maintained run does.
+func TestHugoDeps(t *testing.T) {
+	log := hugoOnPath(t)
+
+	if err := HugoDeps(t.Context(), hugoDir(t, true), &fakeHugo{installed: "v0.172.0"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if b, err := os.ReadFile(log); err != nil || !strings.HasPrefix(string(b), "mod get -u ./...\n") {
+		t.Errorf("hugo ran %q, %v; want hugo mod get -u ./... first", b, err)
+	}
+}
+
+// TestHugoCommandsRefuseAGoRepository: they would run Hugo on Go code.
+func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "go.mod", "module example.com/lib\n\ngo 1.27.0\n")
+	write(t, dir, "lib.go", "package lib\n")
+
+	if _, err := HugoTest(t.Context(), dir, &fakeHugo{}); err == nil || !strings.Contains(err.Error(), `"library"`) {
+		t.Errorf("hugo test: err = %v, want a refusal naming the kind", err)
+	}
+
+	if err := HugoDeps(t.Context(), dir, &fakeHugo{}); err == nil {
+		t.Error("hugo deps ran on a Go library")
+	}
+}

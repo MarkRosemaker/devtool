@@ -1,0 +1,190 @@
+package run
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/MarkRosemaker/devtool-engine/event"
+	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/devtool/maintain"
+)
+
+// fakeHugo is a machine's tools as far as Hugo goes: what is installed, and
+// every install asked of it.
+type fakeHugo struct {
+	mu        sync.Mutex
+	installed string
+	installs  []string
+}
+
+func (f *fakeHugo) Installed(maintain.Tool) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.installed
+}
+
+func (f *fakeHugo) Install(_ context.Context, t maintain.Tool, version string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.installs = append(f.installs, t.Name+"@"+version)
+	f.installed = "v0.172.0"
+
+	return nil
+}
+
+func (f *fakeHugo) Latest(context.Context, maintain.Tool) (string, error) {
+	return "v0.172.0", nil
+}
+
+// withTools has the run use ops in place of the machine's tools until the
+// test ends.
+func withTools(t *testing.T, ops maintain.ToolOps) {
+	t.Helper()
+
+	prev := tools
+	tools = ops
+
+	t.Cleanup(func() { tools = prev })
+}
+
+// hugoModule is the least a Hugo module is, importing the modules given in
+// its configuration only.
+func hugoModule(name string, imports ...string) map[string]string {
+	config := "imports:\n"
+	for _, path := range imports {
+		config += "  - path: " + path + "\n"
+	}
+
+	return map[string]string{
+		"go.mod":                      goMod("github.com/alice/" + name),
+		"config/_default/module.yaml": config,
+		"layouts/partials/x.html":     "x",
+	}
+}
+
+// opened is the repository the source opens for owner/name, as the run
+// itself has it: the fake's own sequence and test stand in for the real ones.
+func opened(t *testing.T, src *fakeSource, owner, name string) *repository {
+	t.Helper()
+
+	r, err := src.open(t.Context(), owner, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return r.(*fakeRepo).repository
+}
+
+func taskNames(tasks []engine.Task) []string {
+	names := make([]string, len(tasks))
+	for i, task := range tasks {
+		names[i] = task.Name
+	}
+
+	return names
+}
+
+// TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
+// go vet, the linter or go generate to work on, so its sequence is what
+// devtool owns and its modules. A kind that cannot be read fails the run of
+// that repository, saying why, rather than guessing.
+func TestTheSequenceFollowsTheKind(t *testing.T) {
+	src := newFakeSource(t)
+	src.add("alice", "lib", map[string]string{"go.mod": goMod("github.com/alice/lib"), "lib.go": "package lib\n"})
+	src.add("alice", "module", hugoModule("module"))
+	src.add("alice", "odd", map[string]string{"go.mod": goMod("github.com/alice/odd"), maintain.DefinitionPath: `{"kind": "jekyll"}`})
+
+	sequence := func(name string) []engine.Task {
+		return opened(t, src, "alice", name).sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})
+	}
+
+	if got, want := taskNames(sequence("module")), []string{"devtool update", "update dependencies"}; !slices.Equal(got, want) {
+		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
+	}
+
+	if got := taskNames(sequence("lib")); !slices.Contains(got, "go vet") {
+		t.Errorf("the Go library's sequence is %q, without go vet", got)
+	}
+
+	odd := sequence("odd")
+	if len(odd) != 1 || odd[0].Run(t.Context()) == nil {
+		t.Errorf("an unknown kind gives the sequence %q, want one task that fails", taskNames(odd))
+	}
+}
+
+// TestAHugoRepositoryIsTestedByItsBuild: the engine tests a Hugo repository
+// with a build of its example site, installing Hugo first where the machine
+// has none, and a Go repository with its Go tests as before.
+func TestAHugoRepositoryIsTestedByItsBuild(t *testing.T) {
+	ops := &fakeHugo{}
+	withTools(t, ops)
+
+	src := newFakeSource(t)
+	src.add("alice", "lib", map[string]string{"go.mod": goMod("github.com/alice/lib"), "lib.go": "package lib\n"})
+	src.add("alice", "module", hugoModule("module"))
+
+	if test, err := opened(t, src, "alice", "lib").test(); err != nil || test != nil {
+		t.Errorf("a Go library has a test of its own (%v), want its Go tests", err)
+	}
+
+	test, err := opened(t, src, "alice", "module").test()
+	if err != nil || test == nil {
+		t.Fatalf("a Hugo module has no test of its own (%v)", err)
+	}
+
+	// With no example site there is nothing to build, so nothing is covered.
+	if got, err := test(t.Context()); err != nil || got != 0 {
+		t.Errorf("test() = %v, %v; want 0 for a module with no example site", got, err)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+}
+
+// TestRunMaintainsHugoRepositories: Hugo builds with the configuration, so a
+// module a theme imports there is maintained before the theme, and one the
+// list leaves out is reported, even where the theme's go.mod forgot to
+// require it; and each is tested with a build, which installs Hugo on a
+// machine that has none.
+func TestRunMaintainsHugoRepositories(t *testing.T) {
+	ops := &fakeHugo{}
+	withTools(t, ops)
+
+	svc, src, rec := portfolio(t, `{"alice": {"repositories": {"theme": {}, "module": {}}}}`)
+
+	src.add("alice", "theme", hugoModule("theme", "github.com/alice/module", "github.com/alice/gone"))
+	src.add("alice", "module", hugoModule("module"))
+
+	for _, key := range []string{"alice/theme", "alice/module"} {
+		src.tasks[key] = func(r *fakeRepo) []engine.Task {
+			return []engine.Task{{Name: "look", Run: func(context.Context) error {
+				r.src.record(r.key)
+
+				return nil
+			}}}
+		}
+	}
+
+	if err := svc.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{"alice/module", "alice/theme"}; !slices.Equal(src.ran, want) {
+		t.Errorf("tasks ran for %v, want %v", src.ran, want)
+	}
+
+	if gaps := rec.of(event.Unmaintained); len(gaps) != 1 ||
+		gaps[0].Repo != "alice/theme" || gaps[0].Dependency != "alice/gone" {
+		t.Errorf("unmaintained = %+v, want alice/theme needing alice/gone", gaps)
+	}
+
+	// Their Go tests would have needed no Hugo.
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+}
