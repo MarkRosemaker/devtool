@@ -39,7 +39,7 @@ func tasks(
 	r *engine.Runner, repo *repository, spec engine.Spec, version string,
 ) []engine.Task {
 	return []engine.Task{
-		updateTask(repo, spec, version),
+		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet},
@@ -56,24 +56,9 @@ func tasks(
 // code to work on.
 func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, version string) []engine.Task {
 	return []engine.Task{
-		updateTask(repo, spec, version),
+		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies},
 	}
-}
-
-// updateTask is the task every sequence begins with.
-func updateTask(repo *repository, spec engine.Spec, version string) engine.Task {
-	return maintain.UpdateTask(repo, maintain.UpdateOptions{
-		Holder:         licenseHolder,
-		Coverage:       spec.Coverage,
-		Version:        version,
-		Description:    spec.Description,
-		Topics:         spec.Topics,
-		RecordPrivate:  true,
-		Tools:          tools,
-		CheckLatest:    true,
-		RefreshCatalog: true,
-	})
 }
 
 // updateDependencies updates the dependencies, then generates with the new
@@ -124,3 +109,21 @@ func (repo *repository) sequence(version string) engine.Sequence {
 // tools is shared by every repository a run maintains, since they install
 // into the same directory. A test swaps it for a fake.
 var tools maintain.ToolOps = maintain.NewSharedTools(maintain.SystemTools{})
+
+// updateOptions is how a maintained run brings what devtool owns up to date:
+// with what only a maintained run does, the network asked about the latest
+// tools and the catalog, and LICENSE's years moved up to this one.
+func updateOptions(spec engine.Spec, version string) maintain.UpdateOptions {
+	return maintain.UpdateOptions{
+		Holder:         licenseHolder,
+		Coverage:       spec.Coverage,
+		Version:        version,
+		Description:    spec.Description,
+		Topics:         spec.Topics,
+		RecordPrivate:  true,
+		Tools:          tools,
+		CheckLatest:    true,
+		RefreshCatalog: true,
+		AdvanceYear:    true,
+	}
+}

@@ -139,12 +139,68 @@ func TestLicenseKeepsTheYearItStartedIn(t *testing.T) {
 	repo := &fakeRepo{output: []byte(strconv.Itoa(now) + "\n")}
 	writeFile(t, repo.Fs(), licensePath, fmt.Sprintf("   Copyright 2024-%d Ada\n", now-1))
 
-	if err := LicenseTask(repo, "Ada").Run(t.Context()); err != nil {
+	if err := LicenseTask(repo, "Ada", true).Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	want := fmt.Sprintf("   Copyright 2024-%d Ada\n", now)
 	if got := readFile(t, repo.Fs(), licensePath); !strings.Contains(got, want) {
 		t.Errorf("the licence no longer carries %q", want)
+	}
+}
+
+func TestEndYear(t *testing.T) {
+	for _, tc := range []struct {
+		licence string
+		want    int
+		ok      bool
+	}{
+		{"   Copyright 2024-2025 Ada\n", 2025, true},
+		{"   Copyright 2025 Ada\n", 2025, true},
+		{"Apache License\n\n   Copyright 2023-2026 Ada Lovelace\n", 2026, true},
+		{"no copyright line\n", 0, false},
+		{"", 0, false},
+	} {
+		got, ok := endYear([]byte(tc.licence))
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("endYear(%q) = %d, %v, want %d, %v", tc.licence, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+// TestLicenseYearsMoveOnlyOnAMaintainedRun: make verify regenerates LICENSE
+// on every pull request, and a year from the clock failed it from New Year
+// until a maintained run had moved the year. Only a maintained run moves it,
+// so everyone else writes what the licence already says.
+func TestLicenseYearsMoveOnlyOnAMaintainedRun(t *testing.T) {
+	const newYear = 2027
+
+	for _, tc := range []struct {
+		name, first, licence string
+		advance              bool
+		want                 string
+	}{
+		{"kept", "2024", "   Copyright 2024-2026 Ada\n", false, "2024-2026"},
+		{"kept, one year", "2026", "   Copyright 2026 Ada\n", false, "2026"},
+		{"advanced", "2024", "   Copyright 2024-2026 Ada\n", true, "2024-2027"},
+		{"advanced, one year", "2026", "   Copyright 2026 Ada\n", true, "2026-2027"},
+		// Nothing to keep the end of: a new licence ends this year.
+		{"a new licence", "2024", "", false, "2024-2027"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeRepo{output: []byte(tc.first + "\n")}
+			if tc.licence != "" {
+				writeFile(t, repo.Fs(), licensePath, tc.licence)
+			}
+
+			got, err := copyrightYears(t.Context(), repo, newYear, tc.advance)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got != tc.want {
+				t.Errorf("years = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
