@@ -12,8 +12,8 @@ github.com/MarkRosemaker/golangci-json v0.0.0-20261216170527-a013258e8e84 h1:Qrz
 github.com/MarkRosemaker/golangci-json v0.0.0-20261216170527-a013258e8e84/go.mod h1:gPZ9fUemNjr7GT+CkrNJKJ392rLanQh/TO2DGV+hFQ0=
 github.com/MarkRosemaker/gorepo v0.0.0-20261216175633-3b3dc859cbe4 h1:adISGHRYt3aQ9lnpPFntcxmqKElhyQMTFGLNqXup4sQ=
 github.com/MarkRosemaker/gorepo v0.0.0-20261216175633-3b3dc859cbe4/go.mod h1:BIXJJ49Gz43csi+c964XOUZp1RdGvxDIDH6z4OM+aC8=
-github.com/MarkRosemaker/hugorepo v0.0.0-20261216195532-01036391ebd5 h1:vCnD9JRduW79tNjbFy1fSBB7+xCPVNqi5y69Of3yMEQ=
-github.com/MarkRosemaker/hugorepo v0.0.0-20261216195532-01036391ebd5/go.mod h1:Db6VDkkyzZ8vm3FzoMp1IVSSRq8mic7bvdHSYBrEHDw=
+github.com/MarkRosemaker/hugorepo v0.0.0-20261216210834-c64def723b6d h1:YY0e57vdOdyV6ClBDO/o2lRmeyKP/Gq2lFUUODPN+B8=
+github.com/MarkRosemaker/hugorepo v0.0.0-20261216210834-c64def723b6d/go.mod h1:Db6VDkkyzZ8vm3FzoMp1IVSSRq8mic7bvdHSYBrEHDw=
 github.com/MarkRosemaker/json2yaml v0.0.0-20261216170439-dc28c34ad9ab h1:YxAp3m3j1wbFyXPiVc+5m56D2gPBhefpJudzhRy3xHU=
 github.com/MarkRosemaker/json2yaml v0.0.0-20261216170439-dc28c34ad9ab/go.mod h1:eUwIjjooIESK1Ymw4bbMdSDF6feAblyZjxyoo5o/W6U=
 github.com/MarkRosemaker/jsonutil v0.0.0-20261216170441-1ddff98352bd h1:exxo2dceSQ5qMYE9TlsJZBcXUQs9ZiPiEDjd58jCOIg=
