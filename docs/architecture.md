@@ -699,6 +699,23 @@ moves only forward, and on a maintained run moves to what the npm registry
 tags `latest`. devtool asks the registry over HTTP, so a machine needs no npm
 to maintain a web app.
 
+## The go directive has a floor
+
+A repository with few dependencies keeps the `go` line it was created with,
+as only a dependency that requires a newer one raises it, and so misses
+language features the rest of the portfolio has. A maintained run raises it
+(`GoDirectiveTask` in `maintain/godirective.go`) right after `devtool update`
+and before the dependencies, so they update against the new version and `go
+fix` can use it. It runs `go mod edit -go=`, then `go mod tidy`, and `go mod
+vendor` where the module vendors.
+
+The floor is the language version of the Go that built devtool (`GoFloor`),
+as every machine that maintains the portfolio has at least that Go; a
+development toolchain gives none. A public library or API library is raised
+only to the release before, the oldest Go still supported upstream, since
+what it requires every module that imports it requires too. A line at or
+above the floor is left alone.
+
 ## Hugo repositories
 
 A Hugo module or theme is the `hugo` kind: a go.mod, no Go code, and a Hugo

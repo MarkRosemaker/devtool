@@ -22,7 +22,6 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | --- | --- | --- |
 | `release <level>`, `release upload-assets` | To take | [Releases](#releases) |
 | `apply-version-upgrades` | To take | [Upgrades between devtool versions](#upgrades-between-devtool-versions) |
-| `gomod update` (`gomod_update.go`, `internal/version/`) | To take | [A floor for the go directive](#a-floor-for-the-go-directive) |
 | `init`, `new <name>`, `repository` | To take, beyond API libraries | [Starting a repository](#starting-a-repository) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
 | `validate` | To take, smaller | [Validating devtool.json](#validating-devtooljson) |
@@ -349,114 +348,6 @@ applies them again — harmless, since each is idempotent.
 Report each upgrade as its own name through `Describe`, so a run reads
 `upgrade: move README/badges.md, readme → pushed`. Add the files an upgrade
 touches to `owners` in `maintain/update.go`, as for any generator.
-
----
-
-## A floor for the go directive
-
-`internal/cmd/gomod_update.go` and `internal/version/versions.go`.
-
-The legacy tool held one Go version for every repository (`version.Go`) and
-raised a repository's `go` directive to that version's major and minor where
-it was lower, with `go mod edit -go=1.21`.
-
-devtool has nothing equivalent. The "update dependencies" task runs `go get
--u ./...`, `go mod tidy` and `go mod vendor` (`gorepo.UpdateDependencies`),
-which raises the `go` line only when a dependency demands it. A repository
-with few dependencies keeps whatever `go` line it was created with, and loses
-language features (range-over-func, `errors.AsType`, `strings.FieldsSeq`)
-that every other repository in the portfolio can use. devtool's own `go.mod`
-says `go 1.27.0`; nothing makes the others follow.
-
-### Where the floor comes from
-
-The legacy constant had to be bumped by hand and was three years stale
-(`1.21.0`) when it was forked. Better to read it off the build doing the
-work: the Go version devtool was compiled with, which `buildVersion` already
-reports. Every machine that maintains the portfolio has at least that Go,
-because it built devtool.
-
-```go
-// goFloor is the lowest go directive a maintained repository keeps: the
-// language version of the toolchain this build of devtool was made with,
-// as "1.27". A repository already above it is left alone.
-func goFloor() (string, bool) {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "", false
-	}
-
-	// "go1.27.1" → "go1.27"; a development toolchain ("devel …") gives no floor.
-	lang := version.Lang(info.GoVersion)
-	if lang == "" {
-		return "", false
-	}
-
-	return strings.TrimPrefix(lang, "go"), true
-}
-```
-
-`version` is the standard library's `go/version`, which takes the
-`go1.27.1` form the toolchain reports and orders Go versions correctly
-(`go1.9` before `go1.10`), which comparing them as text does not.
-
-### The task
-
-```go
-// GoDirectiveTask raises go.mod's go line to the floor where it is lower.
-func GoDirectiveTask(repo engine.Repo, floor string) engine.Task {
-	return engine.Task{
-		Name:  "raise the go directive to " + floor,
-		Short: "go",
-		Run: func(ctx context.Context) error {
-			src, err := afero.ReadFile(repo.Fs(), "go.mod")
-			if err != nil {
-				return err
-			}
-
-			mod, err := modfile.ParseLax("go.mod", src, nil)
-			if err != nil {
-				return err
-			}
-
-			if mod.Go != nil && version.Compare("go"+mod.Go.Version, "go"+floor) >= 0 {
-				return nil // already there; an unchanged worktree commits nothing
-			}
-
-			// go mod edit rather than modfile's own writer: it keeps the
-			// toolchain line and the formatting the go command would.
-			if _, err := repo.ExecCommand(ctx, "go", "mod", "edit", "-go="+floor); err != nil {
-				return err
-			}
-
-			_, err = repo.ExecCommand(ctx, "go", "mod", "tidy")
-			return err
-		},
-	}
-}
-```
-
-Place it before "update dependencies" in `internal/run/tasks.go`, so the
-dependency update runs against the new language version and `go fix` (which
-comes after) can modernise code the raised version allows.
-
-### Two things to check before writing it
-
-- **The Makefile's `TOOL_GO`.** The generated Makefile installs tools with
-  the machine's own Go (`TOOL_GO := $(shell go env GOVERSION)`, then
-  `tools: export GOTOOLCHAIN := $(TOOL_GO)`). That is the same reasoning as
-  the floor — use what this machine has — so the two agree as long as
-  devtool was built on the machine that runs it, which `self-update` ensures.
-- **Libraries other people import.** Raising the `go` line of a public
-  library raises it for every module that depends on it. For this
-  portfolio's own consumers that is the point; for strangers it is a
-  breaking change in all but name. Consider exempting `library` and `apilib`
-  repositories that are public, or raising them only to the oldest Go
-  release still supported upstream (the current one minus one).
-
-The other two constants in `internal/version/versions.go` need nothing:
-`GolangciLint` is pinned per repository through `devtool.json`'s `tools`, and
-`Docker` belongs to the out-of-scope Dockerfile generator.
 
 ---
 
