@@ -1,46 +1,46 @@
 # cloud.google.com/go v0.123.0
 ## explicit; go 1.24.0
 cloud.google.com/go/civil
-# github.com/MarkRosemaker/cassette v0.0.0-20261214170415-485363bf8200
+# github.com/MarkRosemaker/cassette v0.0.0-20261215230259-2abe8742e119
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
-# github.com/MarkRosemaker/devtool-engine v0.0.0-20261210123041-30104a22ee6a
+# github.com/MarkRosemaker/devtool-engine v0.0.0-20261216105250-f846820df30b
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/devtool-engine/depgraph
 github.com/MarkRosemaker/devtool-engine/event
 github.com/MarkRosemaker/devtool-engine/maintain
 github.com/MarkRosemaker/devtool-engine/selfupdate
-# github.com/MarkRosemaker/errpath v0.0.0-20261214170252-2c7e12780323
+# github.com/MarkRosemaker/errpath v0.0.0-20261215230224-05b15abf00ac
 ## explicit; go 1.23.2
 github.com/MarkRosemaker/errpath
-# github.com/MarkRosemaker/ghrepo v0.0.0-20261214170317-c3fc211b0f76
+# github.com/MarkRosemaker/ghrepo v0.0.0-20261215230307-e3a80a0b9091
 ## explicit; go 1.26.0
 github.com/MarkRosemaker/ghrepo
-# github.com/MarkRosemaker/golangci-json v0.0.0-20261215110437-8b4ce66b71d2
+# github.com/MarkRosemaker/golangci-json v0.0.0-20261215230310-55513c3b9f0a
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/golangci-json
-# github.com/MarkRosemaker/gorepo v0.0.0-20261215110912-ba7bea5b02e0
+# github.com/MarkRosemaker/gorepo v0.0.0-20261215234935-507578c185b5
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261211075704-bc990550ecdb
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261216105314-e351e542895f
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
-# github.com/MarkRosemaker/json2yaml v0.0.0-20261214170252-20d87b01278d
+# github.com/MarkRosemaker/json2yaml v0.0.0-20261215230224-295d7f26bea0
 ## explicit; go 1.27
 github.com/MarkRosemaker/json2yaml
-# github.com/MarkRosemaker/jsonutil v0.0.0-20261214170254-97b2b154f167
+# github.com/MarkRosemaker/jsonutil v0.0.0-20261215230226-a90b4acee497
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261214170447-7283767b98ee
+# github.com/MarkRosemaker/openapi v0.0.0-20261215230334-cbe14f58311c
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
-# github.com/MarkRosemaker/ordmap v0.0.0-20261214170345-5943833f1907
+# github.com/MarkRosemaker/ordmap v0.0.0-20261215230242-17778f4cf1e4
 ## explicit; go 1.27
 github.com/MarkRosemaker/ordmap
-# github.com/MarkRosemaker/yaml v0.0.0-20261214170339-9c47f157f0e2
+# github.com/MarkRosemaker/yaml v0.0.0-20261215230253-dab913dfe753
 ## explicit; go 1.27
 github.com/MarkRosemaker/yaml
-# github.com/MarkRosemaker/yaml2json v0.0.0-20261214170252-83ca3e28ae2b
+# github.com/MarkRosemaker/yaml2json v0.0.0-20261215230224-016c7fa43242
 ## explicit; go 1.27
 github.com/MarkRosemaker/yaml2json
 # github.com/Masterminds/semver/v3 v3.5.0
@@ -128,10 +128,10 @@ github.com/fatih/color
 ## explicit; go 1.23
 github.com/fsnotify/fsnotify
 github.com/fsnotify/fsnotify/internal
-# github.com/go-api-libs/api v0.0.0-20261215110713-e60bf29cb59f
+# github.com/go-api-libs/api v0.0.0-20261216110245-632c80e3c159
 ## explicit; go 1.27
 github.com/go-api-libs/api
-# github.com/go-api-libs/freepublicapis v0.0.0-20261215111405-091ddd2400bc
+# github.com/go-api-libs/freepublicapis v0.0.0-20261216111124-d353876c252a
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261210170348-de58b310453c
@@ -315,7 +315,7 @@ github.com/subosito/gotenv
 # go.yaml.in/yaml/v3 v3.0.6
 ## explicit; go 1.16
 go.yaml.in/yaml/v3
-# golang.org/x/crypto v0.61.0
+# golang.org/x/crypto v0.62.0
 ## explicit; go 1.26.0
 golang.org/x/crypto/argon2
 golang.org/x/crypto/blake2b
