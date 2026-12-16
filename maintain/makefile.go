@@ -367,13 +367,14 @@ func hugoTargets(tools []Tool) []makeTarget {
 		{
 			Name:    "ready",
 			Comment: "After any change. Needs the network only for modules and npm packages not cached yet.",
-			Prereqs: []string{"generate", "test"},
+			Prereqs: []string{"generate", "fix", "test"},
 		},
 		{
 			Name:    "test",
 			Comment: "Builds the example site, failing at the first warning.",
 			Recipe:  []string{"devtool hugo test"},
 		},
+		{Name: "fix", Comment: "Rewrites what Hugo deprecated in the templates.", Recipe: []string{"devtool hugo fix"}},
 		{Name: "deps", Comment: "Moves every module to its latest version.", Recipe: []string{"devtool hugo deps"}},
 		{Name: "generate", Comment: "The files devtool owns.", Recipe: []string{"devtool update"}},
 		{
@@ -414,6 +415,11 @@ func hugoTargets(tools []Tool) []makeTarget {
 func toolInstalls(tools []Tool) []string {
 	installs := make([]string, 0, len(tools)+1)
 	for _, t := range tools {
+		// Not Go: devtool hugo test installs it, at the pin.
+		if t == dartSassTool {
+			continue
+		}
+
 		installs = append(installs, "go install "+t.Package+"@latest")
 	}
 

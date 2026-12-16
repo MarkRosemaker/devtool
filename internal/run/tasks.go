@@ -51,13 +51,18 @@ func tasks(
 	}
 }
 
-// hugoTasks is the sequence applied to a Hugo module or theme: what devtool
-// owns, then its modules. Go's fixers, linters and generators have no Go
-// code to work on.
+// hugoTasks is the sequence applied to a Hugo module or theme: what Hugo
+// deprecated, what devtool owns, then its modules. Go's fixers, linters and
+// generators have no Go code to work on.
+//
+// The fix and the modules are repairs: a repository a new Hugo broke gets
+// both before the test going in is given up on, since a deprecated template
+// and a stale npm lock each stop the build alone.
 func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, version string) []engine.Task {
 	return []engine.Task{
+		{Name: "hugo fix", Short: "fix", Run: func(context.Context) error { return hugo.Fix() }, Repair: true},
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
-		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies},
+		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
 	}
 }
 
