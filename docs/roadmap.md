@@ -34,12 +34,6 @@ Windows too; what is missing there is stopping the server when the test
 binary ends, which a shell waiting on a pipe does elsewhere (a job object
 would), and running it unprivileged where the test is an administrator.
 
-## Coverage before a public repository joins the portfolio
-
-A public repository added to `portfolio`'s list should have good coverage, at
-or above `maintain.CoverageFloor`, before it joins. A private one may join
-below it. The repositories listed now are fine as they are.
-
 ## Record how long each step took
 
 `devtool.json` already carries per-repository metadata, and a run now emits a
@@ -150,19 +144,6 @@ function's doc comment and body are exactly a README example's prose and code)
 and write `examples.md` itself, the same way it already writes `LICENSE`.
 Worth doing once drift between the two has actually been seen, not before —
 parsing Go source for this is a distinct, self-contained piece of work.
-
-## Adopting a hand-written CLAUDE.md
-
-The Claude task leaves anything already at `CLAUDE.md` alone, which is right as
-far as it goes but leaves a repository that had one holding two agent files
-that can disagree — and an agent reading the Claude-specific name gets the
-stale one.
-
-The other three generators adopt rather than leave: the file would move to
-`AGENTS/claude.md` and be linked from the generated `AGENTS.md`. That belongs
-in the task that writes `AGENTS.md` rather than in the one that writes
-`CLAUDE.md`, since only the former can link the fragment in the same run — done
-from the latter it would lag a run behind.
 
 ## Cap a repository's outside dependencies
 
