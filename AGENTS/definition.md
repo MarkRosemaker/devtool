@@ -9,6 +9,10 @@ slice or map.
 A new field also goes into `Definition.equal`, or a run that changes only that
 field leaves the file as it was.
 
+A field that takes only certain values, as `kind`, a database's `type` and a
+tool pin do, is checked in `LoadDefinition`, so a typo is refused before
+anything is written rather than part-way through an update.
+
 `kind` is inferred once and never again, so a change to `inferKind` reaches
 only repositories that have no `kind` yet. Every repository maintained since
 it existed has one.

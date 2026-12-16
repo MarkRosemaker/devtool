@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/spf13/afero"
+	"golang.org/x/mod/semver"
 )
 
 // DefinitionPath is where a repository says what it is, in its own root.
@@ -202,6 +203,23 @@ func LoadDefinition(fs afero.Fs) (Definition, bool, error) {
 	if !def.APILib.isZero() && def.Kind != KindAPILib {
 		return Definition{}, false, fmt.Errorf("%s: an apilib section on a %s, which is no API library",
 			DefinitionPath, cmp.Or(string(def.Kind), "repository of no kind yet"))
+	}
+
+	// Checked here, before anything is written, rather than where each is
+	// used: a typo otherwise fails part-way through an update.
+	for _, db := range def.Resources.Databases {
+		if db.Type != sqlite && db.Type != postgres {
+			return Definition{}, false, fmt.Errorf("%s: database %q has type %q, want %s or %s",
+				DefinitionPath, db.Name, db.Type, sqlite, postgres)
+		}
+	}
+
+	for tool, pin := range def.Tools {
+		// Empty is not pinned yet; npm writes its versions without semver's leading "v".
+		if pin != "" && !semver.IsValid(pin) && !semver.IsValid("v"+pin) {
+			return Definition{}, false, fmt.Errorf("%s: tool %q is pinned to %q, which is no version",
+				DefinitionPath, tool, pin)
+		}
 	}
 
 	return def, true, nil
