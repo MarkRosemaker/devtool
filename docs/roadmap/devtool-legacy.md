@@ -24,7 +24,7 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | `apply-version-upgrades` | To take | [Upgrades between devtool versions](#upgrades-between-devtool-versions) |
 | `init`, `new <name>`, `repository` | To take, beyond API libraries | [Starting a repository](#starting-a-repository) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
-| `validate` | To take, smaller | [Validating devtool.json](#validating-devtooljson) |
+| `validate` | Partly taken, the rest without a use case yet | [Validating devtool.json](#validating-devtooljson) |
 | `commands` (`commands.yaml`, `internal/app/`) | Absorbed | [Absorbed already](#absorbed-already) |
 | `required:` predicates (`smart_command.go`) | On the main roadmap | "Per-repository task sequences" |
 | `update` (`update.go`) | Absorbed | [Absorbed already](#absorbed-already) |
@@ -460,35 +460,17 @@ portfolio for nothing `make ci` does not already do; prefer the plain hook.
 
 `internal/cmd/validate.go`.
 
-The legacy validation checked one thing — that `team` was a known team — and
-could print its findings as a JSON body for a GitHub comment (`-o github`),
-with `-strict` turning warnings into a failing exit code. The team check is
-the previous organisation's, but the command is worth having in a smaller
-form, because `devtool.json` now carries things a typo silently breaks:
+`LoadDefinition` refuses an unknown `kind`, database `type` or tool pin as
+`devtool.json` is read. What is left waits for a use case:
 
-- a `kind` that is not one of `library`, `cli`, `webapp`, `apilib`;
-- a database `type` that is not `sqlite` or `postgres`;
-- a `webapp` section without `name` or `port` (refused at generation time
-  today, which is late);
-- a `tools` pin that is not a version.
+- A `webapp` section without `name` or `port` is refused only when its files
+  are generated.
+- An unknown field is dropped without a word, so `"kidn": "cli"` reads as no
+  kind and the kind is inferred instead. A warning would need
+  `DisallowUnknownFields` in a check of its own, as loading stays lenient.
+- A `devtool validate` command to run those checks on their own.
 
-```
-devtool validate            # findings on stderr, exit 1 on any error
-devtool validate -strict    # warnings fail too
-```
-
-`LoadDefinition` is the place to start: whatever it already refuses is half
-of this. Unknown fields are worth a warning — `encoding/json` drops them, so
-`"kidn": "cli"` reads as no kind at all and the kind is inferred instead.
-
-```go
-dec := json.NewDecoder(bytes.NewReader(src))
-dec.DisallowUnknownFields() // only in validate; loading stays lenient
-```
-
-The GitHub comment output is not worth taking: nothing here posts validation
-results to pull requests, and a failing `make ci` already says the same
-thing in CI.
+The legacy team check and GitHub comment output are not to take.
 
 ---
 

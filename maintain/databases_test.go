@@ -232,7 +232,7 @@ func TestDatabasesRefuses(t *testing.T) {
 		{
 			name: "a type devtool does not know",
 			file: DefinitionPath, content: `{"resources": {"databases": [{"name": "user", "type": "mysql"}]}}`,
-			want: "no kind of database",
+			want: "want sqlite or postgres",
 		},
 		{
 			name: "Postgres with a copy per something",
