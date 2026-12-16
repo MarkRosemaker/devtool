@@ -35,6 +35,7 @@ func TestAdoptGenerate(t *testing.T) {
 		own    bool
 	}{
 		"plain": {"github.com/go-api-libs/go-pkgsite", handGenerate("go tool openapi-codegen -client"), APILib{}, false},
+		"fake":  {"github.com/go-api-libs/go-pkgsite", handGenerate("go tool openapi-codegen -client -fake"), APILib{}, false},
 		"debug": {"github.com/go-api-libs/toggl", handGenerate("go tool openapi-codegen -client -debug"), APILib{Debug: true}, false},
 		"agent quoted": {
 			"github.com/go-api-libs/habitica",
@@ -86,7 +87,7 @@ func TestGenerateWritesWhatWasAdopted(t *testing.T) {
 	lib := APILib{Debug: true, Agent: "Habitica API Library (x)", Generate: []string{"go run ./cmd/extra"}}
 	src := string(apilibGenerate("github.com/go-api-libs/habitica", lib))
 
-	if !strings.Contains(src, `go tool openapi-codegen -client -debug -agent "Habitica API Library (x)"`+"\n"+
+	if !strings.Contains(src, `go tool openapi-codegen -client -fake -debug -agent "Habitica API Library (x)"`+"\n"+
 		directivePrefix+"go run ./cmd/extra\n") {
 		t.Errorf("generate.go:\n%s", src)
 	}

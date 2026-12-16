@@ -239,7 +239,7 @@ func TestFreePublicAPIsNamesTheShortenedPackage(t *testing.T) {
 
 			got := readFile(t, repo.Fs(), "generate.go")
 			if !strings.HasPrefix(got, goGenerated) || !strings.Contains(got, "\npackage snapchat\n") ||
-				!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -pkg snapchat\n") {
+				!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -fake -pkg snapchat\n") {
 				t.Errorf("generate.go:\n%s", got)
 			}
 		})
@@ -512,7 +512,7 @@ func TestFreePublicAPIsTakesOverAStandardGenerate(t *testing.T) {
 	runFreePublicAPIs(t, repo)
 
 	if got := readFile(t, repo.Fs(), "generate.go"); !strings.HasPrefix(got, goGenerated) ||
-		!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client\n"+directivePrefix+"go run ./cmd/extra\n") {
+		!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -fake\n"+directivePrefix+"go run ./cmd/extra\n") {
 		t.Errorf("a generate.go running more was not taken over with it:\n%s", got)
 	}
 
@@ -611,7 +611,7 @@ func TestFreePublicAPIsDebug(t *testing.T) {
 
 			got := readFile(t, repo.Fs(), "generate.go")
 			if !strings.HasPrefix(got, goGenerated) ||
-				!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -debug\n") {
+				!strings.HasSuffix(got, directivePrefix+"go tool openapi-codegen -client -fake -debug\n") {
 				t.Errorf("generate.go:\n%s", got)
 			}
 		})
@@ -624,7 +624,7 @@ func TestFreePublicAPIsDebug(t *testing.T) {
 	runFreePublicAPIs(t, repo)
 
 	if got := readFile(t, repo.Fs(), "generate.go"); !strings.HasPrefix(got, goGenerated) ||
-		!strings.HasSuffix(got, "go tool openapi-codegen -client -debug\n") {
+		!strings.HasSuffix(got, "go tool openapi-codegen -client -fake -debug\n") {
 		t.Errorf("generate.go:\n%s", got)
 	}
 
@@ -635,7 +635,7 @@ func TestFreePublicAPIsDebug(t *testing.T) {
 
 func TestGenerateDirectivesDebugAndPackage(t *testing.T) {
 	got := generateDirectives("github.com/go-api-libs/snapchat-unofficial", APILib{Debug: true})
-	if want := "go tool openapi-codegen -client -debug -pkg snapchat"; got[len(got)-1] != want {
+	if want := "go tool openapi-codegen -client -fake -debug -pkg snapchat"; got[len(got)-1] != want {
 		t.Errorf("got %q, want %q", got[len(got)-1], want)
 	}
 
