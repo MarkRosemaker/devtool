@@ -817,3 +817,10 @@ inherits whichever row that machine lands on.** Assertions about version
 behaviour belong in `internal/local` and `maintain`, where the version is a
 parameter and the updater is injected; a test at the binary level should
 assert only what holds on every row.
+
+One row installs. From a clean checkout behind the mark, the run self-updates
+for real: `go install` of the latest published devtool, into GOBIN. So the
+tests run the binary through `command` (`stdout_test.go`), which gives each
+run a GOBIN of its own; with the real one, `make ready` would replace the
+devtool installed on the machine with the published build. The same covers
+the tools a run installs where PATH has none.

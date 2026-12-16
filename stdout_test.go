@@ -39,10 +39,7 @@ func TestStdoutCarriesOnlyEvents(t *testing.T) {
 func stdoutCarriesOnlyEvents(t *testing.T, bin, flag string) {
 	t.Helper()
 
-	dir := throwawayRepo(t)
-
-	cmd := exec.CommandContext(t.Context(), bin, "update", flag)
-	cmd.Dir = dir
+	cmd := command(t, bin, throwawayRepo(t), "update", flag)
 
 	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -101,7 +98,7 @@ func TestLogsGoToStderr(t *testing.T) {
 	} {
 		t.Run(strings.Join(append([]string{"update"}, tc.flags...), " "), func(t *testing.T) {
 			args := append([]string{"update", "MarkRosemaker/openapi"}, tc.flags...)
-			cmd := exec.CommandContext(t.Context(), bin, args...)
+			cmd := command(t, bin, "", args...)
 
 			stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
 			cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -128,8 +125,7 @@ func TestALocalRunSaysWhatItDid(t *testing.T) {
 		t.Skip("builds a binary and runs git")
 	}
 
-	cmd := exec.CommandContext(t.Context(), build(t), "update")
-	cmd.Dir = throwawayRepo(t)
+	cmd := command(t, build(t), throwawayRepo(t), "update")
 
 	stdout, stderr := &bytes.Buffer{}, &bytes.Buffer{}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -162,6 +158,21 @@ func build(t *testing.T) string {
 	}
 
 	return bin
+}
+
+// command runs the built binary in dir with a GOBIN of the test's own. A run
+// installs there: a tool missing from PATH and, from a clean checkout behind
+// the mark, the latest published devtool. In the real GOBIN that would replace
+// the devtool the developer installed, and nothing would say so.
+func command(t *testing.T, bin, dir string, args ...string) *exec.Cmd {
+	t.Helper()
+
+	cmd := exec.CommandContext(t.Context(), bin, args...)
+	cmd.Dir = dir
+
+	cmd.Env = append(os.Environ(), "GOBIN="+t.TempDir())
+
+	return cmd
 }
 
 // throwawayRepo makes the smallest thing a local run will work on: a git
