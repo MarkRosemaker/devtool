@@ -38,6 +38,24 @@ func TestTheMaintainedSequenceWritesTheDefinition(t *testing.T) {
 	}
 }
 
+// TestToolsAreUpdatedBeforeTheyGenerate pins the tools' update ahead of the dependencies', which generates: a
+// generate.go the first task wrote can give a tool a flag only its latest version knows, and the version go.mod
+// pinned before fails on it, as openapi-codegen did on -fake.
+func TestToolsAreUpdatedBeforeTheyGenerate(t *testing.T) {
+	repo := &repository{Repository: &gorepo.Repository{}}
+
+	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843")
+
+	index := func(name string) int {
+		return slices.IndexFunc(seq, func(task engine.Task) bool { return task.Name == name })
+	}
+
+	tools, deps := index("update tools"), index("update dependencies")
+	if tools < 0 || deps < 0 || tools > deps {
+		t.Errorf("update tools at %d, update dependencies at %d: the tools must be updated first", tools, deps)
+	}
+}
+
 // TestTheListsCoverageWinsOverTheDefinitions guards the regression this fix
 // would otherwise have caused. Once devtool.json actually lands, every
 // repository has a coverage figure in it; if that won over the list, the list's
@@ -108,7 +126,7 @@ func TestTheGoLineIsRaisedBeforeTheDependencies(t *testing.T) {
 	raise := maintain.GoDirectiveTask(nil, "").Name
 
 	i, deps, fix := slices.Index(names, raise), slices.Index(names, "update dependencies"), slices.Index(names, "go fix")
-	if i < 1 || deps != i+1 || fix < deps {
+	if i != 1 || deps < i || fix < deps {
 		t.Errorf("the sequence is %q: want %q right after devtool update and before the dependencies and go fix", names, raise)
 	}
 }

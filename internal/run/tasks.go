@@ -28,6 +28,9 @@ const licenseHolder = "Marco Rösler (MarkRosemaker)"
 //     so they update against the new language version and go fix can use it.
 //   - Dependencies and tools are updated before the code is reformatted, so the
 //     formatters see the code the new versions produce.
+//   - Tools are updated before the dependencies, whose update generates: a
+//     generate.go devtool just wrote can give a tool a flag only its latest
+//     version knows, as -fake was to openapi-codegen.
 //   - Updating the dependencies generates again, so the tests after it see the
 //     code the new versions generate: a repository that tests its generated
 //     files against the generator fails on the update alone.
@@ -43,13 +46,13 @@ func tasks(
 	return []engine.Task{
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		maintain.GoDirectiveTask(repo, maintain.GoFloor()),
+		{Name: "update tools", Short: "tools", Run: repo.UpdateTools},
 		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet},
 		{Name: "golang-ci lint fix", Short: "lintfix", Run: func(ctx context.Context) error {
 			return r.Serialise(repo.GolangCILintFix)(ctx)
 		}},
-		{Name: "update tools", Short: "tools", Run: repo.UpdateTools},
 		{Name: "go generate", Short: "generate", Run: repo.generate},
 	}
 }
