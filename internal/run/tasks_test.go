@@ -1,6 +1,7 @@
 package run
 
 import (
+	"slices"
 	"testing"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
@@ -89,5 +90,25 @@ func TestAMaintainedRunMovesWhatOnlyItMoves(t *testing.T) {
 
 	if opts.Coverage != 91.5 || opts.Description != "A thing." || opts.Version != "v1.2.3" {
 		t.Errorf("the spec did not reach the update: %+v", opts)
+	}
+}
+
+// TestTheGoLineIsRaisedBeforeTheDependencies: the dependency update runs
+// against the raised language version, and go fix after it can modernise the
+// code the new version allows.
+func TestTheGoLineIsRaisedBeforeTheDependencies(t *testing.T) {
+	repo := &repository{Repository: &gorepo.Repository{}}
+	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843")
+
+	names := make([]string, len(seq))
+	for i, task := range seq {
+		names[i] = task.Name
+	}
+
+	raise := maintain.GoDirectiveTask(nil, "").Name
+
+	i, deps, fix := slices.Index(names, raise), slices.Index(names, "update dependencies"), slices.Index(names, "go fix")
+	if i < 1 || deps != i+1 || fix < deps {
+		t.Errorf("the sequence is %q: want %q right after devtool update and before the dependencies and go fix", names, raise)
 	}
 }

@@ -24,6 +24,8 @@ const licenseHolder = "Marco Rösler (MarkRosemaker)"
 //     and buildable even if a later task fails. One task, so devtool.json is
 //     committed with the rest instead of being written after the push and
 //     discarded by the next run.
+//   - The go line is raised to the floor before the dependencies are updated,
+//     so they update against the new language version and go fix can use it.
 //   - Dependencies and tools are updated before the code is reformatted, so the
 //     formatters see the code the new versions produce.
 //   - Updating the dependencies generates again, so the tests after it see the
@@ -40,6 +42,7 @@ func tasks(
 ) []engine.Task {
 	return []engine.Task{
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
+		maintain.GoDirectiveTask(repo, maintain.GoFloor()),
 		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet},
