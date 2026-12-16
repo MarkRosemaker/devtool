@@ -24,7 +24,6 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | `apply-version-upgrades` | To take | [Upgrades between devtool versions](#upgrades-between-devtool-versions) |
 | `gomod update` (`gomod_update.go`, `internal/version/`) | To take | [A floor for the go directive](#a-floor-for-the-go-directive) |
 | `init`, `new <name>`, `repository` | To take, beyond API libraries | [Starting a repository](#starting-a-repository) |
-| `github` | To take | [GitHub repository settings](#github-repository-settings) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
 | `validate` | To take, smaller | [Validating devtool.json](#validating-devtooljson) |
 | `commands` (`commands.yaml`, `internal/app/`) | Absorbed | [Absorbed already](#absorbed-already) |
@@ -254,11 +253,9 @@ func notes(ctx context.Context, repo engine.Repo, previous string) (string, erro
 }
 ```
 
-Squash merges change this: the subject line is the pull request title, and
-there are no merge commits. `devtool-legacy`'s `repoSettings` turned squash
-merging on and merge commits off, and [GitHub repository settings](#github-repository-settings)
-proposes the same, so the notes should read `git log --first-parent
---format='- %s'` instead. Pick the format after settling the settings.
+Pull requests merge squashed, though: the subject line is the pull request
+title, and there are no merge commits, so the notes should read `git log
+--first-parent --format='- %s'` instead.
 
 ### Not to take from the legacy command
 
@@ -475,97 +472,12 @@ The other two constants in `internal/version/versions.go` need nothing:
   it rarely can. The catalog ID and the requests are then optional and
   `apilib`-only. An owner other than `go-api-libs` needs telling apart as a
   user or an organisation, which `ghrepo` cannot do yet; `config.json` knows.
-- **Repository settings:** applied on creation, once
-  [GitHub repository settings](#github-repository-settings) exist.
 - **The portfolio:** `new` should not edit `portfolio`'s `config.json`, since
   its owner adds repositories through patchpal, but it can print the line to
   send: `/run MarkRosemaker/markdown-lint`.
 
 The interactive `info.yaml` questionnaire is not to take: what it asked
 belonged to the previous organisation.
-
----
-
-## GitHub repository settings
-
-`internal/cmd/github.go`.
-
-devtool already pushes a repository's description and topics to GitHub during
-a maintained run. It does not touch the repository's settings, so each
-repository keeps whatever it was created with. The legacy `repoSettings`
-enforced a merge policy, and some of it is policy this portfolio already
-states in prose without enforcing:
-
-- `DeleteBranchOnMerge: true`. The `AGENTS.md` template says "Merging deletes
-  the branch"; this is the setting that makes it true.
-- `AllowSquashMerge: true`, `AllowMergeCommit: false`, `AllowRebaseMerge:
-  false`. One commit per pull request on `main`, which matches "one commit per
-  piece of work".
-- `AllowAutoMerge: true` and `AllowUpdateBranch: true`. Lets a pull request
-  merge itself once checks pass, and offers the "Update branch" button.
-- `HasWiki`, `HasProjects`, `HasDownloads`: false. `docs/` is the wiki.
-
-### The task
-
-A task in `internal/run/tasks.go`, beside the description and topics, and a
-no-op in `internal/local` the way `SetTopics` is today
-(`internal/local/repo.go`: "SetDescription and SetTopics are GitHub's").
-
-```go
-// settings is the merge policy every maintained repository has on GitHub.
-// Visibility is not among them: it is read from GitHub and recorded, never
-// set.
-func settings() *github.Repository {
-	return &github.Repository{
-		AllowSquashMerge:    github.Ptr(true),
-		AllowMergeCommit:    github.Ptr(false),
-		AllowRebaseMerge:    github.Ptr(false),
-		AllowAutoMerge:      github.Ptr(true),
-		AllowUpdateBranch:   github.Ptr(true),
-		DeleteBranchOnMerge: github.Ptr(true),
-		HasWiki:             github.Ptr(false),
-		HasProjects:         github.Ptr(false),
-		HasDownloads:        github.Ptr(false),
-
-		// The squash commit's message is the pull request's title and body,
-		// so the log reads as the list of pull requests.
-		SquashMergeCommitTitle:   github.Ptr("PR_TITLE"),
-		SquashMergeCommitMessage: github.Ptr("PR_BODY"),
-	}
-}
-
-// applySettings edits the repository only where it differs, so an
-// unchanged repository costs one read and no write.
-func applySettings(ctx context.Context, r *ghrepo.Repository) error {
-	want := settings()
-	if matches(r.GitHub(), want) {
-		return nil
-	}
-
-	return r.Edit(ctx, want)
-}
-```
-
-`matches` compares only the fields `settings` sets; `ghrepo.Repository` would
-need to expose the `*github.Repository` it already holds (it reads
-`Description`, `Topics`, `Archived` and `Private` from it).
-
-Settings are not files, so this task never produces a commit, and the
-engine's rule — an unchanged worktree means nothing to commit — holds. Report
-an edit as a log line at info, so a run's account says when a repository's
-settings were corrected.
-
-### Not to take
-
-- `Private: true`. The legacy tool made every repository private on every
-  run. devtool reads visibility from GitHub and records it in `devtool.json`;
-  setting it would make public repositories private.
-- `Language: "Go"`. GitHub computes the language; the field is read-only and
-  the legacy call silently ignored it.
-- The commented-out branch protection, which required one approving review.
-  With one person working, required reviews mean bypassing protection on
-  every merge. If protection is wanted, require the status checks only, and
-  through a ruleset rather than classic branch protection.
 
 ---
 

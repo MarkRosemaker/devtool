@@ -46,6 +46,8 @@ func TestGenerateAgents(t *testing.T) {
 		for _, want := range []string{
 			"Pull `main` and branch from it",
 			"`feat/`, `fix/` or `chore/`",
+			// One commit on main per pull request, and the pull request is what it says.
+			"A pull request merges squashed: one commit on `main`, titled and\n  described as the pull request is",
 			// Merging deletes the branch, so the next work starts a new one.
 			"Merging deletes the branch.",
 			"One branch and one pull request at a time",

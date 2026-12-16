@@ -620,6 +620,14 @@ it. Where the default is neither `main` nor `master` and there is a `main`,
 the run makes `main` the default. If the clone is on the old branch, it is
 removed and cloned afresh, which puts it on `main`.
 
+So is the merge policy (`internal/run/settings.go`): pull requests merge
+squashed only, as one commit titled and described as the pull request was,
+the branch deleted once merged, auto-merge and the "Update branch" button
+on, and no wiki or projects, since `docs/` holds what they would. The run
+reads the repository on its own, since a listing of an owner's
+repositories leaves the merge settings out, and edits it only where it
+differs. Visibility is never set: it is read and recorded.
+
 A push go-git refuses because the remote's branch moved, as when a pull
 request is merged while the run works, is marked `engine.ErrRemoteMoved`
 (`remoteMoved` in `internal/run/repository.go`). go-git says so only in

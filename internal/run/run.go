@@ -28,6 +28,7 @@ import (
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/go-git/go-git/v6/plumbing/client"
 	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
+	"github.com/google/go-github/v80/github"
 	"golang.org/x/mod/modfile"
 )
 
@@ -84,6 +85,7 @@ func New(
 			gitOpts: []client.Option{client.WithHTTPAuth(
 				&githttp.BasicAuth{Username: "git", Password: token},
 			)},
+			github: github.NewClient(nil).WithAuthToken(token),
 		},
 		runner:  &engine.Runner{Inert: maintain.Inert},
 		events:  events,
