@@ -6,7 +6,7 @@ import (
 	"debug/buildinfo"
 	"encoding/json/v2"
 	"fmt"
-	"net/http"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,11 +59,16 @@ var playwrightTool = Tool{Name: "playwright", Package: "playwright", NPM: true, 
 // archives cover Linux only.
 var hugoTool = Tool{Name: "hugo", Package: "github.com/gohugoio/hugo", Module: "github.com/gohugoio/hugo"}
 
+// hugoTools are what a Hugo repository's build runs: Hugo, and the Dart Sass
+// Hugo compiles Sass with.
+var hugoTools = []Tool{hugoTool, dartSassTool}
+
 // toolsFor are the tools a repository with this definition needs. A Hugo
-// repository needs only Hugo: there is no Go code to lint, scan or document.
+// repository needs only what its build runs: there is no Go code to lint,
+// scan or document.
 func toolsFor(def Definition) []Tool {
 	if def.Kind == KindHugo {
-		return []Tool{hugoTool}
+		return slices.Clone(hugoTools)
 	}
 
 	tools := slices.Clone(houseTools)
@@ -179,30 +184,33 @@ func pinTools(ctx context.Context, ops ToolOps, def Definition, checkLatest bool
 	return pins, nil
 }
 
-// EnsureHugo installs the Hugo the repository's definition pins, or the
-// latest where it pins none, unless the one on PATH is at least that. A Hugo
-// repository's test is a build, and the first one runs before the update task
-// has pinned or installed anything, on a machine that may have no Hugo yet.
+// EnsureHugo installs the Hugo and the Dart Sass the repository's definition
+// pins, or the latest where it pins none, unless the one on PATH is at least
+// that. A Hugo repository's test is a build, and the first one runs before the
+// update task has pinned or installed anything, on a machine that may have
+// neither yet.
 func EnsureHugo(ctx context.Context, ops ToolOps, fs afero.Fs) error {
 	def, _, err := LoadDefinition(fs)
 	if err != nil {
 		return err
 	}
 
-	pin := def.Tools[hugoTool.Name]
+	for _, t := range hugoTools {
+		pin := def.Tools[t.Name]
 
-	installed := ops.Installed(hugoTool)
-	if installed != "" && newest(pin, installed) == installed {
-		return nil
-	}
+		installed := ops.Installed(t)
+		if installed != "" && newest(pin, installed) == installed {
+			continue
+		}
 
-	version := pin
-	if !usable(version) {
-		version = "latest"
-	}
+		version := pin
+		if !usable(version) {
+			version = "latest"
+		}
 
-	if err := ops.Install(ctx, hugoTool, version); err != nil {
-		return fmt.Errorf("installing hugo@%s: %w", version, err)
+		if err := ops.Install(ctx, t, version); err != nil {
+			return fmt.Errorf("installing %s@%s: %w", t.Name, version, err)
+		}
 	}
 
 	return nil
@@ -232,8 +240,13 @@ func newest(a, b string) string {
 // SystemTools pins tools on this machine with the go command.
 type SystemTools struct{}
 
-// Installed reads the version go install stamped into the binary on PATH.
+// Installed reads the version go install stamped into the binary on PATH,
+// or the one Dart Sass reports.
 func (SystemTools) Installed(t Tool) string {
+	if t == dartSassTool {
+		return installedDartSass(context.Background())
+	}
+
 	path, err := exec.LookPath(t.Name)
 	if err != nil {
 		return ""
@@ -250,6 +263,10 @@ func (SystemTools) Installed(t Tool) string {
 // Install runs go install with this machine's Go as the toolchain: a tool
 // built with an older Go than the module it analyses targets refuses to run.
 func (SystemTools) Install(ctx context.Context, t Tool, version string) error {
+	if t == dartSassTool {
+		return installDartSass(ctx, version)
+	}
+
 	goVersion, err := goEnv(ctx, "GOVERSION")
 	if err != nil {
 		return err
@@ -268,9 +285,13 @@ func (SystemTools) Install(ctx context.Context, t Tool, version string) error {
 
 // Latest asks the module proxy, from outside any module: inside one with a
 // vendor directory, go list refuses to query versions at all. An npm package
-// it asks the npm registry, which needs no npm on the machine.
+// it asks the npm registry, which needs no npm on the machine, and so does
+// Dart Sass.
 func (SystemTools) Latest(ctx context.Context, t Tool) (string, error) {
-	if t.NPM {
+	switch {
+	case t == dartSassTool:
+		return latestDartSass(ctx)
+	case t.NPM:
 		return latestNPM(ctx, t.Package)
 	}
 
@@ -295,21 +316,27 @@ func (SystemTools) Latest(ctx context.Context, t Tool) (string, error) {
 // for this process and everything it starts, so the tools it pins are the
 // ones that run — the Makefile does the same for itself.
 func UseToolBin(ctx context.Context) error {
-	dir, err := goEnv(ctx, "GOBIN")
+	dir, err := toolBin(ctx)
 	if err != nil {
 		return err
 	}
 
-	if dir == "" {
-		gopath, err := goEnv(ctx, "GOPATH")
-		if err != nil {
-			return err
-		}
+	return os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
 
-		dir = filepath.Join(filepath.SplitList(gopath)[0], "bin")
+// toolBin is the directory go install writes to: GOBIN, or GOPATH's bin.
+func toolBin(ctx context.Context) (string, error) {
+	dir, err := goEnv(ctx, "GOBIN")
+	if err != nil || dir != "" {
+		return dir, err
 	}
 
-	return os.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	gopath, err := goEnv(ctx, "GOPATH")
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(filepath.SplitList(gopath)[0], "bin"), nil
 }
 
 func goEnv(ctx context.Context, name string) (string, error) {
@@ -382,27 +409,14 @@ var npmRegistry = "https://registry.npmjs.org"
 
 // latestNPM is the version npm's "latest" tag names for pkg.
 func latestNPM(ctx context.Context, pkg string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, npmRegistry+"/"+pkg+"/latest", nil)
-	if err != nil {
-		return "", err
-	}
-
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer res.Body.Close()
-
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("the npm registry answered %s for %s", res.Status, pkg)
-	}
-
 	var latest struct {
 		Version string `json:"version"`
 	}
 
-	if err := json.UnmarshalRead(res.Body, &latest); err != nil {
-		return "", fmt.Errorf("reading the npm registry's answer for %s: %w", pkg, err)
+	if err := getNPM(ctx, npmRegistry+"/"+pkg+"/latest", func(r io.Reader) error {
+		return json.UnmarshalRead(r, &latest)
+	}); err != nil {
+		return "", err
 	}
 
 	if !semver.IsValid("v" + latest.Version) {

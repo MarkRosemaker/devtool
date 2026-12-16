@@ -49,7 +49,9 @@ the work in hand cannot go on without the fix.
   generators own, fixes and formats what it can, then vets and runs the
   tests. It needs no network beyond the module cache, so it runs in a
   sandbox. `make tools` installs what it shells out to, and the Makefile
-  puts that directory on its own `PATH`, so you do not have to.
+  puts that directory on its own `PATH`, so you do not have to. In a fresh
+  checkout, run `make tools` first: `make ready` stops at the first tool it
+  cannot find.
 - Because it regenerates, it may leave changes of its own. Those are its
   output, not a failure: read them, and commit them with the work where they
   follow from it, or on their own where they are drift an earlier run left
@@ -118,6 +120,26 @@ ideas to it outside any conversation.
 - Check a claim before writing it down: read the source, run the command.
 - Ask before making a decision that is the owner's — scope, or which of two
   designs. Do not ask about the process above; follow it.
+
+## Calling an API
+
+- Call an API through its library under
+  [go-api-libs](https://github.com/go-api-libs) where there is one. Where
+  there is none, or none good enough, consider starting one with
+  `devtool new`: it records real calls and generates the library from them,
+  with the `openapi-*` tools.
+- Never hand-roll a call. Where the framework cannot do what is needed,
+  improve it, in the library or in the `openapi-*` tools, rather than
+  working around it here.
+- A library generated in debug mode has `WithDebugFile`: always create its
+  client with `NewClient(WithDebugFile("debug/<library>.json"))`, so a
+  response it cannot decode is recorded there, for the library to learn
+  from. No other option: no HTTP client of your own, no key passed in. Only
+  a test passes more, what it needs to reach a fake API, such as
+  `WithBaseURL` and `WithHTTPClient`.
+- Credentials come from the environment variable the library reads, which
+  `NewClient`'s documentation names. `NewClient` fails without them, so
+  there is nothing to check here.
 
 ## Reviews
 

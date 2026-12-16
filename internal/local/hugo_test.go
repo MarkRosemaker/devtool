@@ -145,4 +145,23 @@ func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
 	if err := HugoDeps(t.Context(), dir, &fakeHugo{}); err == nil {
 		t.Error("hugo deps ran on a Go library")
 	}
+
+	if err := HugoFix(t.Context(), dir); err == nil {
+		t.Error("hugo fix ran on a Go library")
+	}
+}
+
+// TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, with
+// no Hugo needed.
+func TestHugoFix(t *testing.T) {
+	dir := hugoDir(t, true)
+	write(t, dir, "layouts/partials/x.html", `{{ .Site.LanguageCode }}`)
+
+	if err := HugoFix(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+
+	if b, err := os.ReadFile(filepath.Join(dir, "layouts/partials/x.html")); err != nil || string(b) != `{{ .Site.Language.Locale }}` {
+		t.Errorf("the partial is %q, %v; want it rewritten", b, err)
+	}
 }

@@ -123,22 +123,32 @@ devtool:
       short: Test or update the Hugo module or theme you are standing in
       long: |-
         hugo works on a Hugo module or theme, as the Makefile devtool writes for
-        one calls it: test builds its example site, and deps moves its modules.
+        one calls it: test builds its example site, fix rewrites what Hugo
+        deprecated, and deps moves its modules.
       commands:
+        fix:
+          short: Rewrite what Hugo deprecated in the templates
+          long: |-
+            fix rewrites what Hugo has deprecated or removed in the templates of the
+            repository and of each Hugo project in it, such as its example site, to
+            what Hugo names in its place, as "go fix" does for Go code: .Site.Data
+            becomes hugo.Data, for one. A maintained run does the same where a new
+            Hugo breaks the build.
         test:
           short: Build the example site strictly and report the share of the templates it used
           long: |-
             test builds the example site twice, as the maintained run tests a Hugo
             repository: first to list the templates no page used, then strictly,
             failing at the first warning. It builds a copy, so nothing in the
-            repository changes, and installs the Hugo devtool.json pins first where
-            the one on PATH is missing or older. Unlike "devtool test" it records
-            nothing.
+            repository changes, and installs the Hugo and Dart Sass devtool.json pins
+            first where the one on PATH is missing or older. Unlike "devtool test" it
+            records nothing.
         deps:
           short: Move every module to its latest version
           long: |-
             deps runs "hugo mod get -u ./...", then "hugo mod tidy" in the repository
-            and each project in it, and "hugo mod vendor" where one vendors. A
+            and each project in it, "hugo mod vendor" where one vendors, and "npm
+            update --package-lock-only" where one has a package-lock.json. A
             require replaced with a local folder, such as the example site's on the
             repository itself, keeps its version.
     self-update:

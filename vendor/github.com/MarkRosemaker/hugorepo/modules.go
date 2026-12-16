@@ -12,7 +12,9 @@ import (
 
 // UpdateDependencies moves every module the repository and the Hugo projects
 // in it, such as its example site, depend on to its latest version, then
-// tidies each. A project that vendors its modules has them vendored again.
+// tidies each. A project that vendors its modules has them vendored again,
+// and one with a package-lock.json has its npm packages moved to the latest
+// its package.json allows, in the lock alone.
 //
 // A require that go.mod replaces with a local folder keeps its version. The
 // folder is what builds, and the example site's require on the repository
@@ -50,6 +52,14 @@ func (r Repository) UpdateDependencies(ctx context.Context) error {
 			return err
 		} else if ok {
 			if _, err := r.hugo(ctx, "mod", "vendor", "--source", dir); err != nil {
+				return err
+			}
+		}
+
+		if ok, err := exists(r, path.Join(dir, "package-lock.json")); err != nil {
+			return err
+		} else if ok {
+			if _, err := r.run(ctx, "npm", "update", "--package-lock-only", "--prefix", dir, "--no-audit", "--no-fund"); err != nil {
 				return err
 			}
 		}

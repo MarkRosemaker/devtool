@@ -2,6 +2,8 @@ package run
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -66,12 +68,12 @@ func hugoModule(name string, imports ...string) map[string]string {
 	}
 }
 
-// opened is the repository the source opens for owner/name, as the run
+// opened is the repository the source opens for alice/name, as the run
 // itself has it: the fake's own sequence and test stand in for the real ones.
-func opened(t *testing.T, src *fakeSource, owner, name string) *repository {
+func opened(t *testing.T, src *fakeSource, name string) *repository {
 	t.Helper()
 
-	r, err := src.open(t.Context(), owner, name)
+	r, err := src.open(t.Context(), "alice", name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,8 +91,9 @@ func taskNames(tasks []engine.Task) []string {
 }
 
 // TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
-// go vet, the linter or go generate to work on, so its sequence is what
-// devtool owns and its modules. A kind that cannot be read fails the run of
+// go vet, the linter or go generate to work on, so its sequence is the fix
+// of what Hugo deprecated, what devtool owns and its modules, the first and
+// last of them repairs. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
@@ -99,11 +102,18 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src.add("alice", "odd", map[string]string{"go.mod": goMod("github.com/alice/odd"), maintain.DefinitionPath: `{"kind": "jekyll"}`})
 
 	sequence := func(name string) []engine.Task {
-		return opened(t, src, "alice", name).sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})
+		return opened(t, src, name).sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})
 	}
 
-	if got, want := taskNames(sequence("module")), []string{"devtool update", "update dependencies"}; !slices.Equal(got, want) {
+	module := sequence("module")
+	if got, want := taskNames(module), []string{"hugo fix", "devtool update", "update dependencies"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
+	}
+
+	for _, task := range module {
+		if want := task.Name != "devtool update"; task.Repair != want {
+			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
+		}
 	}
 
 	if got := taskNames(sequence("lib")); !slices.Contains(got, "go vet") {
@@ -113,6 +123,30 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	odd := sequence("odd")
 	if len(odd) != 1 || odd[0].Run(t.Context()) == nil {
 		t.Errorf("an unknown kind gives the sequence %q, want one task that fails", taskNames(odd))
+	}
+}
+
+// TestHugoFixRewritesTheRepository: the first task of a Hugo repository's
+// sequence rewrites what Hugo deprecated in the clone it runs in.
+func TestHugoFixRewritesTheRepository(t *testing.T) {
+	src := newFakeSource(t)
+
+	files := hugoModule("module")
+	files["layouts/partials/x.html"] = "{{ with site.Data.links }}{{ . }}{{ end }}\n"
+	dir := src.add("alice", "module", files)
+
+	fix := opened(t, src, "module").sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})[0]
+	if err := fix.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(filepath.Join(dir, "layouts", "partials", "x.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "{{ with hugo.Data.links }}{{ . }}{{ end }}\n"; string(got) != want {
+		t.Errorf("%s = %q, want %q", fix.Name, got, want)
 	}
 }
 
@@ -127,11 +161,11 @@ func TestAHugoRepositoryIsTestedByItsBuild(t *testing.T) {
 	src.add("alice", "lib", map[string]string{"go.mod": goMod("github.com/alice/lib"), "lib.go": "package lib\n"})
 	src.add("alice", "module", hugoModule("module"))
 
-	if test, err := opened(t, src, "alice", "lib").test(); err != nil || test != nil {
+	if test, err := opened(t, src, "lib").test(); err != nil || test != nil {
 		t.Errorf("a Go library has a test of its own (%v), want its Go tests", err)
 	}
 
-	test, err := opened(t, src, "alice", "module").test()
+	test, err := opened(t, src, "module").test()
 	if err != nil || test == nil {
 		t.Fatalf("a Hugo module has no test of its own (%v)", err)
 	}

@@ -53,7 +53,7 @@ var (
 	hugoCmd = &cobra.Command{
 		Use:           "hugo",
 		Short:         "Test or update the Hugo module or theme you are standing in",
-		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, and deps moves its modules.",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo\ndeprecated, and deps moves its modules.",
 		RunE:          runHugoCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -63,8 +63,18 @@ var (
 	hugoDepsCmd = &cobra.Command{
 		Use:           "deps",
 		Short:         "Move every module to its latest version",
-		Long:          "deps runs \"hugo mod get -u ./...\", then \"hugo mod tidy\" in the repository\nand each project in it, and \"hugo mod vendor\" where one vendors. A\nrequire replaced with a local folder, such as the example site's on the\nrepository itself, keeps its version.",
+		Long:          "deps runs \"hugo mod get -u ./...\", then \"hugo mod tidy\" in the repository\nand each project in it, \"hugo mod vendor\" where one vendors, and \"npm\nupdate --package-lock-only\" where one has a package-lock.json. A\nrequire replaced with a local folder, such as the example site's on the\nrepository itself, keeps its version.",
 		RunE:          runHugoDepsCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// hugoFixCmd is the fix command.
+	hugoFixCmd = &cobra.Command{
+		Use:           "fix",
+		Short:         "Rewrite what Hugo deprecated in the templates",
+		Long:          "fix rewrites what Hugo has deprecated or removed in the templates of the\nrepository and of each Hugo project in it, such as its example site, to\nwhat Hugo names in its place, as \"go fix\" does for Go code: .Site.Data\nbecomes hugo.Data, for one. A maintained run does the same where a new\nHugo breaks the build.",
+		RunE:          runHugoFixCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
@@ -73,7 +83,7 @@ var (
 	hugoTestCmd = &cobra.Command{
 		Use:           "test",
 		Short:         "Build the example site strictly and report the share of the templates it used",
-		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo devtool.json pins first where\nthe one on PATH is missing or older. Unlike \"devtool test\" it records\nnothing.",
+		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo and Dart Sass devtool.json pins\nfirst where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
 		RunE:          runHugoTestCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -158,6 +168,7 @@ func init() {
 	devtoolCmd.AddCommand(downstreamCmd)
 	devtoolCmd.AddCommand(hugoCmd)
 	hugoCmd.AddCommand(hugoDepsCmd)
+	hugoCmd.AddCommand(hugoFixCmd)
 	hugoCmd.AddCommand(hugoTestCmd)
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)

@@ -75,49 +75,59 @@ func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
 	}
 }
 
-// TestAHugoRepositoryPinsOnlyHugo: there is no Go code to lint, scan or
-// document, so the Go tools' pins go and Hugo's takes their place.
-func TestAHugoRepositoryPinsOnlyHugo(t *testing.T) {
-	ops := &fakeTools{installed: with(every(), hugoTool.Name, "v0.172.0")}
+// TestAHugoRepositoryPinsOnlyItsBuild: there is no Go code to lint, scan or
+// document, so the Go tools' pins go and Hugo's and Dart Sass's take their
+// place.
+func TestAHugoRepositoryPinsOnlyItsBuild(t *testing.T) {
+	installed := with(with(every(), hugoTool.Name, "v0.172.0"), dartSassTool.Name, "v1.109.0")
+	ops := &fakeTools{installed: installed}
 
 	pins, err := pinTools(t.Context(), ops, Definition{Kind: KindHugo, Tools: every()}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if want := map[string]string{hugoTool.Name: "v0.172.0"}; !maps.Equal(pins, want) {
+	if want := map[string]string{hugoTool.Name: "v0.172.0", dartSassTool.Name: "v1.109.0"}; !maps.Equal(pins, want) {
 		t.Errorf("pins = %v, want %v", pins, want)
 	}
 
 	if len(ops.installs) > 0 {
-		t.Errorf("installed %v with Hugo already at its pin", ops.installs)
+		t.Errorf("installed %v with Hugo and Dart Sass already installed", ops.installs)
 	}
 }
 
 // TestEnsureHugo: the build that tests a Hugo repository runs before the
-// update task pins anything, so it installs the Hugo it needs itself — and
-// only where the one on PATH is missing or behind the pin.
+// update task pins anything, so it installs the Hugo and the Dart Sass it
+// needs itself — and only where the one on PATH is missing or behind the pin.
 func TestEnsureHugo(t *testing.T) {
+	const sassAtPin = "v1.109.0"
+
 	for _, tc := range []struct {
-		name, pin, installed string
-		wantInstalls         []string
+		name                   string
+		hugoPin, hugoInstalled string
+		sassPin, sassInstalled string
+		wantInstalls           []string
 	}{
-		{"nothing installed, nothing pinned", "", "", []string{"hugo@latest"}},
-		{"nothing installed", "v0.172.0", "", []string{"hugo@v0.172.0"}},
-		{"behind the pin", "v0.172.0", "v0.171.0", []string{"hugo@v0.172.0"}},
-		{"at the pin", "v0.172.0", "v0.172.0", nil},
-		{"ahead of the pin", "v0.172.0", "v0.173.0", nil},
-		{"installed, nothing pinned", "", "v0.172.0", nil},
+		{"nothing installed, nothing pinned", "", "", "", "", []string{"hugo@latest", "sass@latest"}},
+		{"nothing installed", "v0.172.0", "", sassAtPin, "", []string{"hugo@v0.172.0", "sass@" + sassAtPin}},
+		{"Hugo behind the pin", "v0.172.0", "v0.171.0", sassAtPin, sassAtPin, []string{"hugo@v0.172.0"}},
+		{"Dart Sass behind the pin", "v0.172.0", "v0.172.0", sassAtPin, "v1.108.0", []string{"sass@" + sassAtPin}},
+		{"at the pins", "v0.172.0", "v0.172.0", sassAtPin, sassAtPin, nil},
+		{"ahead of the pins", "v0.172.0", "v0.173.0", sassAtPin, "v1.110.0", nil},
+		{"installed, nothing pinned", "", "v0.172.0", "", sassAtPin, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fs := afero.NewMemMapFs()
-			if tc.pin != "" {
-				writeFile(t, fs, DefinitionPath, `{"kind": "hugo", "tools": {"hugo": "`+tc.pin+`"}}`)
-			}
+			writeFile(t, fs, DefinitionPath, `{"kind": "hugo", "tools": {"hugo": "`+tc.hugoPin+`", "sass": "`+tc.sassPin+`"}}`)
 
-			ops := &fakeTools{installed: map[string]string{}, latest: map[string]string{"hugo": "v0.180.0"}}
-			if tc.installed != "" {
-				ops.installed["hugo"] = tc.installed
+			ops := &fakeTools{
+				installed: map[string]string{},
+				latest:    map[string]string{"hugo": "v0.180.0", "sass": "v1.120.0"},
+			}
+			for name, v := range map[string]string{"hugo": tc.hugoInstalled, "sass": tc.sassInstalled} {
+				if v != "" {
+					ops.installed[name] = v
+				}
 			}
 
 			if err := EnsureHugo(t.Context(), ops, fs); err != nil {
@@ -146,7 +156,7 @@ func TestAHugoMakefile(t *testing.T) {
 	got := readFile(t, fs, makefilePath)
 
 	for _, want := range []string{
-		"\nall: ci\n", "\nci: ready verify\n", "\nready: generate test\n",
+		"\nall: ci\n", "\nci: ready verify\n", "\nready: generate fix test\n", "\nfix:\n\tdevtool hugo fix\n",
 		"\ntest:\n\tdevtool hugo test\n", "\ndeps:\n\tdevtool hugo deps\n", "\ngenerate:\n\tdevtool update\n",
 		"\nverify: generate\n\tgit diff --exit-code\n",
 		"\ntools:\n\tgo install github.com/gohugoio/hugo@latest\n\tgo install " + devtoolModule + "@latest\n",

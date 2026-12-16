@@ -52,6 +52,17 @@ func HugoDeps(ctx context.Context, dir string, tools maintain.ToolOps) error {
 	return hugo.UpdateDependencies(ctx)
 }
 
+// HugoFix rewrites what Hugo deprecated in the templates of the Hugo
+// repository at dir, as a maintained run does when a new Hugo breaks it.
+func HugoFix(ctx context.Context, dir string) error {
+	_, hugo, err := openHugo(ctx, dir)
+	if err != nil {
+		return err
+	}
+
+	return hugo.Fix()
+}
+
 // openHugo opens the repository at dir, refusing one that is not a Hugo
 // module or theme.
 func openHugo(ctx context.Context, dir string) (*repo, *hugorepo.Repository, error) {
