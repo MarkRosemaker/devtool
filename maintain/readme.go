@@ -66,13 +66,10 @@ type readmeData struct {
 	// the repository rather than for the public.
 	Private bool
 
-	// Coverage is the percentage the previous run measured, whole rather
-	// than fractional: a badge reading "96%" says everything "96.4%" does.
-	//
-	// It is what the run already knows, not something a fragment carries,
-	// so it lags by one run on a repository whose coverage just changed.
-	// Moving the figure into the repository itself is what fixes that, and
-	// is the roadmap's repository-owned metadata.
+	// Coverage is the percentage of the code as the run found it, whole
+	// rather than fractional: a badge reading "96%" says everything "96.4%"
+	// does. A run that tests measures it first; one that does not, a plain
+	// rebuild, has the figure the last run recorded.
 	Coverage int
 
 	// Badges is whatever README/badges.md holds beyond its frontmatter:

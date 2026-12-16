@@ -2,7 +2,10 @@ package maintain
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 )
 
 // TestDescribeUpdate: one commit, reported as the parts that made it, in the
@@ -42,5 +45,51 @@ func TestDescribeUpdate(t *testing.T) {
 func TestUpdateTaskDescribesItself(t *testing.T) {
 	if UpdateTask(nil, UpdateOptions{}).Describe == nil {
 		t.Error("UpdateTask does not describe its commits")
+	}
+}
+
+// TestTheBadgeShowsWhatThisRunMeasured: the README badge and devtool.json
+// show the coverage of the code as the run found it, not the figure the run
+// before recorded, which a pull request merged since may have moved.
+func TestTheBadgeShowsWhatThisRunMeasured(t *testing.T) {
+	repo := &fakeRepo{coverage: 88, private: true}
+	writeFile(t, repo.Fs(), "go.mod", "module example.com/user/gorepo\n\ngo 1.27\n")
+	writeFile(t, repo.Fs(), "lib.go", "package gorepo\n")
+
+	seq := func(*engine.Runner, engine.Repo, engine.Spec) []engine.Task {
+		return []engine.Task{UpdateTask(repo, UpdateOptions{Holder: "H", Coverage: 70})}
+	}
+
+	if res := (&engine.Runner{}).Update(t.Context(), repo, engine.Spec{Coverage: 70}, seq, nil); res.Err != nil {
+		t.Fatal(res.Err)
+	}
+
+	if got := readFile(t, repo.Fs(), readmePath); !strings.Contains(got, "badge/coverage-88%25") {
+		t.Errorf("the badge is not this run's 88%%:\n%s", got)
+	}
+
+	def, _, err := LoadDefinition(repo.Fs())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if def.Coverage != 88 {
+		t.Errorf("devtool.json records %v, want this run's 88", def.Coverage)
+	}
+}
+
+// TestARebuildKeepsTheRecordedFigure: a plain rebuild measures nothing, so the
+// badge shows what was recorded.
+func TestARebuildKeepsTheRecordedFigure(t *testing.T) {
+	repo := &fakeRepo{private: true}
+	writeFile(t, repo.Fs(), "go.mod", "module example.com/user/gorepo\n\ngo 1.27\n")
+	writeFile(t, repo.Fs(), "lib.go", "package gorepo\n")
+
+	if err := UpdateTask(repo, UpdateOptions{Holder: "H", Coverage: 70}).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readFile(t, repo.Fs(), readmePath); !strings.Contains(got, "badge/coverage-70%25") {
+		t.Errorf("the badge is not the recorded 70%%:\n%s", got)
 	}
 }

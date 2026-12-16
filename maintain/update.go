@@ -15,9 +15,11 @@ type UpdateOptions struct {
 	// Holder is the copyright holder written into LICENSE.
 	Holder string
 
-	// Coverage is the figure the README badge shows and devtool.json records.
-	// Zero means nothing was measured for this run: the recorded figure stays,
-	// and the README generator falls back to it.
+	// Coverage is the figure the README badge shows and devtool.json records,
+	// as recorded before the run. A run that measured coverage first, as a
+	// maintained one does, uses its own measurement instead. Zero means
+	// nothing was measured: the recorded figure stays, and the README
+	// generator falls back to it.
 	Coverage float64
 
 	// Version is the devtool build doing the work, recorded only where the
@@ -153,6 +155,12 @@ func ownerOf(file string) (string, bool) {
 func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error {
 	if err := checkOldRecordings(repo.Fs()); err != nil {
 		return err
+	}
+
+	// What this run measured, where it has, over what the run before recorded:
+	// the badge and devtool.json then describe the code as it is now.
+	if measured, ok := engine.MeasuredCoverage(ctx); ok {
+		opts.Coverage = measured
 	}
 
 	before, err := changedPaths(repo)
