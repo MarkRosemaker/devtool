@@ -122,11 +122,12 @@ it and moves on. A strict build's `ERROR` and `WARN` lines name the template
 and the deprecation, which is what an issue would want to carry, and a
 repair that did not cure it says so in the error.
 
-## Dart Sass on Windows
+## Dart Sass and the Sass migrator on Windows
 
-devtool installs Dart Sass on Linux and macOS only. The Windows package runs
-through `sass.bat`, which a symlink in GOBIN cannot stand in for: it needs a
-shim of its own.
+devtool installs Dart Sass and the Sass migrator on Linux and macOS only.
+The Windows package of Dart Sass runs through `sass.bat`, and the migrator
+is a script Windows does not run by its first line, so a symlink in GOBIN
+cannot stand in for either: each needs a shim of its own.
 
 ## Hugo in local runs
 

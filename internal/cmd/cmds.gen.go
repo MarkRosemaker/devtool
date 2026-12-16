@@ -53,7 +53,7 @@ var (
 	hugoCmd = &cobra.Command{
 		Use:           "hugo",
 		Short:         "Test or update the Hugo module or theme you are standing in",
-		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo\ndeprecated, and deps moves its modules.",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, and deps moves its modules.",
 		RunE:          runHugoCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -72,8 +72,8 @@ var (
 	// hugoFixCmd is the fix command.
 	hugoFixCmd = &cobra.Command{
 		Use:           "fix",
-		Short:         "Rewrite what Hugo deprecated in the templates",
-		Long:          "fix rewrites what Hugo has deprecated or removed in the templates of the\nrepository and of each Hugo project in it, such as its example site, to\nwhat Hugo names in its place, as \"go fix\" does for Go code: .Site.Data\nbecomes hugo.Data, for one. A maintained run does the same where a new\nHugo breaks the build.",
+		Short:         "Rewrite what Hugo and Dart Sass deprecated",
+		Long:          "fix rewrites what Hugo has deprecated or removed in the templates of the\nrepository and of each Hugo project in it, such as its example site, to\nwhat Hugo names in its place, as \"go fix\" does for Go code: .Site.Data\nbecomes hugo.Data, for one. It then runs the Sass migrator's division\nand if-function migrations over the repository's own stylesheets,\ninstalling the migrator devtool.json pins first where the one on PATH\nis missing or older. A maintained run does the same where a new Hugo or\nDart Sass breaks the build.",
 		RunE:          runHugoFixCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -83,7 +83,7 @@ var (
 	hugoTestCmd = &cobra.Command{
 		Use:           "test",
 		Short:         "Build the example site strictly and report the share of the templates it used",
-		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo and Dart Sass devtool.json pins\nfirst where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
+		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo, Dart Sass and Sass migrator\ndevtool.json pins first where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
 		RunE:          runHugoTestCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
