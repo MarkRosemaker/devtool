@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
@@ -486,9 +487,11 @@ func TestRunMaintainsThePortfolio(t *testing.T) {
 		t.Errorf("prefetched %v, want %v", src.prefetched, want)
 	}
 
-	// The run is announced in the list's order, before anything is opened.
+	// The run is announced in the list's order, before anything is opened,
+	// with the goal the portfolio is held to.
 	if starts := rec.of(event.RunStart); len(starts) != 1 ||
-		!slices.Equal(starts[0].Repos, []string{"alice/app", "alice/lib", "acme/tool"}) {
+		!slices.Equal(starts[0].Repos, []string{"alice/app", "alice/lib", "acme/tool"}) ||
+		starts[0].Goal != portfolioGoal(time.Now()) {
 		t.Errorf("run_start = %+v", starts)
 	}
 
@@ -809,8 +812,9 @@ func TestRunOne(t *testing.T) {
 				t.Errorf("prefetched %v, want %v", src.prefetched, want)
 			}
 
-			if starts := rec.of(event.RunStart); len(starts) != 1 || !slices.Equal(starts[0].Repos, []string{key}) {
-				t.Errorf("run_start = %+v, want only %s", starts, key)
+			// One repository is no measure of the portfolio: no goal.
+			if starts := rec.of(event.RunStart); len(starts) != 1 || !slices.Equal(starts[0].Repos, []string{key}) || starts[0].Goal != 0 {
+				t.Errorf("run_start = %+v, want only %s and no goal", starts, key)
 			}
 
 			cfg, err := config.Load(svc.cfg.Path)
