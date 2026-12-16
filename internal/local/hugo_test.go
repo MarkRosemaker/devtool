@@ -48,6 +48,24 @@ func hugoOnPath(t *testing.T) string {
 	return log
 }
 
+// migratorOnPath puts a sass-migrator first on PATH that logs its arguments,
+// one run a line, to the file it returns, and does nothing else.
+func migratorOnPath(t *testing.T) string {
+	t.Helper()
+
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+
+	if err := os.WriteFile(filepath.Join(bin, "sass-migrator"),
+		[]byte("#!/bin/sh\necho \"$*\" >> '"+log+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	return log
+}
+
 // hugoDir is a Hugo module in a directory of its own: a partial, and an
 // example site where site is true.
 func hugoDir(t *testing.T, site bool) string {
@@ -146,19 +164,36 @@ func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
 		t.Error("hugo deps ran on a Go library")
 	}
 
-	if err := HugoFix(t.Context(), dir); err == nil {
+	if err := HugoFix(t.Context(), dir, &fakeHugo{}); err == nil {
 		t.Error("hugo fix ran on a Go library")
 	}
 }
 
-// TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, with
-// no Hugo needed.
+// TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, then
+// what Dart Sass deprecated with the Sass migrator, installing the tools
+// first.
 func TestHugoFix(t *testing.T) {
+	migrator := migratorOnPath(t)
 	dir := hugoDir(t, true)
 	write(t, dir, "layouts/partials/x.html", `{{ .Site.LanguageCode }}`)
 
-	if err := HugoFix(t.Context(), dir); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "assets"), 0o755); err != nil {
 		t.Fatal(err)
+	}
+
+	write(t, dir, "assets/x.scss", "")
+
+	ops := &fakeHugo{}
+	if err := HugoFix(t.Context(), dir, ops); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+
+	if b, err := os.ReadFile(migrator); err != nil || string(b) != "division assets/x.scss\nif-function assets/x.scss\n" {
+		t.Errorf("sass-migrator ran %q, %v; want both migrations on the stylesheet", b, err)
 	}
 
 	if b, err := os.ReadFile(filepath.Join(dir, "layouts/partials/x.html")); err != nil || string(b) != `{{ .Site.Language.Locale }}` {

@@ -59,9 +59,9 @@ var playwrightTool = Tool{Name: "playwright", Package: "playwright", NPM: true, 
 // archives cover Linux only.
 var hugoTool = Tool{Name: "hugo", Package: "github.com/gohugoio/hugo", Module: "github.com/gohugoio/hugo"}
 
-// hugoTools are what a Hugo repository's build runs: Hugo, and the Dart Sass
-// Hugo compiles Sass with.
-var hugoTools = []Tool{hugoTool, dartSassTool}
+// hugoTools are what a Hugo repository's build and repairs run: Hugo, the
+// Dart Sass Hugo compiles Sass with, and the Sass migrator.
+var hugoTools = []Tool{hugoTool, dartSassTool, sassMigratorTool}
 
 // toolsFor are the tools a repository with this definition needs. A Hugo
 // repository needs only what its build runs: there is no Go code to lint,
@@ -184,11 +184,11 @@ func pinTools(ctx context.Context, ops ToolOps, def Definition, checkLatest bool
 	return pins, nil
 }
 
-// EnsureHugo installs the Hugo and the Dart Sass the repository's definition
-// pins, or the latest where it pins none, unless the one on PATH is at least
-// that. A Hugo repository's test is a build, and the first one runs before the
-// update task has pinned or installed anything, on a machine that may have
-// neither yet.
+// EnsureHugo installs the Hugo tools at the versions the repository's
+// definition pins, or the latest where it pins none, unless the one on PATH is
+// at least that. A Hugo repository's test is a build, and the first one runs
+// before the update task has pinned or installed anything, on a machine that
+// may have none of them yet.
 func EnsureHugo(ctx context.Context, ops ToolOps, fs afero.Fs) error {
 	def, _, err := LoadDefinition(fs)
 	if err != nil {
@@ -241,10 +241,10 @@ func newest(a, b string) string {
 type SystemTools struct{}
 
 // Installed reads the version go install stamped into the binary on PATH,
-// or the one Dart Sass reports.
+// or the one a tool from npm reports.
 func (SystemTools) Installed(t Tool) string {
-	if t == dartSassTool {
-		return installedDartSass(context.Background())
+	if b, ok := npmBuilds[t]; ok {
+		return installedNPMBuild(context.Background(), t, b)
 	}
 
 	path, err := exec.LookPath(t.Name)
@@ -262,9 +262,10 @@ func (SystemTools) Installed(t Tool) string {
 
 // Install runs go install with this machine's Go as the toolchain: a tool
 // built with an older Go than the module it analyses targets refuses to run.
+// A tool that is not Go it takes from the npm registry.
 func (SystemTools) Install(ctx context.Context, t Tool, version string) error {
-	if t == dartSassTool {
-		return installDartSass(ctx, version)
+	if b, ok := npmBuilds[t]; ok {
+		return installNPMBuild(ctx, t, b, version)
 	}
 
 	goVersion, err := goEnv(ctx, "GOVERSION")
@@ -286,12 +287,13 @@ func (SystemTools) Install(ctx context.Context, t Tool, version string) error {
 // Latest asks the module proxy, from outside any module: inside one with a
 // vendor directory, go list refuses to query versions at all. An npm package
 // it asks the npm registry, which needs no npm on the machine, and so does
-// Dart Sass.
+// a tool devtool installs from there.
 func (SystemTools) Latest(ctx context.Context, t Tool) (string, error) {
-	switch {
-	case t == dartSassTool:
-		return latestDartSass(ctx)
-	case t.NPM:
+	if b, ok := npmBuilds[t]; ok {
+		return latestNPMBuild(ctx, b)
+	}
+
+	if t.NPM {
 		return latestNPM(ctx, t.Package)
 	}
 

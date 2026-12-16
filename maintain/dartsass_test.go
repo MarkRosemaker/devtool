@@ -79,18 +79,14 @@ func integrity(data []byte) string {
 	return "sha512-" + base64.StdEncoding.EncodeToString(sum[:])
 }
 
-// dartSassRegistry serves this platform's Dart Sass package at 1.2.3, also
-// as latest, with the integrity given, or the tarball's own where it is "".
-// It sets up GOPATH, GOBIN and PATH as a machine has them, and returns GOPATH
+// buildRegistry serves this platform's package of b at 1.2.3, also as
+// latest, with the integrity given, or the tarball's own where it is "". It
+// sets up GOPATH, GOBIN and PATH as a machine has them, and returns GOPATH
 // and GOBIN.
-func dartSassRegistry(t *testing.T, tgz []byte, sum string) (gopath, gobin string) {
+func buildRegistry(t *testing.T, b npmBuild, tgz []byte, sum string) (gopath, gobin string) {
 	t.Helper()
 
-	if runtime.GOOS == "windows" {
-		t.Skip("devtool installs no Dart Sass on Windows")
-	}
-
-	pkg, err := dartSassPackage(runtime.GOOS, runtime.GOARCH)
+	pkg, err := b.pkg(runtime.GOOS, runtime.GOARCH)
 	if err != nil {
 		t.Skip(err)
 	}
@@ -104,8 +100,8 @@ func dartSassRegistry(t *testing.T, tgz []byte, sum string) (gopath, gobin strin
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/" + pkg + "/1.2.3", "/" + pkg + "/latest":
-			_, _ = w.Write([]byte(`{"version": "1.2.3", "dist": {"tarball": "` + srv.URL + `/sass.tgz", "integrity": "` + sum + `"}}`))
-		case "/sass.tgz":
+			_, _ = w.Write([]byte(`{"version": "1.2.3", "dist": {"tarball": "` + srv.URL + `/package.tgz", "integrity": "` + sum + `"}}`))
+		case "/package.tgz":
 			_, _ = w.Write(tgz)
 		default:
 			http.NotFound(w, r)
@@ -139,7 +135,7 @@ func standalone(version string) map[string]string {
 // cache and linked into GOBIN, where Hugo finds it as sass, and a second
 // install replaces the first.
 func TestInstallDartSass(t *testing.T) {
-	gopath, gobin := dartSassRegistry(t, tarball(t, standalone("1.2.3")), "")
+	gopath, gobin := buildRegistry(t, dartSassBuild, tarball(t, standalone("1.2.3")), "")
 
 	for _, version := range []string{"v1.2.3", "latest"} {
 		if err := (SystemTools{}).Install(t.Context(), dartSassTool, version); err != nil {
@@ -184,7 +180,7 @@ func TestInstallDartSassRefuses(t *testing.T) {
 		{"no sass", "", "holds no package/dart-sass/sass", map[string]string{"package/dart-sass/src/dart": "x"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, gobin := dartSassRegistry(t, tarball(t, tc.files), tc.sum)
+			_, gobin := buildRegistry(t, dartSassBuild, tarball(t, tc.files), tc.sum)
 
 			err := (SystemTools{}).Install(t.Context(), dartSassTool, "v1.2.3")
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -218,7 +214,7 @@ func TestInstalledDartSass(t *testing.T) {
 
 			t.Setenv("PATH", dir)
 
-			if got := installedDartSass(t.Context()); got != tc.want {
+			if got := (SystemTools{}).Installed(dartSassTool); got != tc.want {
 				t.Errorf("installed = %q, want %q", got, tc.want)
 			}
 		})

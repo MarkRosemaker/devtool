@@ -416,7 +416,7 @@ func toolInstalls(tools []Tool) []string {
 	installs := make([]string, 0, len(tools)+1)
 	for _, t := range tools {
 		// Not Go: devtool hugo test installs it, at the pin.
-		if t == dartSassTool {
+		if _, ok := npmBuilds[t]; ok {
 			continue
 		}
 

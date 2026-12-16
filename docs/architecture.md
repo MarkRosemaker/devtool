@@ -744,20 +744,23 @@ What differs from Go:
   and have no Hugo variants yet, so no README, `AGENTS.md` or workflow.
 - **Makefile.** `ready` is `generate`, `fix` and `test`, `ci` adds `verify`,
   and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's rewrite of what
-  Hugo deprecated in the templates. `test` runs `devtool hugo test`, the maintained run's build of a
+  Hugo deprecated in the templates and its Sass migration of the
+  stylesheets. `test` runs `devtool hugo test`, the maintained run's build of a
   copy, which records nothing: the example sites commit the `hugo_stats.json`
   a build in place would rewrite. `deps` runs `devtool hugo deps`, hugorepo's
   update, which keeps a local replacement's version where `hugo mod get`
   alone moves it to the last commit pushed. `tools` installs Hugo and
   devtool. There is no `clean`: nothing writes into the repository.
-- **Sequence.** `hugo fix`, then `devtool update`, then `update dependencies`:
-  hugorepo's `hugo mod get -u ./...`, then `hugo mod tidy`, `hugo mod vendor`
-  where a project vendors, and `npm update --package-lock-only` where one has
-  a lock. No go vet, lint, tool update or go generate. `hugo fix` and `update
-  dependencies` are the engine's repairs: where a new Hugo breaks the build
-  going in, both run before it is tested again, since a deprecated template
-  and a stale npm lock each stop the build alone, and what they changed is
-  committed only if it then passes.
+- **Sequence.** `hugo fix`, then `migrate sass`, then `devtool update`, then
+  `update dependencies`: hugorepo's `hugo mod get -u ./...`, then `hugo mod
+  tidy`, `hugo mod vendor` where a project vendors, and `npm update
+  --package-lock-only` where one has a lock. `migrate sass` is hugorepo's
+  `MigrateSass`, the Sass migrator's `division` and `if-function` over the
+  repository's own stylesheets. No go vet, lint, tool update or go generate.
+  All but `devtool update` are the engine's repairs: where a new Hugo or Dart
+  Sass breaks the build going in, they run before it is tested again, since a
+  deprecated template, a deprecated stylesheet and a stale npm lock each stop
+  the build alone, and what they changed is committed only if it then passes.
 - **Test.** `engine.Spec.Test` stands in for the Go tests with hugorepo's
   `BuildCover`: a strict build of `exampleSite/`, whose figure is the share of
   the repository's own templates the build used. The coverage floors apply
@@ -765,22 +768,28 @@ What differs from Go:
 - **Order.** `Dependencies` is go.mod's requires and then the modules the
   configuration imports and go.mod lacks, since Hugo builds with the
   configuration.
-- **Tools.** Hugo and Dart Sass, which Hugo compiles SCSS with.
+- **Tools.** Hugo, Dart Sass, which Hugo compiles SCSS with, and the Sass
+  migrator, which `migrate sass` runs.
   `go install github.com/gohugoio/hugo@<version>` builds a complete Hugo, WebP
   encoding included, on Linux and macOS, and stamps the version `pinTools`
-  reads; Hugo's release archives cover Linux only. Dart Sass is not Go: npm
-  publishes each platform's standalone build as `sass-embedded-<os>-<cpu>`,
-  and `maintain/dartsass.go` downloads it from the registry, checks it
-  against the sha512 integrity the registry gives, unpacks its `dart-sass/`
-  into GOPATH's `pkg/dart-sass/<version>` and links GOBIN's `sass` to it.
-  The installed version is what `sass --embedded --version` reports, so the
-  JavaScript package's `sass`, which Hugo cannot run, counts as none. It is
-  pinned as `sass`, with semver's `v`, like the Go tools. The build that
+  reads; Hugo's release archives cover Linux only. The other two are not Go,
+  and npm publishes them ready to run: `maintain/npmbuild.go` downloads a
+  package from the registry, checks it against the sha512 integrity the
+  registry gives, unpacks the folder holding the tool into GOPATH's
+  `pkg/<tool>/<version>` and links the command in GOBIN to it. Dart Sass's
+  package is each platform's standalone build, `sass-embedded-<os>-<cpu>`,
+  and its folder `dart-sass/`. Its installed version is what `sass
+  --embedded --version` reports, so the JavaScript package's `sass`, which
+  Hugo cannot run, counts as none. The migrator's package, `sass-migrator`,
+  is one JavaScript program for every platform, which runs on the Node a
+  repository's PostCSS needs already; its version is the first word of
+  `sass-migrator --version`. Both are pinned under their command's name,
+  with semver's `v`, like the Go tools. The build that
   tests a repository runs before the update task pins anything, so it calls
-  `EnsureHugo` first, which installs the pinned Hugo and Dart Sass, or the
-  latest, where the one on `PATH` is missing or behind. `devtool hugo test`
-  and `deps` do the same. `make tools` installs Hugo and devtool with `go
-  install`, and leaves Dart Sass to `devtool hugo test`.
+  `EnsureHugo` first, which installs each pinned tool, or the latest, where
+  the one on `PATH` is missing or behind. `devtool hugo test`, `fix` and
+  `deps` do the same. `make tools` installs Hugo and devtool with `go
+  install`, and leaves the other two to `devtool hugo test`.
 
 `devtool hugo test`, `fix` and `deps` (`internal/local/hugo.go`) work on the
 checkout they stand in, through hugorepo's `Checkout` interface, and
@@ -808,3 +817,10 @@ inherits whichever row that machine lands on.** Assertions about version
 behaviour belong in `internal/local` and `maintain`, where the version is a
 parameter and the updater is injected; a test at the binary level should
 assert only what holds on every row.
+
+One row installs. From a clean checkout behind the mark, the run self-updates
+for real: `go install` of the latest published devtool, into GOBIN. So the
+tests run the binary through `command` (`stdout_test.go`), which gives each
+run a GOBIN of its own; with the real one, `make ready` would replace the
+devtool installed on the machine with the published build. The same covers
+the tools a run installs where PATH has none.

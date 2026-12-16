@@ -92,8 +92,8 @@ func taskNames(tasks []engine.Task) []string {
 
 // TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
 // go vet, the linter or go generate to work on, so its sequence is the fix
-// of what Hugo deprecated, what devtool owns and its modules, the first and
-// last of them repairs. A kind that cannot be read fails the run of
+// of what Hugo and Dart Sass deprecated, what devtool owns and its modules,
+// all of them repairs but what devtool owns. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
@@ -106,7 +106,7 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	}
 
 	module := sequence("module")
-	if got, want := taskNames(module), []string{"hugo fix", "devtool update", "update dependencies"}; !slices.Equal(got, want) {
+	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "devtool update", "update dependencies"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
 	}
 
@@ -123,6 +123,46 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	odd := sequence("odd")
 	if len(odd) != 1 || odd[0].Run(t.Context()) == nil {
 		t.Errorf("an unknown kind gives the sequence %q, want one task that fails", taskNames(odd))
+	}
+}
+
+// TestMigrateSassRunsInTheRepository: the second task of a Hugo repository's
+// sequence runs the Sass migrator on the stylesheets of the clone it runs in.
+func TestMigrateSassRunsInTheRepository(t *testing.T) {
+	src := newFakeSource(t)
+
+	files := hugoModule("module")
+	files["assets/x.scss"] = ""
+
+	dir, err := filepath.EvalSymlinks(src.add("alice", "module", files))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+
+	if err := os.WriteFile(filepath.Join(bin, "sass-migrator"),
+		[]byte("#!/bin/sh\necho \"$(pwd): $*\" >> '"+log+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	repo := opened(t, src, "module")
+
+	migrate := repo.sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})[1]
+	if err := migrate.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := dir + ": division assets/x.scss\n" + dir + ": if-function assets/x.scss\n"; string(got) != want {
+		t.Errorf("%s ran %q, want both migrations on the clone's stylesheet", migrate.Name, got)
 	}
 }
 
