@@ -1,6 +1,7 @@
 package maintain
 
 import (
+	"encoding/json/v2"
 	"io/fs"
 	"maps"
 	"slices"
@@ -76,58 +77,61 @@ func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
 }
 
 // TestAHugoRepositoryPinsOnlyItsBuild: there is no Go code to lint, scan or
-// document, so the Go tools' pins go and Hugo's and Dart Sass's take their
-// place.
+// document, so the Go tools' pins go and the Hugo tools' take their place.
 func TestAHugoRepositoryPinsOnlyItsBuild(t *testing.T) {
-	installed := with(with(every(), hugoTool.Name, "v0.172.0"), dartSassTool.Name, "v1.109.0")
-	ops := &fakeTools{installed: installed}
+	ops := &fakeTools{installed: with(with(with(every(),
+		hugoTool.Name, "v0.172.0"), dartSassTool.Name, "v1.109.0"), sassMigratorTool.Name, "v2.7.0")}
 
 	pins, err := pinTools(t.Context(), ops, Definition{Kind: KindHugo, Tools: every()}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if want := map[string]string{hugoTool.Name: "v0.172.0", dartSassTool.Name: "v1.109.0"}; !maps.Equal(pins, want) {
+	if want := hugoPins; !maps.Equal(pins, want) {
 		t.Errorf("pins = %v, want %v", pins, want)
 	}
 
 	if len(ops.installs) > 0 {
-		t.Errorf("installed %v with Hugo and Dart Sass already installed", ops.installs)
+		t.Errorf("installed %v with the Hugo tools already installed", ops.installs)
 	}
 }
 
-// TestEnsureHugo: the build that tests a Hugo repository runs before the
-// update task pins anything, so it installs the Hugo and the Dart Sass it
-// needs itself — and only where the one on PATH is missing or behind the pin.
-func TestEnsureHugo(t *testing.T) {
-	const sassAtPin = "v1.109.0"
+// hugoPins pins each of the Hugo tools.
+var hugoPins = map[string]string{"hugo": "v0.172.0", "sass": "v1.109.0", "sass-migrator": "v2.7.0"}
 
+// TestEnsureHugo: the build that tests a Hugo repository runs before the
+// update task pins anything, so it installs the Hugo tools it needs itself —
+// and only where the one on PATH is missing or behind the pin.
+func TestEnsureHugo(t *testing.T) {
 	for _, tc := range []struct {
-		name                   string
-		hugoPin, hugoInstalled string
-		sassPin, sassInstalled string
-		wantInstalls           []string
+		name            string
+		pins, installed map[string]string
+		wantInstalls    []string
 	}{
-		{"nothing installed, nothing pinned", "", "", "", "", []string{"hugo@latest", "sass@latest"}},
-		{"nothing installed", "v0.172.0", "", sassAtPin, "", []string{"hugo@v0.172.0", "sass@" + sassAtPin}},
-		{"Hugo behind the pin", "v0.172.0", "v0.171.0", sassAtPin, sassAtPin, []string{"hugo@v0.172.0"}},
-		{"Dart Sass behind the pin", "v0.172.0", "v0.172.0", sassAtPin, "v1.108.0", []string{"sass@" + sassAtPin}},
-		{"at the pins", "v0.172.0", "v0.172.0", sassAtPin, sassAtPin, nil},
-		{"ahead of the pins", "v0.172.0", "v0.173.0", sassAtPin, "v1.110.0", nil},
-		{"installed, nothing pinned", "", "v0.172.0", "", sassAtPin, nil},
+		{"nothing installed, nothing pinned", nil, nil, []string{"hugo@latest", "sass@latest", "sass-migrator@latest"}},
+		{"nothing installed", hugoPins, nil, []string{"hugo@v0.172.0", "sass@v1.109.0", "sass-migrator@v2.7.0"}},
+		{"Hugo behind the pin", hugoPins, with(hugoPins, "hugo", "v0.171.0"), []string{"hugo@v0.172.0"}},
+		{"Dart Sass behind the pin", hugoPins, with(hugoPins, "sass", "v1.108.0"), []string{"sass@v1.109.0"}},
+		{"the migrator behind the pin", hugoPins, with(hugoPins, "sass-migrator", "v2.6.1"), []string{"sass-migrator@v2.7.0"}},
+		{"at the pins", hugoPins, hugoPins, nil},
+		{"ahead of the pins", hugoPins, map[string]string{"hugo": "v0.173.0", "sass": "v1.110.0", "sass-migrator": "v2.8.0"}, nil},
+		{"installed, nothing pinned", nil, hugoPins, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			def, err := json.Marshal(Definition{Kind: KindHugo, Tools: tc.pins})
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			fs := afero.NewMemMapFs()
-			writeFile(t, fs, DefinitionPath, `{"kind": "hugo", "tools": {"hugo": "`+tc.hugoPin+`", "sass": "`+tc.sassPin+`"}}`)
+			writeFile(t, fs, DefinitionPath, string(def))
 
 			ops := &fakeTools{
-				installed: map[string]string{},
-				latest:    map[string]string{"hugo": "v0.180.0", "sass": "v1.120.0"},
+				installed: maps.Clone(tc.installed),
+				latest:    map[string]string{"hugo": "v0.180.0", "sass": "v1.120.0", "sass-migrator": "v2.9.0"},
 			}
-			for name, v := range map[string]string{"hugo": tc.hugoInstalled, "sass": tc.sassInstalled} {
-				if v != "" {
-					ops.installed[name] = v
-				}
+			if ops.installed == nil {
+				ops.installed = map[string]string{}
 			}
 
 			if err := EnsureHugo(t.Context(), ops, fs); err != nil {

@@ -64,6 +64,7 @@ func tasks(
 func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, version string) []engine.Task {
 	return []engine.Task{
 		{Name: "hugo fix", Short: "fix", Run: func(context.Context) error { return hugo.Fix() }, Repair: true},
+		{Name: "migrate sass", Short: "sass", Run: hugo.MigrateSass, Repair: true},
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
 	}

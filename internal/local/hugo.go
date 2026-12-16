@@ -53,14 +53,24 @@ func HugoDeps(ctx context.Context, dir string, tools maintain.ToolOps) error {
 }
 
 // HugoFix rewrites what Hugo deprecated in the templates of the Hugo
-// repository at dir, as a maintained run does when a new Hugo breaks it.
-func HugoFix(ctx context.Context, dir string) error {
-	_, hugo, err := openHugo(ctx, dir)
+// repository at dir, and what Dart Sass deprecated in its stylesheets, as a
+// maintained run does when a new Hugo or Dart Sass breaks it. The Sass
+// migrator its definition pins is installed first, as for HugoTest.
+func HugoFix(ctx context.Context, dir string, tools maintain.ToolOps) error {
+	r, hugo, err := openHugo(ctx, dir)
 	if err != nil {
 		return err
 	}
 
-	return hugo.Fix()
+	if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+		return err
+	}
+
+	if err := hugo.Fix(); err != nil {
+		return err
+	}
+
+	return hugo.MigrateSass(ctx)
 }
 
 // openHugo opens the repository at dir, refusing one that is not a Hugo

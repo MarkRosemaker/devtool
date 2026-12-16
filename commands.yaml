@@ -123,25 +123,28 @@ devtool:
       short: Test or update the Hugo module or theme you are standing in
       long: |-
         hugo works on a Hugo module or theme, as the Makefile devtool writes for
-        one calls it: test builds its example site, fix rewrites what Hugo
-        deprecated, and deps moves its modules.
+        one calls it: test builds its example site, fix rewrites what Hugo and
+        Dart Sass deprecated, and deps moves its modules.
       commands:
         fix:
-          short: Rewrite what Hugo deprecated in the templates
+          short: Rewrite what Hugo and Dart Sass deprecated
           long: |-
             fix rewrites what Hugo has deprecated or removed in the templates of the
             repository and of each Hugo project in it, such as its example site, to
             what Hugo names in its place, as "go fix" does for Go code: .Site.Data
-            becomes hugo.Data, for one. A maintained run does the same where a new
-            Hugo breaks the build.
+            becomes hugo.Data, for one. It then runs the Sass migrator's division
+            and if-function migrations over the repository's own stylesheets,
+            installing the migrator devtool.json pins first where the one on PATH
+            is missing or older. A maintained run does the same where a new Hugo or
+            Dart Sass breaks the build.
         test:
           short: Build the example site strictly and report the share of the templates it used
           long: |-
             test builds the example site twice, as the maintained run tests a Hugo
             repository: first to list the templates no page used, then strictly,
             failing at the first warning. It builds a copy, so nothing in the
-            repository changes, and installs the Hugo and Dart Sass devtool.json pins
-            first where the one on PATH is missing or older. Unlike "devtool test" it
+            repository changes, and installs the Hugo, Dart Sass and Sass migrator
+            devtool.json pins first where the one on PATH is missing or older. Unlike "devtool test" it
             records nothing.
         deps:
           short: Move every module to its latest version
