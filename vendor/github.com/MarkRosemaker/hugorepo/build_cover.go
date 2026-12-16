@@ -13,6 +13,7 @@ import (
 
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/spf13/afero"
+	"golang.org/x/mod/modfile"
 )
 
 // reUnused is the warning Hugo's --printUnusedTemplates gives for each
@@ -33,7 +34,8 @@ var reUnused = regexp.MustCompile(`(?m)^WARN\s+Template \S+ is unused, source(?:
 //
 // The builds run on a copy of the repository with its example site's npm
 // packages installed, so neither a build nor the install changes a file of
-// the repository's own.
+// the repository's own. They build the module from the repository, also
+// where the example site has vendored a copy of it.
 func (r Repository) BuildCover(ctx context.Context) (float64, error) {
 	if ok, err := afero.DirExists(r, ExampleSite); err != nil || !ok {
 		return 0, err
@@ -63,6 +65,13 @@ func (r Repository) BuildCover(ctx context.Context) (float64, error) {
 	build := []string{
 		"--source", site, "--destination", filepath.Join(tmp, "public"),
 		"--gc", "--minify", "--noBuildLock",
+	}
+
+	// An example site that vendors the module it shows would build that copy.
+	if module, err := modulePath(r); err != nil {
+		return 0, err
+	} else if module != "" {
+		build = append(build, "--ignoreVendorPaths", module)
 	}
 
 	out, err := r.hugo(ctx, append(build, "--logLevel", "warn", "--printUnusedTemplates")...)
@@ -193,4 +202,17 @@ func copyFile(fsys afero.Fs, name, dst string, perm fs.FileMode) error {
 	}
 
 	return f.Close()
+}
+
+// modulePath returns the module path the repository's go.mod declares, or
+// nothing where it has no go.mod.
+func modulePath(fsys afero.Fs) (string, error) {
+	data, err := afero.ReadFile(fsys, "go.mod")
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+
+	return modfile.ModulePath(data), nil
 }
