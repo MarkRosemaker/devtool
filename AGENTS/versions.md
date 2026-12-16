@@ -49,6 +49,11 @@ where the version is a parameter and the updater is injected. A test at the
 binary level should assert only what holds on every row — that a build behind
 the mark does not lower it, for instance, rather than that it refuses.
 
+Run the built binary through `command` in `stdout_test.go`, never
+`exec.Command` on its own. It gives the run a GOBIN of the test's own; in the
+real one, a clean build behind the mark installs the published devtool over
+the one on your machine.
+
 ## Two traps in the check itself
 
 **It has a branch that carries on.** Where the update reports nothing newer
