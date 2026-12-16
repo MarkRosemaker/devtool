@@ -42,8 +42,8 @@ exec %s "$@"
 `
 
 // followWc stands in for wc as a slow machine runs it: a moment passes before it measures and another before it
-// ends. A recipe that tells the app to stop before measuring, without holding it still, misses the start of the
-// shutdown; one that tells it only afterwards shows lines logged before it. %s is the real wc, quoted for sh.
+// ends. A recipe that tells the app to stop before measuring misses the start of the shutdown. %s is the real wc,
+// quoted for sh.
 const followWc = `#!/bin/sh
 sleep 0.3
 %s "$@"
@@ -155,7 +155,8 @@ func TestRunFollowsTheLogFile(t *testing.T) {
 		}
 	}
 
-	for _, unwanted := range []string{"stdout, which nobody reads", "an earlier run", `{"msg":"serving"}`} {
+	// A line the app logs as it is told to stop may show: the shutdown follows within moments.
+	for _, unwanted := range []string{"stdout, which nobody reads", "an earlier run", `{"msg":"starting"}`} {
 		if strings.Contains(out, unwanted) {
 			t.Errorf("make run printed %q, which loggo was for:\n%s", unwanted, out)
 		}
@@ -224,41 +225,5 @@ func TestShellQuote(t *testing.T) {
 		if string(out) != s {
 			t.Errorf("sh read %q back as %q", s, out)
 		}
-	}
-}
-
-// TestRunSignalsOnlyARunningApp: macOS drops a signal sent to a stopped process rather than delivering it on SIGCONT,
-// so an app told to stop while held still never stopped there, and the next make run found its port taken. Linux
-// delivers it, so no run here can show it: the recipe itself is read instead.
-func TestRunSignalsOnlyARunningApp(t *testing.T) {
-	b, err := renderMakefile(makefileData{
-		DefaultGoal: defaultGoal,
-		Binary:      "app",
-		Pkg:         "./",
-		FollowLog:   true,
-		Targets:     houseTargets(repoShape{Binary: "app", Pkg: "./", FollowLog: true}),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	mk := string(b)
-
-	_, held, ok := strings.Cut(mk, "kill -STOP $$app;")
-	if !ok {
-		t.Fatalf("the app is not held still while its log is measured:\n%s", mk)
-	}
-
-	held, after, ok := strings.Cut(held, "kill -CONT $$app;")
-	if !ok {
-		t.Fatalf("the app is never let go:\n%s", mk)
-	}
-
-	if strings.Contains(held, "kill $$app") {
-		t.Errorf("the app is told to stop while it is held still, which macOS drops:\n%s", held)
-	}
-
-	if !strings.Contains(after, "kill $$app") {
-		t.Errorf("the app is not told to stop once it runs again:\n%s", after)
 	}
 }

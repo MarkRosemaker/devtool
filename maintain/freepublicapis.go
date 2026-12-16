@@ -62,7 +62,7 @@ var apilibTools = []string{
 
 // apilibGenerate is the generate.go of an API library: enrich builds the
 // specification from the recorded calls, flatten and compress tidy it, and
-// codegen writes the client, in the package packageName names.
+// codegen writes the client, and a fake of the API for its users' tests, in the package packageName names.
 func apilibGenerate(module string, lib APILib) []byte {
 	return fmt.Appendf(nil, "%s\n\npackage %s\n\n%s%s\n", goGenerated, packageName(module),
 		directivePrefix, strings.Join(generateDirectives(module, lib), "\n"+directivePrefix))
@@ -99,7 +99,7 @@ var apilibDirectives = []string{
 	"go tool openapi-enrich -trim-examples=20",
 	"go tool openapi-flatten",
 	"go tool openapi-compress -trim-examples=3",
-	"go tool openapi-codegen -client",
+	"go tool openapi-codegen -client -fake",
 }
 
 // directivePrefix starts a go:generate line, split so go generate does not

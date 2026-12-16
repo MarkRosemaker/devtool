@@ -82,6 +82,7 @@ func adoptCodegen(flags []string, module string, lib *APILib) bool {
 		switch name {
 		case "client":
 			client = true
+		case "fake": // devtool writes it for every library
 		case "debug":
 			lib.Debug = true
 		case "agent":
