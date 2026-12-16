@@ -100,10 +100,15 @@ type gitHub struct {
 	// to read it.
 	base, remote string
 	gitOpts      []client.Option
+
+	// github reads and writes a repository's settings, which gorepo's
+	// listing of an owner's repositories leaves out.
+	github *github.Client
 }
 
 // open opens a repository, cloning it where there is no clone yet, with main
-// as its default branch where GitHub had another: see [defaultBranch].
+// as its default branch where GitHub had another, see [defaultBranch], and
+// the merge policy of [settings].
 func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, error) {
 	// First, as it creates the repository on GitHub where there is none.
 	repo, err := g.NewRepository(ctx, owner, name)
@@ -128,6 +133,11 @@ func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, e
 		if repo, err = g.NewRepository(ctx, owner, name); err != nil {
 			return nil, err
 		}
+	}
+
+	read, edit := onGitHub(g.github, owner, name)
+	if err := applySettings(ctx, repo.String(), read, edit); err != nil {
+		return nil, err
 	}
 
 	return &repository{Repository: repo}, nil
