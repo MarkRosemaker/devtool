@@ -640,6 +640,13 @@ definition: the list holds what the last run measured, written back after
 every run, while `devtool.json` holds a copy. Preferring the copy would freeze
 every badge at the first figure recorded.
 
+The README badge and `devtool.json` show the coverage of the code as the run
+found it: a maintained run measures it before its first task, and
+`devtool update` takes that measurement (`engine.MeasuredCoverage`) over the
+recorded figure, so a pull request merged since shows on this run's badge. A
+plain rebuild measures nothing and keeps the recorded figure. What the run's
+own later tasks change shows on the next run.
+
 Coverage has a floor, `maintain.CoverageFloor`, 80%. A run that takes a
 repository from at or above it to below fails, through the engine's
 `Spec.CoverageFloor`, with the two figures: a regression, worth interrupting

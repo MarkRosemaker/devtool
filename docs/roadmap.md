@@ -40,13 +40,6 @@ A public repository added to `portfolio`'s list should have good coverage, at
 or above `maintain.CoverageFloor`, before it joins. A private one may join
 below it. The repositories listed now are fine as they are.
 
-## The figure a badge shows is one run behind
-
-Coverage is measured after the tasks have run, so the figure a task sees — and
-therefore the figure the README badge is generated from — is the one recorded
-going in. Fixing it means a task that runs after the measurement, or a second
-pass over the repository.
-
 ## Record how long each step took
 
 `devtool.json` already carries per-repository metadata, and a run now emits a
