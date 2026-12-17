@@ -116,10 +116,10 @@ Sass where it compiles SCSS, which `devtool hugo test` installs at the pin.
 
 ## An issue for a failing Hugo build
 
-`internal/run/issue.go` reads only a failed `go test`, so a Hugo repository
-whose build fails, going in or after a task, gets no issue: the run reports
-it and moves on. A strict build's `ERROR` and `WARN` lines name the template
-and the deprecation, which is what an issue would want to carry, and a
+`internal/run/issue.go` reads only a failed `go test`, so a Hugo build that
+fails, going in or after a task, is filed as any other failure: the whole
+error, under `run fails`. A strict build's `ERROR` and `WARN` lines name the template
+and the deprecation, which is what an issue of its own would want to carry, and a
 repair that did not cure it says so in the error.
 
 ## Dart Sass and the Sass migrator on Windows

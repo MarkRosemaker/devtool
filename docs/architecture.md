@@ -66,24 +66,29 @@ appends two entries to the git configuration passed in the environment
 clears the machine's helpers for GitHub, and a helper that answers with
 `GITHUB_TOKEN`, read when git asks. Other hosts keep the machine's helpers.
 
-A repository whose tests fail, on `main` or after one of the run's tasks, or
-whose coverage slips below its floor, gets an issue (`issue.go`, written from
-`issue_tests.md.tmpl` or `issue_coverage.md.tmpl`): what failed, the commit, Go
+A repository whose run fails gets an issue (`issue.go`). Where its tests fail,
+on `main` or after one of the run's tasks, or its coverage slips below its
+floor, the issue is written from `issue_tests.md.tmpl` or
+`issue_coverage.md.tmpl`: what failed, the commit, Go
 version and command to reproduce it, the change that broke it, and how to
 resolve it, for an agent to pick up. GitHub refuses a body over 65,536
 characters, so a test run that said more is cut to fit (`issue_body.go`):
 each failing test's block, every `FAIL`, `panic:` and `# package` line, and as
 much of the end as there is room for, with a note of how many lines were left
-out. Every such issue carries the label
+out. Any other failure, such as a Hugo build's, is filed from
+`issue_failure.md.tmpl` with the whole error, shortened the same way, and
+identified by the error without its numbers and hashes, which differ between
+runs. Every such issue carries the label
 `devtool`, and one of `coverage`, `failing on main`, `dependency update breaks
-build` or `tests`, or `devtool breaks build` or `tests`, which the run creates
+build` or `tests`, `devtool breaks build` or `tests`, or `run fails`, which the run creates
 where a repository lacks it. A comment at its top identifies the problem (for
 failing tests, by task and failing tests), and a later run that finds an open
 issue with it refreshes that issue rather than filing another. A run that
 finds the problem gone closes the issue with a comment: a build or tests a
 task's change broke, once the change goes in (a run that succeeds, or fails
 only on coverage, which is measured after the tests), a build that failed on
-main once it builds, and coverage once it is back at its floor. Tests failing
+main once it builds, coverage once it is back at its floor, and any other
+failure once a run succeeds. Tests failing
 on main are left for a person to close, since one run passing does not show
 that a test failing now and then is fixed. Each issue filed or closed
 is told to the stream as `issue_filed` or `issue_closed`, for patchpal to link. `GITHUB_TOKEN`
