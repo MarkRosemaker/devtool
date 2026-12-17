@@ -54,6 +54,12 @@ Run the built binary through `command` in `stdout_test.go`, never
 real one, a clean build behind the mark installs the published devtool over
 the one on your machine.
 
+`go test` caches those tests against the test binary, not the row. A commit
+that turns a `+dirty` build clean, an edit to a file the binary does not hold,
+or a newer published devtool reuses the last result, marked `(cached)`, from
+whatever row it ran on. To see what a test does on the tree as it stands, run
+it with `-count=1`.
+
 ## Two traps in the check itself
 
 **It has a branch that carries on.** Where the update reports nothing newer
