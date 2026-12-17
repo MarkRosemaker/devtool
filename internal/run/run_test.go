@@ -267,3 +267,20 @@ func TestRecordCoverage(t *testing.T) {
 		})
 	}
 }
+
+// TestPortfolioGoal: one repository a month on top of the base, from the start
+// of 2025; a month counts once its day has come round.
+func TestPortfolioGoal(t *testing.T) {
+	for _, tc := range []struct {
+		now  time.Time
+		want int
+	}{
+		{goalStart, baseGoal},
+		{time.Date(2025, 12, 31, 0, 0, 0, 0, time.Local), baseGoal + 11},
+		{time.Date(2026, 12, 16, 0, 0, 0, 0, time.Local), baseGoal + 23},
+	} {
+		if got := portfolioGoal(tc.now); got != tc.want {
+			t.Errorf("portfolioGoal(%s) = %d, want %d", tc.now.Format(time.DateOnly), got, tc.want)
+		}
+	}
+}

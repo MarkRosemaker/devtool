@@ -153,11 +153,6 @@ own modules. A repository that has
 grown past it is worth knowing about, and a task that reports rather than
 enforces is the place to start.
 
-## Report the goal
-
-`logProgress` computes how many repositories the portfolio should have by now
-and only logs it. It could go in the table's footer.
-
 ## Organisation detection for a wholly new owner
 
 `RunOne` bootstraps an unknown repository under a *known* owner correctly — it

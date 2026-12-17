@@ -107,7 +107,8 @@ func (s *Service) Run(ctx context.Context) error {
 		slog.WarnContext(ctx, "could not read the last run's state", "error", err)
 	}
 
-	logProgress(ctx, config.Count(cfg))
+	goal := portfolioGoal(time.Now())
+	logProgress(ctx, config.Count(cfg), goal)
 
 	// Announced before planning, not after. A Runner only ever sees one
 	// repository, so where a run begins and ends is the caller's to say — and
@@ -117,7 +118,7 @@ func (s *Service) Run(ctx context.Context) error {
 	// then reports its way through. The list is the configuration's own
 	// order, which is the order planning would have produced and the order
 	// the results come back in.
-	event.Emit(s.events, event.Event{Kind: event.RunStart, Repos: config.Keys(cfg)})
+	event.Emit(s.events, event.Event{Kind: event.RunStart, Repos: config.Keys(cfg), Goal: goal})
 	defer event.Emit(s.events, event.Event{Kind: event.RunDone})
 
 	plan, err := s.plan(ctx, cfg)
@@ -613,11 +614,15 @@ var goalStart = time.Date(2025, 1, 1, 0, 0, 0, 0, time.Local)
 // portfolio itself, which is infrastructure rather than a published library.
 const baseGoal = 3 - 1
 
-// logProgress records how the portfolio stands against the goal of publishing
-// one open source repository a month.
-func logProgress(ctx context.Context, count int) {
-	goal := baseGoal + fullMonthsSince(goalStart, time.Now())
+// portfolioGoal is how many repositories the portfolio should hold at now,
+// at one more a month since goalStart.
+func portfolioGoal(now time.Time) int {
+	return baseGoal + fullMonthsSince(goalStart, now)
+}
 
+// logProgress records how the portfolio stands against its goal, which the
+// run's start also carries for the summary.
+func logProgress(ctx context.Context, count, goal int) {
 	slog.InfoContext(ctx, "starting to process open source repositories",
 		"num_repos", count, "num_repos_goal", goal)
 }
