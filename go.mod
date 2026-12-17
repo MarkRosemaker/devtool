@@ -3,16 +3,16 @@ module github.com/MarkRosemaker/devtool
 go 1.27.0
 
 require (
-	github.com/MarkRosemaker/devtool-engine v0.0.0-20261216220000-7719e937a522
+	github.com/MarkRosemaker/devtool-engine v0.0.0-20261216222018-880fb7b90401
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261216203521-db5b3540bce9
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261216203524-1e41a3644915
 	github.com/MarkRosemaker/gorepo v0.0.0-20261216204141-7bf2dc9fbbb1
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261216210834-c64def723b6d
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261216222346-81b14b237ba5
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261216203518-280c0ae5fec1
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261216203518-a622e506b0b0
 	github.com/MarkRosemaker/openapi v0.0.0-20261216203816-5a45f0436267
 	github.com/MarkRosemaker/ordmap v0.0.0-20261216203633-a7ed5c635128
-	github.com/go-api-libs/freepublicapis v0.0.0-20261216175945-6aca1ff9bdc5
+	github.com/go-api-libs/freepublicapis v0.0.0-20261216230903-706791214cb8
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0

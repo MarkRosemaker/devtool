@@ -60,6 +60,10 @@ the work in hand cannot go on without the fix.
   behind.
 - `make all` adds `govulncheck`, which reads the vulnerability database over
   the network. Run it where you have one; say so where you do not.
+- A pull request runs `.github/workflows/test.yml`: golangci-lint, then the
+  tests with the race detector, and beside them `make verify`, which fails
+  on a generated file that is not what generating again writes. It is
+  generated whole, so a check of your own goes in a workflow beside it.
 - One commit per piece of work, not one per session.
 - Push each commit as soon as it is made.
 - Open the pull request yourself once there is something to review. Do not
@@ -136,12 +140,23 @@ ideas to it outside any conversation.
 - A library generated in debug mode has `WithDebugFile`: always create its
   client with `NewClient(WithDebugFile("debug/<library>.json"))`, so a
   response it cannot decode is recorded there, for the library to learn
-  from. No other option: no HTTP client of your own, no key passed in. Only
-  a test passes more, what it needs to reach a fake API, such as
-  `WithBaseURL` and `WithHTTPClient`.
+  from. No other option: no HTTP client of your own, no key passed in.
 - Credentials come from the environment variable the library reads, which
   `NewClient`'s documentation names. `NewClient` fails without them, so
   there is nothing to check here.
+- Test code that calls an API against the library's fake, the package
+  `<library>test` beside its client, never against the real API and never
+  with a mock of the client. Give the code under test the client
+  `<library>test.NewClient(t, fake)` returns: the library's real client,
+  calling a server of the test's own. The fake is a type that embeds
+  `<library>.UnimplementedService` and implements only the operations the
+  test calls, with the library's own types; any other answers 501. To answer
+  as the API does when it refuses, an operation returns
+  `&server.Reply{Code: 404, Body: <library>.Error{...}}`, from
+  `github.com/go-api-libs/api/server`, and the client returns the API's
+  error as it would. Each test has its own server, so tests run in parallel.
+  Production code takes the client, not an interface; a test passes no
+  other option and sets no environment variable.
 
 ## Reviews
 

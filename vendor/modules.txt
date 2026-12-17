@@ -4,7 +4,7 @@ cloud.google.com/go/civil
 # github.com/MarkRosemaker/cassette v0.0.0-20261216203559-f2ce6ba047e2
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
-# github.com/MarkRosemaker/devtool-engine v0.0.0-20261216220000-7719e937a522
+# github.com/MarkRosemaker/devtool-engine v0.0.0-20261216222018-880fb7b90401
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/devtool-engine/depgraph
 github.com/MarkRosemaker/devtool-engine/event
@@ -22,7 +22,7 @@ github.com/MarkRosemaker/golangci-json
 # github.com/MarkRosemaker/gorepo v0.0.0-20261216204141-7bf2dc9fbbb1
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261216210834-c64def723b6d
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261216222346-81b14b237ba5
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261216203518-280c0ae5fec1
@@ -131,7 +131,8 @@ github.com/fsnotify/fsnotify/internal
 # github.com/go-api-libs/api v0.0.0-20261216203733-e4238cd6f7a3
 ## explicit; go 1.27
 github.com/go-api-libs/api
-# github.com/go-api-libs/freepublicapis v0.0.0-20261216175945-6aca1ff9bdc5
+github.com/go-api-libs/api/server
+# github.com/go-api-libs/freepublicapis v0.0.0-20261216230903-706791214cb8
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261216170440-824a1e58936d
