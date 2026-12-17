@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
@@ -231,18 +232,105 @@ func TestCoverageBelowTheFloorIsFiled(t *testing.T) {
 	}
 }
 
-// Only failing tests and coverage are filed: a run that fails otherwise, or
-// does not fail, files nothing.
-func TestOtherOutcomesAreNotFiled(t *testing.T) {
+// A run that succeeds files nothing.
+func TestSuccessIsNotFiled(t *testing.T) {
+	if _, ok, _ := reportOf(event.Result{}, engine.Spec{}, facts{}); ok {
+		t.Error("a run that succeeded was filed")
+	}
+}
+
+// hugoFails is a build of a Hugo module failing in a temporary directory of
+// its own, as every run's does.
+func hugoFails(dir string) error {
+	return ghrepo.ExecError{
+		Cmd: "hugo --source /tmp/hugorepo-" + dir + "/repo/exampleSite --gc --minify",
+		Out: "ERROR failed to load modules: fatal: Authentication failed for 'https://github.com/faetools/module-social/'",
+		Err: errors.New("exit status 1"),
+	}
+}
+
+// Every other failure is filed too, once however often it recurs, and closed
+// once a run succeeds.
+func TestEveryOtherFailureIsFiled(t *testing.T) {
 	for _, err := range []error{
-		nil,
 		errors.New("pushing: rejected"),
 		fmt.Errorf("testing before any changes: %w", errors.New("no go.mod")),
 		ghrepo.ExecError{Cmd: "go mod tidy", Err: errors.New("exit status 1")},
+		fmt.Errorf("testing before any changes: %w", hugoFails("2019592697")),
 	} {
-		if _, ok, _ := reportOf(event.Result{Err: err}, engine.Spec{}, facts{}); ok {
-			t.Errorf("%v was filed", err)
+		r, ok, _ := reportOf(event.Result{Err: err}, engine.Spec{}, facts{})
+		if !ok {
+			t.Errorf("%v was not filed", err)
+			continue
 		}
+
+		if r.label != runFails || !strings.Contains(r.body, "<!-- devtool:failure ") {
+			t.Errorf("%v was filed as %q with %q", err, r.label.name, r.body)
+		}
+	}
+
+	svc, src, rec := appWithEvents(t, "")
+
+	for _, dir := range []string{"2019592697", "381"} {
+		src.coverErrs["alice/app"] = []error{hugoFails(dir)}
+
+		if err := svc.Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	issues := src.issues["alice/app"]
+	if len(issues) != 1 {
+		t.Fatalf("filed %d issues over two runs, want 1", len(issues))
+	}
+
+	issue := issues[0]
+	if got, want := labelNames(issue), []string{"devtool", "run fails"}; !slices.Equal(got, want) {
+		t.Errorf("labels = %v, want %v", got, want)
+	}
+
+	if title := issue.GetTitle(); title != "Maintained run fails: testing before any changes: hugo fails" {
+		t.Errorf("title = %q", title)
+	}
+
+	if !strings.Contains(issue.GetBody(), "Authentication failed") {
+		t.Errorf("the issue lacks the error:\n%s", issue.GetBody())
+	}
+
+	if err := svc.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if issue.GetState() != "closed" {
+		t.Fatal("the issue stayed open once the run succeeded")
+	}
+
+	if got := issueEvents(rec); len(got) != 3 || !strings.HasPrefix(got[2], "issue_closed ") {
+		t.Errorf("events = %q", got)
+	}
+
+	if comment := src.comments["https://github.com/alice/app/issues/1"]; !strings.Contains(comment, "found that the run succeeds") {
+		t.Errorf("closed with %q", comment)
+	}
+}
+
+// A title quotes no more than the start of a long error.
+func TestALongTitleIsShortened(t *testing.T) {
+	f := runFailure{Error: strings.Repeat("x", 2*maxTitleError)}
+	if title := f.title(); !strings.HasSuffix(title, "…") || utf8.RuneCountInString(title) != len("Maintained run fails: ")+maxTitleError {
+		t.Errorf("title = %q", title)
+	}
+}
+
+// An error too long for an issue is shortened to fit.
+func TestALongFailureIsShortened(t *testing.T) {
+	r, _, err := reportOf(event.Result{Err: errors.New(strings.Repeat("x\n", maxIssueBody))}, engine.Spec{}, facts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if n := utf8.RuneCountInString(r.body); n > maxIssueBody {
+		t.Errorf("the body is %d characters, over %d", n, maxIssueBody)
 	}
 }
 
@@ -402,7 +490,7 @@ func TestAnUnrelatedFailureClosesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The change goes in now, but a later task fails: no issue is about that.
+	// The change goes in now, but a later task fails: that is filed on its own.
 	src.tasks["alice/app"] = func(r *fakeRepo) []engine.Task {
 		return []engine.Task{
 			writeTask(r, "go.sum"),
