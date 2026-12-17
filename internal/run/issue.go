@@ -38,6 +38,7 @@ var (
 	depsBreakTests  = label{"dependency update breaks tests", "d93f0b", "Updating dependencies breaks the tests"}
 	toolBreaksBuild = label{"devtool breaks build", "1d76db", "A devtool task breaks the build"}
 	toolBreaksTests = label{"devtool breaks tests", "1d76db", "A devtool task breaks the tests"}
+	runFails        = label{"run fails", "e99695", "A maintained devtool run fails"}
 )
 
 // updateDependencies is the task that moves dependencies; every other task is
@@ -266,19 +267,64 @@ func (c coverageSlip) title() string {
 	return fmt.Sprintf("Coverage fell below %g%%: %.1f%% → %.1f%%", c.Floor, c.Prev, c.Coverage)
 }
 
+// runFailure is any other failure of a maintained run.
+type runFailure struct {
+	facts
+
+	Error    string
+	Unpushed []string
+
+	// Program is the command that failed, if one did.
+	Program string
+
+	Marker string
+}
+
+// varying is what changes between runs that fail the same way: numbers, such
+// as in temporary paths, and hashes.
+var varying = regexp.MustCompile(`[0-9a-f]{7,}|\d+`)
+
+func (f runFailure) marker() string {
+	sum := sha256.Sum256([]byte(varying.ReplaceAllString(f.Error, "")))
+
+	return "devtool:failure " + hex.EncodeToString(sum[:8])
+}
+
+// maxTitleError is how much of the error an issue's title quotes.
+const maxTitleError = 100
+
+func (f runFailure) title() string {
+	line, _, _ := strings.Cut(f.Error, "\n")
+	line = strings.TrimSuffix(strings.TrimSpace(line), ":")
+
+	// A command's arguments say where it ran, which differs every run.
+	if before, _, ok := strings.Cut(line, "command \""); ok && f.Program != "" {
+		line = before + f.Program + " fails"
+	}
+
+	if utf8.RuneCountInString(line) > maxTitleError {
+		line = string([]rune(line)[:maxTitleError-1]) + "…"
+	}
+
+	return "Maintained run fails: " + line
+}
+
 var (
 	//go:embed issue_tests.md.tmpl
 	testsIssueText string
 	//go:embed issue_coverage.md.tmpl
 	coverageIssueText string
+	//go:embed issue_failure.md.tmpl
+	failureIssueText string
 
 	testsIssue    = template.Must(template.New("tests").Parse(testsIssueText))
 	coverageIssue = template.Must(template.New("coverage").Parse(coverageIssueText))
+	failureIssue  = template.Must(template.New("failure").Parse(failureIssueText))
 )
 
-// reportOf is the issue a repository's result calls for, if any: its tests
-// failed, or its coverage is below a floor. Any other failure is told in the
-// run's report alone.
+// reportOf is the issue a repository's result calls for: none where it
+// succeeded, else one about its failing tests, its coverage below a floor, or
+// whatever else failed.
 func reportOf(res event.Result, spec engine.Spec, run facts) (report, bool, error) {
 	if res.Err == nil {
 		return report{}, false, nil
@@ -299,7 +345,13 @@ func reportOf(res event.Result, spec engine.Spec, run facts) (report, bool, erro
 		c.Marker = c.marker()
 		r, tmpl, data = report{label: coverageLabel, marker: c.Marker, title: c.title()}, coverageIssue, c
 	} else {
-		return report{}, false, nil
+		f := runFailure{facts: run, Error: strings.TrimSpace(res.Err.Error()), Unpushed: res.Commits}
+		if exec, ok := errors.AsType[ghrepo.ExecError](res.Err); ok {
+			f.Program, _, _ = strings.Cut(exec.Cmd, " ")
+		}
+
+		f.Marker = f.marker()
+		r, tmpl, data = report{label: runFails, marker: f.Marker, title: f.title()}, failureIssue, f
 	}
 
 	var b bytes.Buffer
@@ -314,6 +366,19 @@ func reportOf(res event.Result, spec engine.Spec, run facts) (report, bool, erro
 	if f, ok := data.(testFailure); ok && utf8.RuneCountInString(r.body) > maxIssueBody {
 		rest := utf8.RuneCountInString(r.body) - utf8.RuneCountInString(f.Output)
 		f.Output = shortenOutput(f.Output, maxIssueBody-rest-issueBodySlack)
+
+		b.Reset()
+
+		if err := tmpl.Execute(&b, f); err != nil {
+			return report{}, false, err
+		}
+
+		r.body = b.String()
+	}
+
+	if f, ok := data.(runFailure); ok && utf8.RuneCountInString(r.body) > maxIssueBody {
+		rest := utf8.RuneCountInString(r.body) - utf8.RuneCountInString(f.Error)
+		f.Error = shortenOutput(f.Error, maxIssueBody-rest-issueBodySlack)
 
 		b.Reset()
 
@@ -415,7 +480,7 @@ func fileReport(ctx context.Context, repo maintainedRepo, r report) (*github.Iss
 // shows gone, and returns them. A task's change that broke the build or the
 // tests is tried again every run, so a run that succeeds, or fails only on
 // coverage, measured after the tests, shows it gone in. So does a build that
-// failed on main. Tests that failed on main are left for a person to close:
+// failed on main, and any other failure. Tests that failed on main are left for a person to close:
 // one may fail now and then. Coverage that slipped is gone only once it is
 // back at its floor,
 // which a later run that succeeds does not show by itself, since coverage
@@ -447,6 +512,8 @@ func closeFixed(ctx context.Context, repo maintainedRepo, spec engine.Spec, res 
 			why = "`main` builds and its tests pass"
 		case strings.Contains(body, "<!-- devtool:test-failure "):
 			why = "the change goes in, with the build and the tests passing"
+		case strings.Contains(body, "<!-- devtool:failure "):
+			why = "the run succeeds"
 		case strings.Contains(body, "<!-- devtool:coverage fell -->") && res.Coverage >= spec.CoverageFloor:
 			why = fmt.Sprintf("coverage is %.1f%%, back at the %g%% floor", res.Coverage, spec.CoverageFloor)
 		case strings.Contains(body, "<!-- devtool:coverage public -->") && res.Coverage >= spec.PublicCoverage:

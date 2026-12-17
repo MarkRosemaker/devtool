@@ -1,0 +1,31 @@
+<!-- {{ .Marker }} -->
+A maintained run of devtool failed on this repository{{ if .Unpushed }} and stopped{{ end }}.
+
+## What failed
+
+```text
+{{ .Error }}
+```
+
+- **Commit:** [`{{ .ShortCommit }}`](https://github.com/{{ .Owner }}/{{ .Name }}/commit/{{ .Commit }}), `main` as the run found it.
+- **Go:** {{ .GoVersion }}
+{{- if .Unpushed }}
+
+Earlier tasks in the same run committed, but nothing was pushed, because the
+run stopped here: {{ range $i, $c := .Unpushed }}{{ if $i }}, {{ end }}**{{ $c }}**{{ end }}.
+The next run makes those commits again.
+{{- end }}
+
+## Resolving it
+
+- `AGENTS.md`, at the repository root, says how to work here. `make ready`
+  passes before every commit.
+- Fix the cause, here or in devtool if the fault is devtool's.
+- Open a pull request that says `Fixes` and this issue's number, so that
+  merging it closes this issue. Otherwise devtool closes it, with a comment,
+  on the first run that succeeds.
+- devtool files no second issue for this failure while this one is open: it
+  finds this one by the comment at the top, and brings it up to date each
+  time the failure comes back. Leave that comment as it is.
+
+Last seen by devtool {{ .Version }} at {{ .Time }}.
