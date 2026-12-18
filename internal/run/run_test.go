@@ -196,7 +196,7 @@ func TestAFailureIsReportedOnce(t *testing.T) {
 		}
 	})}
 
-	results := s.execute(t.Context(), graph, &plan{
+	results, _ := s.execute(t.Context(), graph, &plan{
 		keys:  []string{u.key()},
 		units: map[string]*unit{u.key(): u},
 	})

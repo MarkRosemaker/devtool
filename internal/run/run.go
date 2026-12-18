@@ -10,7 +10,6 @@ package run
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -127,7 +126,9 @@ func (s *Service) Run(ctx context.Context) error {
 	// then reports its way through. The list is the configuration's own
 	// order, which is the order planning would have produced and the order
 	// the results come back in.
-	event.Emit(s.events, event.Event{Kind: event.RunStart, Repos: config.Keys(cfg), Goal: goal})
+	event.Emit(s.events, event.Event{
+		Kind: event.RunStart, Repos: config.Keys(cfg), Goal: goal, Expected: expected(previous, config.Keys(cfg)),
+	})
 	defer event.Emit(s.events, event.Event{Kind: event.RunDone})
 
 	plan, err := s.plan(ctx, cfg)
@@ -142,9 +143,9 @@ func (s *Service) Run(ctx context.Context) error {
 
 	slog.InfoContext(ctx, "dependency graph built", "repos", len(plan.keys))
 
-	results := s.execute(ctx, graph, plan)
+	results, steps := s.execute(ctx, graph, plan)
 
-	return s.finish(ctx, cfg, previous, results)
+	return s.finish(ctx, cfg, previous, results, steps)
 }
 
 // RunOne maintains a single repository, named "owner/name", instead of the
@@ -174,8 +175,14 @@ func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 
 	repoCfg, org, known := lookupRepo(cfg, owner, name)
 
+	previous, err := config.LoadState(s.cfg.StatePath)
+	if err != nil {
+		slog.WarnContext(ctx, "could not read the last run's state", "error", err)
+	}
+
 	event.Emit(s.events, event.Event{
 		Kind: event.RunStart, Repos: []string{event.Key(owner, name)},
+		Expected: expected(previous, []string{event.Key(owner, name)}),
 	})
 	defer event.Emit(s.events, event.Event{Kind: event.RunDone})
 
@@ -191,12 +198,16 @@ func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 		return fmt.Errorf("ordering repositories: %w", err)
 	}
 
-	results := s.execute(ctx, graph, &plan{
+	results, steps := s.execute(ctx, graph, &plan{
 		keys:  []string{u.key()},
 		units: map[string]*unit{u.key(): u},
 	})
 
 	res := results[0]
+
+	if err := config.SaveSteps(s.cfg.StatePath, steps); err != nil {
+		slog.WarnContext(ctx, "could not record how long the steps took", "error", err)
+	}
 
 	if !known && res.Err == nil {
 		addRepo(cfg, owner, name, org, repoCfg)
@@ -384,7 +395,7 @@ func (s *Service) depend(u *unit, requires []*modfile.Require, keys []string, de
 // The run-level pair is the caller's to emit rather than this function's,
 // because by the time there is a plan to execute the slowest part of the run
 // has already happened in silence.
-func (s *Service) execute(ctx context.Context, graph *depgraph.Graph, p *plan) []event.Result {
+func (s *Service) execute(ctx context.Context, graph *depgraph.Graph, p *plan) ([]event.Result, map[string][]event.StepTime) {
 	rows := make([]event.Result, len(p.keys))
 	for i, key := range p.keys {
 		u := p.units[key]
@@ -396,8 +407,11 @@ func (s *Service) execute(ctx context.Context, graph *depgraph.Graph, p *plan) [
 	// whatever is reading the events, in its own process.
 	board := event.NewBoard(rows)
 
+	timer := newStepTimer()
+
 	events := event.EmitterFunc(func(ev event.Event) {
 		board.Apply(ev)
+		timer.observe(ev)
 		s.events.Emit(ev)
 	})
 
@@ -408,7 +422,9 @@ func (s *Service) execute(ctx context.Context, graph *depgraph.Graph, p *plan) [
 
 	// The board holds the results in configuration order, which is the order
 	// the reader expects, rather than the order they happened to finish in.
-	return board.Results()
+	results := board.Results()
+
+	return results, timer.timed(results)
 }
 
 // maintain brings one repository up to standard and records its new coverage.
@@ -451,8 +467,7 @@ func (s *Service) maintain(
 // run, and the next finds the repository below already and only logs it,
 // unless it is public, which fails every run until its coverage is up.
 func recordCoverage(ctx context.Context, u *unit, res event.Result) {
-	if res.Err == nil || errors.Is(res.Err, engine.ErrCoverageFell) ||
-		errors.Is(res.Err, engine.ErrPublicCoverage) {
+	if gotThrough(res) {
 		u.cfg.Coverage = res.Coverage
 	}
 
@@ -548,6 +563,7 @@ func (s *Service) finish(
 	cfg config.Config,
 	previous *config.State,
 	results []event.Result,
+	steps map[string][]event.StepTime,
 ) error {
 	failed := false
 	notable := s.verbose
@@ -557,7 +573,7 @@ func (s *Service) finish(
 		notable = notable || res.Notable()
 	}
 
-	if err := config.SaveState(s.cfg.StatePath, results); err != nil {
+	if err := config.SaveState(s.cfg.StatePath, previous, results, steps); err != nil {
 		slog.WarnContext(ctx, "could not record this run's state", "error", err)
 	}
 

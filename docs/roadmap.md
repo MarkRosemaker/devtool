@@ -34,21 +34,6 @@ Windows too; what is missing there is stopping the server when the test
 binary ends, which a shell waiting on a pipe does elsewhere (a job object
 would), and running it unprivileged where the test is an administrator.
 
-## Record how long each step took
-
-`devtool.json` already carries per-repository metadata, and a run now emits a
-step-by-step account of what it did. Writing each step's duration there would
-let a reader estimate progress from what this repository actually cost last
-time, rather than from a static weight — last-run-wins, per repository, no
-learning algorithm.
-
-The estimate needs it more than it looks. A repository's total work is not
-knowable in advance: `apply` runs the whole suite inside any task that changed
-a relevant file, so the number of test runs depends on how many tasks turn out
-to commit, which nobody knows until they do. A repository that committed three
-tasks last run will probably commit them again, and that is the whole
-prediction.
-
 ## A build with no version at all is exempt from the staleness refusal
 
 A build stamped `(devel)` carries nothing to order against the mark — no
