@@ -30,7 +30,10 @@ const licenseHolder = "Marco Rösler (MarkRosemaker)"
 //     formatters see the code the new versions produce.
 //   - Tools are updated before the dependencies, whose update generates: a
 //     generate.go devtool just wrote can give a tool a flag only its latest
-//     version knows, as -fake was to openapi-codegen.
+//     version knows, as -fake was to openapi-codegen. Updating them generates
+//     too, so the tests after it see the code the new generators write: a
+//     repository that tests its generated files against its generator, as
+//     notion does, fails on the tools' update alone.
 //   - Updating the dependencies generates again, so the tests after it see the
 //     code the new versions generate: a repository that tests its generated
 //     files against the generator fails on the update alone.
@@ -46,7 +49,7 @@ func tasks(
 	return []engine.Task{
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		maintain.GoDirectiveTask(repo, maintain.GoFloor()),
-		{Name: "update tools", Short: "tools", Run: repo.UpdateTools},
+		{Name: "update tools", Short: "tools", Run: repo.updateTools},
 		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet},
@@ -75,6 +78,14 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, ve
 
 // updateDependencies updates the dependencies, then generates with the new
 // versions, so the generated code changes in the same commit as what changed it.
+func (repo *repository) updateTools(ctx context.Context) error {
+	if err := repo.UpdateTools(ctx); err != nil {
+		return err
+	}
+
+	return repo.generate(ctx)
+}
+
 func (repo *repository) updateDependencies(ctx context.Context) error {
 	if err := repo.UpdateDependencies(ctx); err != nil {
 		return err
