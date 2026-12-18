@@ -76,9 +76,8 @@ characters, so a test run that said more is cut to fit (`issue_body.go`):
 each failing test's block, every `FAIL`, `panic:` and `# package` line, and as
 much of the end as there is room for, with a note of how many lines were left
 out. Any other failure, such as a Hugo build's, is filed from
-`issue_failure.md.tmpl` with the whole error, shortened the same way, and
-identified by the error without its numbers and hashes, which differ between
-runs. Every such issue carries the label
+`issue_failure.md.tmpl` with the whole error, shortened the same way. A run stops at its first failure, so a repository
+has one such issue at most, refreshed with whatever failed last. Every such issue carries the label
 `devtool`, and one of `coverage`, `failing on main`, `dependency update breaks
 build` or `tests`, `devtool breaks build` or `tests`, or `run fails`, which the run creates
 where a repository lacks it. A comment at its top identifies the problem (for

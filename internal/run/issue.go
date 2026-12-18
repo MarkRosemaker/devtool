@@ -280,15 +280,9 @@ type runFailure struct {
 	Marker string
 }
 
-// varying is what changes between runs that fail the same way: numbers, such
-// as in temporary paths, and hashes.
-var varying = regexp.MustCompile(`[0-9a-f]{7,}|\d+`)
-
-func (f runFailure) marker() string {
-	sum := sha256.Sum256([]byte(varying.ReplaceAllString(f.Error, "")))
-
-	return "devtool:failure " + hex.EncodeToString(sum[:8])
-}
+// marker is the same for every such failure: a run stops at its first, so a
+// repository has one open at a time, and what one says varies between runs.
+func (runFailure) marker() string { return "devtool:failure" }
 
 // maxTitleError is how much of the error an issue's title quotes.
 const maxTitleError = 100
