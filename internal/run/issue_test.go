@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -240,23 +241,23 @@ func TestSuccessIsNotFiled(t *testing.T) {
 }
 
 // hugoFails is a build of a Hugo module failing in a temporary directory of
-// its own, as every run's does.
-func hugoFails(dir string) error {
+// its own, as every run's does, saying more on some runs than on others.
+func hugoFails(dir, more string) error {
 	return ghrepo.ExecError{
 		Cmd: "hugo --source /tmp/hugorepo-" + dir + "/repo/exampleSite --gc --minify",
-		Out: "ERROR failed to load modules: fatal: Authentication failed for 'https://github.com/faetools/module-social/'",
+		Out: more + "ERROR failed to load modules: fatal: Authentication failed for 'https://github.com/faetools/module-social/'",
 		Err: errors.New("exit status 1"),
 	}
 }
 
-// Every other failure is filed too, once however often it recurs, and closed
-// once a run succeeds.
+// Every other failure is filed too, as one issue however it varies, and
+// closed once a run succeeds.
 func TestEveryOtherFailureIsFiled(t *testing.T) {
 	for _, err := range []error{
 		errors.New("pushing: rejected"),
 		fmt.Errorf("testing before any changes: %w", errors.New("no go.mod")),
 		ghrepo.ExecError{Cmd: "go mod tidy", Err: errors.New("exit status 1")},
-		fmt.Errorf("testing before any changes: %w", hugoFails("2019592697")),
+		fmt.Errorf("testing before any changes: %w", hugoFails("2019592697", "")),
 	} {
 		r, ok, _ := reportOf(event.Result{Err: err}, engine.Spec{}, facts{})
 		if !ok {
@@ -271,11 +272,17 @@ func TestEveryOtherFailureIsFiled(t *testing.T) {
 
 	svc, src, rec := appWithEvents(t, "")
 
-	for _, dir := range []string{"2019592697", "381"} {
-		src.coverErrs["alice/app"] = []error{hugoFails(dir)}
+	for i, more := range []string{"", "hugo: collected modules in 721 ms\n"} {
+		src.coverErrs["alice/app"] = []error{hugoFails(strconv.Itoa(483267741+i), more)}
 
 		if err := svc.Run(t.Context()); err != nil {
 			t.Fatal(err)
+		}
+
+		// An issue an earlier devtool filed is found as well.
+		if i == 0 {
+			old := strings.Replace(src.issues["alice/app"][0].GetBody(), "devtool:failure", "devtool:failure 91a94887a11382a2", 1)
+			src.issues["alice/app"][0].Body = &old
 		}
 	}
 
@@ -293,7 +300,7 @@ func TestEveryOtherFailureIsFiled(t *testing.T) {
 		t.Errorf("title = %q", title)
 	}
 
-	if !strings.Contains(issue.GetBody(), "Authentication failed") {
+	if !strings.Contains(issue.GetBody(), "collected modules") {
 		t.Errorf("the issue lacks the error:\n%s", issue.GetBody())
 	}
 
