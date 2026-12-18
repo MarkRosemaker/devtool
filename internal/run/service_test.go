@@ -443,6 +443,7 @@ func portfolio(t *testing.T, list string) (*Service, *fakeSource, *recorder) {
 			Owner:     "alice",
 			Name:      "portfolio",
 		},
+		authenticate: func(context.Context, []string) error { return nil },
 	}, src, rec
 }
 

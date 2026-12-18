@@ -50,6 +50,10 @@ type Service struct {
 	// a run measures is written back there, so the next run on any machine
 	// starts from it.
 	cfg ConfigFile
+
+	// authenticate lets what the run starts read the owners' private modules;
+	// it changes the process's environment, so a test stands in for it.
+	authenticate func(ctx context.Context, owners []string) error
 }
 
 // New builds a service that emits its progress to events.
@@ -87,11 +91,12 @@ func New(
 			)},
 			github: github.NewClient(nil).WithAuthToken(token),
 		},
-		runner:  &engine.Runner{Inert: maintain.Inert},
-		events:  events,
-		verbose: verbose,
-		version: version,
-		cfg:     cfg,
+		runner:       &engine.Runner{Inert: maintain.Inert},
+		events:       events,
+		verbose:      verbose,
+		version:      version,
+		cfg:          cfg,
+		authenticate: authenticate,
 	}, nil
 }
 
@@ -99,6 +104,10 @@ func New(
 func (s *Service) Run(ctx context.Context) error {
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
+		return err
+	}
+
+	if err := s.authenticate(ctx, owners(cfg)); err != nil {
 		return err
 	}
 
@@ -156,6 +165,10 @@ func (s *Service) Run(ctx context.Context) error {
 func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
+		return err
+	}
+
+	if err := s.authenticate(ctx, owners(cfg, owner)); err != nil {
 		return err
 	}
 

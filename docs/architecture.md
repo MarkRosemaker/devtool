@@ -53,6 +53,19 @@ on every run. It reaches GitHub only through `repoSource`, which opens a
 repository and lists an owner's, so its tests stand in local repositories for
 GitHub's.
 
+What a run starts reads its owners' private modules with the run's token
+(`auth.go`). Once `config.json` is read, the run adds `github.com/<owner>`,
+for each of its owners and the one `RunOne` is given, to `GOPRIVATE`,
+`GONOPROXY` and `GONOSUMDB`, keeping what `go env` already holds, so `go`
+fetches those modules from GitHub and asks no public proxy or checksum
+database about them. (Hugo, which builds an example site through `go`, sets
+its own values, which already do.) `go` fetches with git, and git would
+answer GitHub with whatever credentials the machine has, so the run also
+appends two entries to the git configuration passed in the environment
+(`GIT_CONFIG_COUNT`): an empty `credential.https://github.com.helper`, which
+clears the machine's helpers for GitHub, and a helper that answers with
+`GITHUB_TOKEN`, read when git asks. Other hosts keep the machine's helpers.
+
 A repository whose run fails gets an issue (`issue.go`). Where its tests fail,
 on `main` or after one of the run's tasks, or its coverage slips below its
 floor, the issue is written from `issue_tests.md.tmpl` or
