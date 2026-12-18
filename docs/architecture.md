@@ -53,6 +53,13 @@ on every run. It reaches GitHub only through `repoSource`, which opens a
 repository and lists an owner's, so its tests stand in local repositories for
 GitHub's.
 
+A run times each repository's steps from its own events, a step inside
+another counted as part of it (`steps.go`), and records them in
+`last_run.json` beside `config.json`, which is not committed, for each
+repository it got through: one that failed part of the way keeps the last
+timing. The next run sends them on `run_start` as `expected`, for patchpal to
+estimate progress by what each repository cost last time.
+
 What a run starts reads its owners' private modules with the run's token
 (`auth.go`). Once `config.json` is read, the run adds `github.com/<owner>`,
 for each of its owners and the one `RunOne` is given, to `GOPRIVATE`,

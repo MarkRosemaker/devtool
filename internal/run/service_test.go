@@ -880,3 +880,30 @@ func TestOpenConfigFile(t *testing.T) {
 		t.Error("a list outside any repository was accepted")
 	}
 }
+
+// timedBefore is how long each step took in the run'th run the recorder saw,
+// as a run times them: its top-level steps, from start to finish.
+func (r *recorder) timedBefore(run int) []event.StepTime {
+	r.mu.Lock()
+	events := slices.Clone(r.events)
+	r.mu.Unlock()
+
+	timer, n := newStepTimer(), -1
+
+	for _, ev := range events {
+		if ev.Kind == event.RunStart {
+			n++
+		}
+
+		if n == run-1 {
+			timer.observe(ev)
+		}
+	}
+
+	var steps []event.StepTime
+	for _, s := range timer.steps {
+		steps = append(steps, s...)
+	}
+
+	return steps
+}

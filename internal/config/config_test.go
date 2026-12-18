@@ -140,7 +140,7 @@ func TestStateRemembersAFailure(t *testing.T) {
 		{"one failure", []event.Result{{Name: "a"}, {Name: "b", Err: errors.New("boom")}}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := config.SaveState(path, tc.results); err != nil {
+			if err := config.SaveState(path, nil, tc.results, nil); err != nil {
 				t.Fatal(err)
 			}
 
@@ -161,5 +161,37 @@ func TestStateRemembersAFailure(t *testing.T) {
 
 	if _, err := config.LoadState(path); err == nil {
 		t.Error("a broken state file was read as no previous run")
+	}
+}
+
+// A run's steps replace those of the same repositories, and keep the others'.
+func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), config.StateName)
+	steps := func(secs float64) []event.StepTime { return []event.StepTime{{Task: "test", Seconds: secs}} }
+
+	if err := config.SaveSteps(path, map[string][]event.StepTime{"a/one": steps(1)}); err != nil {
+		t.Fatal(err)
+	}
+
+	previous, err := config.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := config.SaveState(path, previous, nil, map[string][]event.StepTime{"a/two": steps(2)}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := config.SaveSteps(path, map[string][]event.StepTime{"a/one": steps(3)}); err != nil {
+		t.Fatal(err)
+	}
+
+	state, err := config.LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(state.Steps["a/one"], steps(3)) || !slices.Equal(state.Steps["a/two"], steps(2)) || state.Time.IsZero() {
+		t.Errorf("state = %+v", state)
 	}
 }
