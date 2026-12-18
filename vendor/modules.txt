@@ -132,7 +132,7 @@ github.com/fsnotify/fsnotify/internal
 ## explicit; go 1.27
 github.com/go-api-libs/api
 github.com/go-api-libs/api/server
-# github.com/go-api-libs/freepublicapis v0.0.0-20261218130306-1ee180717566
+# github.com/go-api-libs/freepublicapis v0.0.0-20261218172143-413e6bdbecf9
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261216170440-824a1e58936d
