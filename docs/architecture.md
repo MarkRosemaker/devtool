@@ -72,6 +72,10 @@ appends two entries to the git configuration passed in the environment
 (`GIT_CONFIG_COUNT`): an empty `credential.https://github.com.helper`, which
 clears the machine's helpers for GitHub, and a helper that answers with
 `GITHUB_TOKEN`, read when git asks. Other hosts keep the machine's helpers.
+Hugo gives what it runs only the variables its `security.exec.osEnv` accepts,
+so the run sets `HUGO_SECURITY_EXEC_OSENV`, which replaces that pattern, to
+the machine's own or Hugo's default, widened to accept `GIT_CONFIG_*` and
+`GITHUB_TOKEN`. The default is copied from Hugo v0.172.0.
 
 A repository whose run fails gets an issue (`issue.go`). Where its tests fail,
 on `main` or after one of the run's tasks, or its coverage slips below its
