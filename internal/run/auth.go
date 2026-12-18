@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,14 @@ import (
 	"github.com/MarkRosemaker/devtool/internal/config"
 )
 
+// hugoOsEnvVar sets the variables Hugo passes to what it runs, go and so git
+// among them, as a pattern that replaces Hugo's default, [hugoOsEnv].
+const hugoOsEnvVar = "HUGO_SECURITY_EXEC_OSENV"
+
+// hugoOsEnv is Hugo's default security.exec.osEnv, as of v0.172.0.
+const hugoOsEnv = `(?i)^((HTTPS?|NO)_PROXY|PATH(EXT)?|APPDATA|TE?MP|TERM|GO\w+|` +
+	`(XDG_CONFIG_)?HOME|USERPROFILE|SSH_AUTH_SOCK|DISPLAY|LANG|SYSTEMDRIVE|PROGRAMDATA)$`
+
 // gitHubHelper answers git's request for GitHub credentials with the run's
 // token, read from the environment when git asks, so no config value holds it.
 const gitHubHelper = `!f() { test "$1" = get && echo username=x-access-token && ` +
@@ -21,7 +30,8 @@ const gitHubHelper = `!f() { test "$1" = get && echo username=x-access-token && 
 // authenticate lets every process the run starts fetch the owners' private
 // modules with the run's token: go stops asking the public proxy and checksum
 // database about them, and git, which go fetches them with, answers GitHub with
-// the token rather than with whatever credentials the machine has.
+// the token rather than with whatever credentials the machine has, also where
+// Hugo runs go.
 func authenticate(ctx context.Context, owners []string) error {
 	env, err := authEnv(ctx, owners)
 	if err != nil {
@@ -57,7 +67,7 @@ func authEnv(ctx context.Context, owners []string) (map[string]string, error) {
 		patterns = append(patterns, "github.com/"+owner)
 	}
 
-	env := make(map[string]string, len(private)+5)
+	env := make(map[string]string, len(private)+6)
 	for _, name := range private {
 		env[name] = addPatterns(current[name], patterns)
 	}
@@ -77,6 +87,10 @@ func authEnv(ctx context.Context, owners []string) (map[string]string, error) {
 	}
 
 	env["GIT_CONFIG_COUNT"] = strconv.Itoa(n + 2)
+
+	// Hugo passes on only the variables this accepts: the machine's or Hugo's own, and the run's.
+	env[hugoOsEnvVar] = cmp.Or(os.Getenv(hugoOsEnvVar), hugoOsEnv) +
+		`|^(GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)|` + TokenEnv + `)$`
 
 	return env, nil
 }
