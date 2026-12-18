@@ -1,11 +1,13 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -29,6 +31,7 @@ func TestAuthEnvGivesGitHubTheRunsToken(t *testing.T) {
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "user.name")
 	t.Setenv("GIT_CONFIG_VALUE_0", "machine")
+	t.Setenv(hugoOsEnvVar, "")
 
 	env, err := authEnv(t.Context(), []string{"faetools"})
 	if err != nil {
@@ -39,12 +42,17 @@ func TestAuthEnvGivesGitHubTheRunsToken(t *testing.T) {
 		t.Setenv(k, v)
 	}
 
-	for host, want := range map[string]string{
-		"github.com":  "run-token",
-		"example.com": "machine-token",
+	for name, environ := range map[string][]string{
+		"the run": os.Environ(),
+		"Hugo":    hugoEnviron(),
 	} {
-		if got := gitPassword(t, host); got != want {
-			t.Errorf("git's password for %s = %q, want %q", host, got, want)
+		for host, want := range map[string]string{
+			"github.com":  "run-token",
+			"example.com": "machine-token",
+		} {
+			if got := gitPassword(t, environ, host); got != want {
+				t.Errorf("in what %s starts, git's password for %s = %q, want %q", name, host, got, want)
+			}
 		}
 	}
 
@@ -76,12 +84,69 @@ func TestAuthEnvMakesTheOwnersModulesPrivate(t *testing.T) {
 	}
 }
 
-// gitPassword is the password git would send to host, as its credential
-// helpers answer.
-func gitPassword(t *testing.T, host string) string {
+// hugoEnviron is the environment Hugo gives what it runs: the process's, less
+// what its security.exec.osEnv does not accept. The machine's git
+// configuration, which it finds under HOME, and go's prompt setting stay.
+func hugoEnviron() []string {
+	accept := regexp.MustCompile(cmp.Or(os.Getenv(hugoOsEnvVar), hugoOsEnv))
+
+	var environ []string
+
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); accept.MatchString(name) {
+			environ = append(environ, kv)
+		}
+	}
+
+	return append(environ, "GIT_CONFIG_GLOBAL="+os.Getenv("GIT_CONFIG_GLOBAL"),
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0")
+}
+
+func TestAuthEnvKeepsWhatHugoPasses(t *testing.T) {
+	for _, tc := range []struct {
+		name, machine  string
+		accept, reject []string
+	}{{
+		name:   "Hugo's default",
+		accept: []string{"PATH", "HOME", "GOFLAGS", "HTTPS_PROXY", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_12", "GIT_CONFIG_VALUE_3", TokenEnv},
+		reject: []string{"AWS_SECRET_ACCESS_KEY", "GIT_CONFIG_GLOBAL", TokenEnv + "_X"},
+	}, {
+		name:    "the machine's",
+		machine: "^CI$",
+		accept:  []string{"CI", "GIT_CONFIG_COUNT", TokenEnv},
+		reject:  []string{"PATH"},
+	}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(hugoOsEnvVar, tc.machine)
+
+			env, err := authEnv(t.Context(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			accept := regexp.MustCompile(env[hugoOsEnvVar])
+			for _, name := range tc.accept {
+				if !accept.MatchString(name) {
+					t.Errorf("Hugo drops %s", name)
+				}
+			}
+
+			for _, name := range tc.reject {
+				if accept.MatchString(name) {
+					t.Errorf("Hugo passes on %s", name)
+				}
+			}
+		})
+	}
+}
+
+// gitPassword is the password git, run in environ, would send to host, as its
+// credential helpers answer.
+func gitPassword(t *testing.T, environ []string, host string) string {
 	t.Helper()
 
 	cmd := exec.CommandContext(t.Context(), "git", "credential", "fill")
+	cmd.Env = environ
 	cmd.Stdin = strings.NewReader("protocol=https\nhost=" + host + "\n\n")
 
 	out, err := cmd.Output()
