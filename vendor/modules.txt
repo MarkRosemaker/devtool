@@ -4,7 +4,7 @@ cloud.google.com/go/civil
 # github.com/MarkRosemaker/cassette v0.0.0-20261218120052-f35cb9bea721
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
-# github.com/MarkRosemaker/devtool-engine v0.0.0-20261218111200-d92573fef4de
+# github.com/MarkRosemaker/devtool-engine v0.0.0-20261218170134-b34ee514e59d
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/devtool-engine/depgraph
 github.com/MarkRosemaker/devtool-engine/event
