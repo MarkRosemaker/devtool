@@ -3,6 +3,7 @@ package run
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -67,20 +68,67 @@ func TestAuthEnvGivesGitHubTheRunsToken(t *testing.T) {
 }
 
 func TestAuthEnvMakesTheOwnersModulesPrivate(t *testing.T) {
+	t.Setenv("GOENV", filepath.Join(t.TempDir(), "env"))
 	t.Setenv("GOPRIVATE", "example.com/x, github.com/faetools")
 	t.Setenv("GONOPROXY", "")
-	t.Setenv("GONOSUMDB", "")
+	t.Setenv("GONOSUMDB", "example.com/y")
 
 	env, err := authEnv(t.Context(), []string{"faetools", "MarkRosemaker", "MarkRosemaker"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	want := "example.com/x,github.com/faetools,github.com/MarkRosemaker"
-	for _, name := range []string{"GOPRIVATE", "GONOPROXY", "GONOSUMDB"} {
+	for name, want := range map[string]string{
+		"GOPRIVATE": "example.com/x,github.com/faetools,github.com/MarkRosemaker",
+		"GONOSUMDB": "example.com/y,github.com/faetools,github.com/MarkRosemaker",
+	} {
 		if env[name] != want {
 			t.Errorf("%s = %q, want %q", name, env[name], want)
 		}
+	}
+
+	if v, ok := env["GONOPROXY"]; ok {
+		t.Errorf("GONOPROXY = %q, want it left to follow GOPRIVATE", v)
+	}
+}
+
+func TestAuthEnvLeavesHugoEveryModulePrivate(t *testing.T) {
+	t.Setenv("GOENV", filepath.Join(t.TempDir(), "env"))
+	t.Setenv("GOPRIVATE", "")
+	t.Setenv("GONOPROXY", "")
+	t.Setenv("GONOSUMDB", "")
+	t.Setenv(hugoOsEnvVar, "")
+
+	env, err := authEnv(t.Context(), []string{"faetools"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if env["GOPRIVATE"] != "github.com/faetools" {
+		t.Errorf("GOPRIVATE = %q, want %q", env["GOPRIVATE"], "github.com/faetools")
+	}
+
+	for k, v := range env {
+		t.Setenv(k, v)
+	}
+
+	// Hugo runs go with these, by default, so that no module is looked up in the public checksum database.
+	cmd := exec.CommandContext(t.Context(), "go", "env", "-json", "GONOSUMDB")
+
+	cmd.Env = append(hugoEnviron(), "GOPRIVATE=*.*", "GONOPROXY=none", "GOPROXY=direct")
+
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got map[string]string
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatal(err)
+	}
+
+	if got["GONOSUMDB"] != "*.*" {
+		t.Errorf("where Hugo runs go, GONOSUMDB = %q, want %q", got["GONOSUMDB"], "*.*")
 	}
 }
 

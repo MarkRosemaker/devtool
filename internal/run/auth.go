@@ -52,13 +52,14 @@ func authenticate(ctx context.Context, owners []string) error {
 func authEnv(ctx context.Context, owners []string) (map[string]string, error) {
 	private := []string{"GOPRIVATE", "GONOPROXY", "GONOSUMDB"}
 
-	out, err := exec.CommandContext(ctx, "go", append([]string{"env", "-json"}, private...)...).Output()
+	// Only what the machine sets: the rest follow GOPRIVATE, which Hugo sets to *.* for go.
+	out, err := exec.CommandContext(ctx, "go", append([]string{"env", "-changed", "-json"}, private...)...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("go env: %w", err)
 	}
 
-	var current map[string]string
-	if err := json.Unmarshal(out, &current); err != nil {
+	var set map[string]string
+	if err := json.Unmarshal(out, &set); err != nil {
 		return nil, fmt.Errorf("reading go env: %w", err)
 	}
 
@@ -69,7 +70,9 @@ func authEnv(ctx context.Context, owners []string) (map[string]string, error) {
 
 	env := make(map[string]string, len(private)+6)
 	for _, name := range private {
-		env[name] = addPatterns(current[name], patterns)
+		if v, ok := set[name]; ok || name == "GOPRIVATE" {
+			env[name] = addPatterns(v, patterns)
+		}
 	}
 
 	// Entries the machine passes in this way stay; the run's follow them.
