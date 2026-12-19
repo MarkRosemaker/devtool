@@ -3,11 +3,12 @@
 For any agent asked to add a library to `github.com/go-api-libs`, one at a
 time. Several at once from freepublicapis.com's catalog are
 [api-libraries.md](api-libraries.md)'s; its steps for names, downstream checks
-and publishing hold here too. This follows how three were built:
-`go-api-libs/alpaca`, from an official specification trimmed to what is
-needed; `go-api-libs/cboe`, from recorded calls alone; and
-`go-api-libs/opendrive`, from what rclone's backend calls, recorded with the
-owner's account. Read the new repository's `AGENTS.md` once it exists: it is
+and publishing hold here too. This follows how these were built:
+`go-api-libs/notion` and `go-api-libs/pixellab`, from an official
+specification fetched anew and fixed by rules; `go-api-libs/alpaca`, from
+one trimmed to what is needed; `go-api-libs/cboe`, from recorded calls alone;
+and `go-api-libs/opendrive`, from what rclone's backend calls, recorded with
+the owner's account. Read the new repository's `AGENTS.md` once it exists: it is
 generated, and it wins over this where they differ.
 
 ## Done means
@@ -54,32 +55,42 @@ Ask the owner before starting:
 
 ## 3. The specification
 
-### A. The API publishes one (alpaca)
+### A. The API publishes one (notion, pixellab)
 
 Set `"ownGenerate": true` in `devtool.json`. `generate.go` then holds only
-`//go:generate go run ./cmd/generate`, which does the work:
+`//go:generate go run ./cmd/generate`, and `cmd/generate` builds the
+specification and the library; pixellab's is the one to copy, and notion's
+`api/fetch.go` does the same in one file. In order:
 
-1. **`fetch.go`** downloads the official specification into
+1. **Fetch upstream** (`fetch.go`): the specification into
    `api/<upstream>.json`, indented, so that a diff shows what changed
-   upstream. Where `CLAUDECODE` or `CI` is set it uses the committed copy, so
-   that `make verify` does not fail a pull request on an unrelated upstream
-   change, and a sandbox need not reach the host.
-2. **`trim.go`** keeps the operations agreed, their success responses, the
-   components they reach, one security scheme and the production server. It
-   names what it keeps in constants, so that `go generate` fails, saying
-   which, where upstream renames or moves one.
-3. **`main.go`** loads and validates the trimmed specification, reads
-   `api/interactions.json`, runs `openapi-enrich`, `openapi-flatten` and
-   `openapi-compress` as libraries, then `openapi-codegen` with `Debug`,
-   `Interactions`, `Types`, `Client`, `ClientTest` and `Fake`.
-4. **`main_test.go`** (`TestRun`) runs it offline, on copies of the
-   committed specification and interactions in a temporary directory, and
-   checks that what it writes is what is committed: nothing generated was
-   edited by hand.
-
-What the passes changed that a user would notice, such as a parameter become
-`[]string` or two identical schemas merged, goes in the pull request and in
-`AGENTS/generate.md`.
+   upstream, and the API's `llms.txt` where it has one into `api/llms.txt`,
+   the documentation an agent reads. Where `CLAUDECODE` or `CI` is set it
+   uses the committed copies, so that a sandbox need not reach the host and
+   `make verify` does not fail a pull request on a change upstream.
+2. **Trim, where only part of a large API is needed** (alpaca's `trim.go`):
+   keep the operations agreed, their success responses, the components they
+   reach, one security scheme and the production server, each named in a
+   constant, so that `go generate` fails, saying which, where upstream
+   renames or moves one.
+3. **Fix upstream by rules**: name the operations, bodies and models, declare
+   the enums a string is held to, type the objects upstream leaves free-form
+   and the strings it leaves bare, consolidate errors and enums alike. What
+   no rule can know goes in a table, one per kind, such as pixellab's
+   `operationNames`, `declaredEnums`, `freeForms` and `formats`. An entry
+   names its evidence, a recording or the documentation, in its comment; one
+   that no longer matches anything upstream fails the run, naming its table.
+   `AGENTS/generate.md` lists the tables, and what the passes changed that a
+   user would notice, such as a parameter become `[]string` or two schemas
+   merged.
+4. **Pass and generate**: run `openapi-enrich`, `openapi-flatten` and
+   `openapi-compress` as libraries, with the recordings, then
+   `openapi-codegen` with `Debug`, `Interactions`, `Types`, `Client`,
+   `ClientTest` and `Fake`.
+5. **Test it**: each pass has a unit test of its own, and `TestRun` runs the
+   whole offline, on copies of the committed upstream files and recordings in
+   a temporary directory, and finds what it writes as committed: nothing
+   generated was edited by hand.
 
 ### B. It publishes none (cboe, opendrive)
 
@@ -255,8 +266,8 @@ It merges squashed, so its title and body are the commit on `main`; write
 them for the log:
 
 - **Covers:** each operation, with its path and parameters.
-- **Built:** from the official specification (A), or documented from
-  recordings (B), and from what client.
+- **Built:** from the official specification (A), with what the passes
+  changed, or documented from recordings (B), and from what client.
 - **Evidence:** each recorded call, one line each, and what it shows.
 - **Checks:** `make ready`'s result, and whether `make all`, which adds
   govulncheck, ran.
@@ -323,9 +334,9 @@ Hand each library to a session of its own, from this:
 The operations the library covers, and what is out of scope.
 
 ## Source
-An official specification (its URL), documentation, or a client that makes the
-calls (such as rclone's backend/NAME), and what it does that the library must do
-alike.
+An official specification and llms.txt (their URLs), documentation, or a client
+that makes the calls (such as rclone's backend/NAME), and what it does that the
+library must do alike.
 
 ## Authentication
 None, a key, or an account: the variables `make record` reads, whether a sandbox
