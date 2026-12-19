@@ -63,10 +63,12 @@ estimate progress by what each repository cost last time.
 What a run starts reads its owners' private modules with the run's token
 (`auth.go`). Once `config.json` is read, the run adds `github.com/<owner>`,
 for each of its owners and the one `RunOne` is given, to `GOPRIVATE`,
-`GONOPROXY` and `GONOSUMDB`, keeping what `go env` already holds, so `go`
-fetches those modules from GitHub and asks no public proxy or checksum
-database about them. (Hugo, which builds an example site through `go`, sets
-its own values, which already do.) `go` fetches with git, and git would
+keeping what `go env` already holds, so `go` fetches those modules from
+GitHub and asks no public proxy or checksum database about them. It adds
+them to `GONOPROXY` and `GONOSUMDB` only where the machine sets those
+(`go env -changed`): unset, they follow `GOPRIVATE`, and Hugo, which builds
+an example site through `go`, relies on that when it sets `GOPRIVATE` to
+`*.*`. `go` fetches with git, and git would
 answer GitHub with whatever credentials the machine has, so the run also
 appends two entries to the git configuration passed in the environment
 (`GIT_CONFIG_COUNT`): an empty `credential.https://github.com.helper`, which
