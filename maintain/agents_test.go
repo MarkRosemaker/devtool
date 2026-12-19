@@ -693,6 +693,7 @@ func TestGenerateAgentsCallingAnAPI(t *testing.T) {
   client with ` + "`NewClient(WithDebugFile(\"debug/<library>.json\"))`",
 				"key passed in.",
 				"`NewClient` fails without them",
+				"[devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/new-api-library.md)",
 			} {
 				if !strings.Contains(got, want) {
 					t.Errorf("the section lacks %q:\n%s", want, got)
