@@ -161,3 +161,21 @@ func TestUpdateDependenciesGenerates(t *testing.T) {
 		t.Errorf("the generator did not run: %v", err)
 	}
 }
+
+// Updating the tools generates again, so a test comparing the generated files
+// with the generator sees the code the new generator writes.
+func TestUpdateToolsGenerates(t *testing.T) {
+	repo, dir := newGoRepository(t, map[string]string{
+		"go.mod":  "module example.com/test\n\ngo 1.26\n",
+		"gen.go":  "package a\n\n//go:generate cp gen.txt b.go\n",
+		"gen.txt": "package a\n\nconst B = 1\n",
+	})
+
+	if err := repo.updateTools(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "b.go")); err != nil {
+		t.Errorf("the generator did not run: %v", err)
+	}
+}
