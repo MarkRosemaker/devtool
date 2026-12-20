@@ -28,7 +28,7 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	github.com/MarkRosemaker/cassette v0.0.0-20261220001945-8558f5a8d7d6 // indirect
 	github.com/MarkRosemaker/errpath v0.0.0-20261220001622-c9e847d664de // indirect
-	github.com/MarkRosemaker/tmplkit v0.0.0-20261220011544-4571bb0d5aa6 // indirect
+	github.com/MarkRosemaker/tmplkit v0.0.0-20261220020345-1d4538291ebd // indirect
 	github.com/MarkRosemaker/yaml v0.0.0-20261220001950-b8b1069d9058 // indirect
 	github.com/MarkRosemaker/yaml2json v0.0.0-20261220001625-f2f4a17eda99 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect

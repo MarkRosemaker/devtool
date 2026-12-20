@@ -22,8 +22,8 @@ github.com/MarkRosemaker/openapi v0.0.0-20261220002259-71a56b889634 h1:RbEzpTxjq
 github.com/MarkRosemaker/openapi v0.0.0-20261220002259-71a56b889634/go.mod h1:vtpWR1jvCRfCTYZirfnDegt0O5HiZwQ8mAQ9mZjNPvo=
 github.com/MarkRosemaker/ordmap v0.0.0-20261220001947-1028dfbf95c7 h1:M1yLGtitwg31pX7yMdMiU23t4/LhsFyUbr01i1nqzVs=
 github.com/MarkRosemaker/ordmap v0.0.0-20261220001947-1028dfbf95c7/go.mod h1:7qNAOxWs/3ky8T8rEXirUI0OnrGAYziNzmVDPHwct1A=
-github.com/MarkRosemaker/tmplkit v0.0.0-20261220011544-4571bb0d5aa6 h1:0vNz5Z66Gy6PIRi79I6rj9zmg+ckoX+Hsfz3qe7X+Fk=
-github.com/MarkRosemaker/tmplkit v0.0.0-20261220011544-4571bb0d5aa6/go.mod h1:R1btyvxcDZAA8a2tpCA8WWzJvoxH6JkNdtkvbYMbBe8=
+github.com/MarkRosemaker/tmplkit v0.0.0-20261220020345-1d4538291ebd h1:/u1NK3VukwAOPDDTVdjeSVeaWkLehVUdyM46jWGnjlE=
+github.com/MarkRosemaker/tmplkit v0.0.0-20261220020345-1d4538291ebd/go.mod h1:R1btyvxcDZAA8a2tpCA8WWzJvoxH6JkNdtkvbYMbBe8=
 github.com/MarkRosemaker/yaml v0.0.0-20261220001950-b8b1069d9058 h1:/fTc4V38dD53SZNmV65DO9DXMTetwxvCP8IDUDgWt8k=
 github.com/MarkRosemaker/yaml v0.0.0-20261220001950-b8b1069d9058/go.mod h1:PHv2nP7jt9H7htpWJosQAtLth8XNsG/0qiX0Ppo+X20=
 github.com/MarkRosemaker/yaml2json v0.0.0-20261220001625-f2f4a17eda99 h1:lVU0OxxxjA02/LUqQNOeNuP7IMT5vE8bQW4NhfLV+k0=

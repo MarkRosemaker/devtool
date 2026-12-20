@@ -85,9 +85,15 @@ even a Hugo one, cannot be maintained yet.
 
 ## Generators for the hugo kind
 
-A Hugo repository gets only its licence and Makefile. The README, `.gitignore`
-and `AGENTS.md` need Hugo variants: an `AGENTS.md` without Go's rules, a README
-badge for template coverage.
+A Hugo repository gets only its licence, Makefile and example site's minify
+setting. The README, `.gitignore` and `AGENTS.md` need Hugo variants: an
+`AGENTS.md` without Go's rules, a README badge for template coverage.
+
+## Hugo sites
+
+The `hugo` kind is a module or theme, and its example site the only site
+devtool maintains. A site, such as a Fae Site, would be told from a module
+and get the minify setting at its root.
 
 ## A pull request guard for Hugo repositories
 

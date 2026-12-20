@@ -43,7 +43,9 @@ func markup(name string) bool {
 // indentation it puts beside an action are rendered. Format trims those away
 // with a trim marker, {{- or -}}, on that action, and formats again. In HTML
 // and XML, outside pre, textarea, script and style, one run of whitespace
-// between words may stand for another. Any other change to what the template
+// between words may stand for another, so there Format also removes the
+// whitespace at the end of a line, more than one blank line in a row, and a
+// blank line right inside a block. Any other change to what the template
 // renders is an *OutputError.
 //
 // It returns src as it is for a name that Formats does not take.
@@ -68,6 +70,8 @@ func format(ctx context.Context, name string, src []byte, formatter func(context
 		if out, err = formatter(ctx, out); err != nil {
 			return nil, err
 		}
+
+		out = tidy(name, out)
 
 		got, err := parseTemplate(name, out)
 		if err != nil {

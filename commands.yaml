@@ -144,11 +144,13 @@ devtool:
             fmt formats the templates of the repository and of each Hugo project in
             it, such as its example site, as "gofmt" does Go code, with gotmplfmt
             and tmplkit, which adds a trim marker wherever gotmplfmt's layout would
-            change what a template renders. It installs the gotmplfmt devtool.json
-            pins first where the one on PATH is missing or older. A template that
-            cannot be formatted without changing what it renders is left as it is,
-            and fmt fails naming its file and line, after formatting the others. A
-            maintained run does the same.
+            change what a template renders. In HTML and XML it also removes
+            trailing whitespace, runs of blank lines and blank lines right inside a
+            block. It installs the gotmplfmt devtool.json pins first where the one
+            on PATH is missing or older. A template that cannot be formatted
+            without changing what it renders is left as it is, and fmt fails naming
+            its file and line, after formatting the others. A maintained run does
+            the same.
         test:
           short: Build the example site strictly and report the share of the templates it used
           long: |-

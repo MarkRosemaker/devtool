@@ -83,7 +83,7 @@ var (
 	hugoFmtCmd = &cobra.Command{
 		Use:           "fmt",
 		Short:         "Format the templates, keeping what they render",
-		Long:          "fmt formats the templates of the repository and of each Hugo project in\nit, such as its example site, as \"gofmt\" does Go code, with gotmplfmt\nand tmplkit, which adds a trim marker wherever gotmplfmt's layout would\nchange what a template renders. It installs the gotmplfmt devtool.json\npins first where the one on PATH is missing or older. A template that\ncannot be formatted without changing what it renders is left as it is,\nand fmt fails naming its file and line, after formatting the others. A\nmaintained run does the same.",
+		Long:          "fmt formats the templates of the repository and of each Hugo project in\nit, such as its example site, as \"gofmt\" does Go code, with gotmplfmt\nand tmplkit, which adds a trim marker wherever gotmplfmt's layout would\nchange what a template renders. In HTML and XML it also removes\ntrailing whitespace, runs of blank lines and blank lines right inside a\nblock. It installs the gotmplfmt devtool.json pins first where the one\non PATH is missing or older. A template that cannot be formatted\nwithout changing what it renders is left as it is, and fmt fails naming\nits file and line, after formatting the others. A maintained run does\nthe same.",
 		RunE:          runHugoFmtCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,

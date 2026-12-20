@@ -37,7 +37,7 @@ github.com/MarkRosemaker/openapi
 # github.com/MarkRosemaker/ordmap v0.0.0-20261220001947-1028dfbf95c7
 ## explicit; go 1.27
 github.com/MarkRosemaker/ordmap
-# github.com/MarkRosemaker/tmplkit v0.0.0-20261220011544-4571bb0d5aa6
+# github.com/MarkRosemaker/tmplkit v0.0.0-20261220020345-1d4538291ebd
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/tmplkit
 # github.com/MarkRosemaker/yaml v0.0.0-20261220001950-b8b1069d9058
