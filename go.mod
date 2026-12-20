@@ -3,16 +3,16 @@ module github.com/MarkRosemaker/devtool
 go 1.27.0
 
 require (
-	github.com/MarkRosemaker/devtool-engine v0.0.0-20261220005536-a70b624b5969
+	github.com/MarkRosemaker/devtool-engine v0.0.0-20261220024521-90569780e78e
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261220001729-e9ed82209231
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261220001753-5908685fbb27
 	github.com/MarkRosemaker/gorepo v0.0.0-20261220002416-ff22bb09f9e2
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261220013231-2ec3274db7da
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261220023454-ec4febbd9a47
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261220001629-86d49c59fe6b
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261220001619-0f4c2b65ff04
 	github.com/MarkRosemaker/openapi v0.0.0-20261220002259-71a56b889634
 	github.com/MarkRosemaker/ordmap v0.0.0-20261220001947-1028dfbf95c7
-	github.com/go-api-libs/freepublicapis v0.0.0-20261220011047-2993fed09b70
+	github.com/go-api-libs/freepublicapis v0.0.0-20261220024639-2c7fafad6eb3
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
@@ -28,7 +28,7 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	github.com/MarkRosemaker/cassette v0.0.0-20261220001945-8558f5a8d7d6 // indirect
 	github.com/MarkRosemaker/errpath v0.0.0-20261220001622-c9e847d664de // indirect
-	github.com/MarkRosemaker/tmplkit v0.0.0-20261220020345-1d4538291ebd // indirect
+	github.com/MarkRosemaker/tmplkit v0.0.0-20261220024757-93eef396f601 // indirect
 	github.com/MarkRosemaker/yaml v0.0.0-20261220001950-b8b1069d9058 // indirect
 	github.com/MarkRosemaker/yaml2json v0.0.0-20261220001625-f2f4a17eda99 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
@@ -38,7 +38,7 @@ require (
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-api-libs/api v0.0.0-20261220002210-b16544d865ca // indirect
+	github.com/go-api-libs/api v0.0.0-20261220013142-6d43f73f6186 // indirect
 	github.com/go-api-libs/types v0.0.0-20261216170440-824a1e58936d // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1 // indirect

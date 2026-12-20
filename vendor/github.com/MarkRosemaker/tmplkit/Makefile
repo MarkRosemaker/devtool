@@ -100,3 +100,6 @@ tools:
 # A fragment adds its own with CLEAN_FILES += dist.
 clean:
 	$(call remove,$(CLEAN_FILES))
+
+# Named, not matched: one added since this was generated is not read yet, and one deleted is skipped.
+-include mk/hugo.mk

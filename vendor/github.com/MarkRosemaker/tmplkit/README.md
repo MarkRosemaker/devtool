@@ -12,6 +12,11 @@ file. In HTML and XML it goes further than gotmplfmt, as gofumpt goes further
 than gofmt: no whitespace at the end of a line, no run of blank lines, and no
 blank line right inside a block.
 
+It also vets them, as go vet does Go code: it reports a partial that no
+module defines, a function or namespace member Hugo does not have, a call
+with the wrong number of arguments, and a `templates.Exists` that is always
+false. Hugo finds these only when it renders the template, or never.
+
 ## Usage
 
 Format runs the gotmplfmt on PATH:
@@ -26,6 +31,19 @@ if errors.As(err, &oe) { // gotmplfmt would change what the template renders
 }
 
 tmplkit.Formats("layouts/index.json") // false: Format returns it as it is
+```
+
+Vet takes a module's layouts folder and those of the modules it imports:
+
+```go
+problems, err := tmplkit.Vet(
+	tmplkit.Module{Path: "github.com/faetools/module-util", Layouts: os.DirFS("layouts")},
+	tmplkit.Module{Path: "github.com/faetools/module-helpers", Layouts: os.DirFS("../module-helpers/layouts")},
+)
+
+for _, p := range problems {
+	fmt.Println(p) // partials/inner-map.html:1: partial "nested-inner" is defined neither here, in a module imported, nor by Hugo
+}
 ```
 
 ## Additional Information
