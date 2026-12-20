@@ -171,6 +171,10 @@ func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
 	if err := HugoFmt(t.Context(), dir, &fakeHugo{}); err == nil {
 		t.Error("hugo fmt ran on a Go library")
 	}
+
+	if err := HugoVet(t.Context(), dir, &fakeHugo{}); err == nil {
+		t.Error("hugo vet ran on a Go library")
+	}
 }
 
 // TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, then
@@ -245,5 +249,50 @@ func TestHugoFmt(t *testing.T) {
 
 	if err := HugoFmt(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "layouts/robots.txt:2") {
 		t.Errorf("err = %v, want one naming layouts/robots.txt:2", err)
+	}
+}
+
+// mountsOnPath puts a hugo first on PATH that lists the project it is given,
+// mounting its layouts, as hugo config mounts does.
+func mountsOnPath(t *testing.T) {
+	t.Helper()
+
+	bin := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(bin, "hugo"), []byte(`#!/bin/sh
+while [ "$1" != --source ]; do shift; done
+echo '{"path":"project","dir":"'"$(pwd -P)/$2"'","mounts":[{"source":"layouts","target":"layouts"}]}'
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestHugoVet: make vet vets the templates of the repository and its example
+// site through hugorepo, installing the tools first, and fails naming each
+// problem's file and line.
+func TestHugoVet(t *testing.T) {
+	mountsOnPath(t)
+	dir := hugoDir(t, true)
+
+	ops := &fakeHugo{}
+	if err := HugoVet(t.Context(), dir, ops); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+
+	if err := os.MkdirAll(filepath.Join(dir, "exampleSite/layouts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	write(t, dir, "exampleSite/go.mod", "module example.com/module-x/exampleSite\n")
+	write(t, dir, "exampleSite/layouts/home.html", "{{ partial \"x.html\" . }}")
+
+	if err := HugoVet(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "exampleSite/layouts/home.html:1:") {
+		t.Errorf("err = %v, want one naming exampleSite/layouts/home.html:1", err)
 	}
 }

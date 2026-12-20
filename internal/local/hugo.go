@@ -90,6 +90,23 @@ func HugoFmt(ctx context.Context, dir string, tools maintain.ToolOps) error {
 	return hugo.Format(ctx)
 }
 
+// HugoVet vets the templates of the Hugo repository at dir, with those of
+// the modules Hugo resolves for it, as a maintained run does, and fails
+// naming each problem's file and line. The Hugo its definition pins is
+// installed first, as for HugoTest.
+func HugoVet(ctx context.Context, dir string, tools maintain.ToolOps) error {
+	r, hugo, err := openHugo(ctx, dir)
+	if err != nil {
+		return err
+	}
+
+	if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+		return err
+	}
+
+	return maintain.VetHugo(ctx, hugo)
+}
+
 // openHugo opens the repository at dir, refusing one that is not a Hugo
 // module or theme.
 func openHugo(ctx context.Context, dir string) (*repo, *hugorepo.Repository, error) {

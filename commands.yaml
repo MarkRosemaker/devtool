@@ -130,8 +130,8 @@ devtool:
       long: |-
         hugo works on a Hugo module or theme, as the Makefile devtool writes for
         one calls it: test builds its example site, fix rewrites what Hugo and
-        Dart Sass deprecated, fmt formats its templates, and deps moves its
-        modules.
+        Dart Sass deprecated, fmt formats its templates, vet reports what in them
+        Hugo finds only when it renders them, and deps moves its modules.
       commands:
         fix:
           short: Rewrite what Hugo and Dart Sass deprecated
@@ -157,6 +157,19 @@ devtool:
             without changing what it renders is left as it is, and fmt fails naming
             its file and line, after formatting the others. A maintained run does
             the same.
+        vet:
+          short: Report what in the templates Hugo finds only when it renders them
+          long: |-
+            vet reports what in the templates of the repository and of each Hugo
+            project in it, such as its example site, Hugo finds only when it
+            renders them, or never, as "go vet" does for Go code: a partial no
+            module defines, a templates.Exists that is always false, a function or
+            namespace member Hugo does not have, and a call with the wrong number
+            of arguments. It vets each project with the modules Hugo resolves for
+            it, from _vendor, the module cache or the network. It installs the
+            Hugo tools devtool.json pins first where the one on PATH is missing or
+            older, and fails naming each problem's file and line. A maintained run
+            does the same, after updating the modules.
         test:
           short: Build the example site strictly and report the share of the templates it used
           long: |-

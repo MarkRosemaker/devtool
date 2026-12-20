@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -93,8 +94,8 @@ func taskNames(tasks []engine.Task) []string {
 // TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
 // go vet, the linter or go generate to work on, so its sequence is the fix
 // of what Hugo and Dart Sass deprecated, the templates formatted, what
-// devtool owns and its modules, all of them repairs but the formatting and
-// what devtool owns. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
+// devtool owns, its modules and a vet of the templates, all of them repairs
+// but the formatting, what devtool owns and the vet. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
@@ -110,18 +111,18 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	}
 
 	module := sequence("module")
-	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies"}; !slices.Equal(got, want) {
+	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies", "vet templates"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
 	}
 
 	for _, task := range module {
-		if want := task.Name != "devtool update" && task.Name != "format templates"; task.Repair != want {
+		if want := !slices.Contains([]string{"devtool update", "format templates", "vet templates"}, task.Name); task.Repair != want {
 			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
 		}
 	}
 
 	// faesite writes the configuration that imports the modules.
-	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies"}; !slices.Equal(got, want) {
+	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "vet templates"}; !slices.Equal(got, want) {
 		t.Errorf("the Fae Site's sequence is %q, want %q", got, want)
 	}
 
@@ -172,6 +173,40 @@ func TestMigrateSassRunsInTheRepository(t *testing.T) {
 
 	if want := dir + ": division assets/x.scss\n" + dir + ": if-function assets/x.scss\n"; string(got) != want {
 		t.Errorf("%s ran %q, want both migrations on the clone's stylesheet", migrate.Name, got)
+	}
+}
+
+// TestVetFailsOnAProblem: the last task of a Hugo repository's sequence vets
+// the templates of the clone it runs in, installing Hugo first, and fails
+// naming each problem.
+func TestVetFailsOnAProblem(t *testing.T) {
+	ops := &fakeHugo{}
+	withTools(t, ops)
+
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hugo"), []byte(`#!/bin/sh
+echo '{"path":"project","dir":"'"$(pwd -P)"'","mounts":[{"source":"layouts","target":"layouts"}]}'
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	src := newFakeSource(t)
+	files := hugoModule("module")
+	files["layouts/partials/x.html"] = "{{ partial \"gone.html\" . }}"
+	src.add("alice", "module", files)
+
+	tasks := opened(t, src, "module").sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})
+	vet := tasks[len(tasks)-1]
+
+	err := vet.Run(t.Context())
+	if want := "layouts/partials/x.html:1: partial \"gone.html\" is defined neither here"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("%s = %v, want an error naming %q", vet.Name, err, want)
+	}
+
+	if len(ops.installs) == 0 {
+		t.Errorf("%s installed no Hugo", vet.Name)
 	}
 }
 

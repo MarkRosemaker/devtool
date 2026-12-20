@@ -53,7 +53,7 @@ var (
 	hugoCmd = &cobra.Command{
 		Use:           "hugo",
 		Short:         "Test or update the Hugo module or theme you are standing in",
-		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, fmt formats its templates, and deps moves its\nmodules.",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, fmt formats its templates, vet reports what in them\nHugo finds only when it renders them, and deps moves its modules.",
 		RunE:          runHugoCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -95,6 +95,16 @@ var (
 		Short:         "Build the example site strictly and report the share of the templates it used",
 		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo, Dart Sass, Sass migrator and\ngotmplfmt devtool.json pins first where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
 		RunE:          runHugoTestCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// hugoVetCmd is the vet command.
+	hugoVetCmd = &cobra.Command{
+		Use:           "vet",
+		Short:         "Report what in the templates Hugo finds only when it renders them",
+		Long:          "vet reports what in the templates of the repository and of each Hugo\nproject in it, such as its example site, Hugo finds only when it\nrenders them, or never, as \"go vet\" does for Go code: a partial no\nmodule defines, a templates.Exists that is always false, a function or\nnamespace member Hugo does not have, and a call with the wrong number\nof arguments. It vets each project with the modules Hugo resolves for\nit, from _vendor, the module cache or the network. It installs the\nHugo tools devtool.json pins first where the one on PATH is missing or\nolder, and fails naming each problem's file and line. A maintained run\ndoes the same, after updating the modules.",
+		RunE:          runHugoVetCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
@@ -181,6 +191,7 @@ func init() {
 	hugoCmd.AddCommand(hugoFixCmd)
 	hugoCmd.AddCommand(hugoFmtCmd)
 	hugoCmd.AddCommand(hugoTestCmd)
+	hugoCmd.AddCommand(hugoVetCmd)
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)
 	devtoolCmd.AddCommand(publishCmd)
