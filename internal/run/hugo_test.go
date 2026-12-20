@@ -94,12 +94,15 @@ func taskNames(tasks []engine.Task) []string {
 // go vet, the linter or go generate to work on, so its sequence is the fix
 // of what Hugo and Dart Sass deprecated, the templates formatted, what
 // devtool owns and its modules, all of them repairs but the formatting and
-// what devtool owns. A kind that cannot be read fails the run of
+// what devtool owns. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
 	src.add("alice", "lib", map[string]string{"go.mod": goMod("github.com/alice/lib"), "lib.go": "package lib\n"})
 	src.add("alice", "module", hugoModule("module"))
+	site := hugoModule("site")
+	site["config.yaml"] = "notion:\n  websiteID: 39d500be-f236-4c5b-b786-4540e1843b9d\n"
+	src.add("alice", "site", site)
 	src.add("alice", "odd", map[string]string{"go.mod": goMod("github.com/alice/odd"), maintain.DefinitionPath: `{"kind": "jekyll"}`})
 
 	sequence := func(name string) []engine.Task {
@@ -115,6 +118,11 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 		if want := task.Name != "devtool update" && task.Name != "format templates"; task.Repair != want {
 			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
 		}
+	}
+
+	// faesite writes the configuration that imports the modules.
+	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies"}; !slices.Equal(got, want) {
+		t.Errorf("the Fae Site's sequence is %q, want %q", got, want)
 	}
 
 	if got := taskNames(sequence("lib")); !slices.Contains(got, "go vet") {

@@ -214,7 +214,7 @@ func init() {
 	newCmd.PersistentFlags().String("description", "", "what the repository offers; required for an API the catalog does not list")
 	newCmd.PersistentFlags().String("docs", "", "for an API the catalog does not list: where it is documented, optional")
 	newCmd.PersistentFlags().Int("freepublicapis", 0, "the API's ID in freepublicapis.com's catalog")
-	newCmd.PersistentFlags().String("kind", "", "what the repository is: library, cli, webapp or hugo; required under MarkRosemaker, hugo by default under faetools")
+	newCmd.PersistentFlags().String("kind", "", "what the repository is: library, cli, webapp, hugo or faesite; required under MarkRosemaker, hugo by default under faetools")
 	newCmd.PersistentFlags().StringArray("request", []string{}, "a URL to send a GET to and record; give one per method")
 	newCmd.PersistentFlags().String("title", "", "for an API the catalog does not list: its name, such as \"LeetCode API\"")
 

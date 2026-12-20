@@ -48,7 +48,7 @@ devtool:
         GitHub; --commit=false leaves it uncommitted.
       flags:
         kind:
-          usage: 'what the repository is: library, cli, webapp or hugo; required under MarkRosemaker, hugo by default under faetools'
+          usage: 'what the repository is: library, cli, webapp, hugo or faesite; required under MarkRosemaker, hugo by default under faetools'
           default: ''
         freepublicapis:
           usage: the API's ID in freepublicapis.com's catalog

@@ -352,3 +352,27 @@ func TestLatestNPM(t *testing.T) {
 		t.Error("took a 404 for a version")
 	}
 }
+
+// TestAFaeSitePinsFaesite: a maintained run installs the faesite it runs on
+// the site, and pins it as it pins Hugo.
+func TestAFaeSitePinsFaesite(t *testing.T) {
+	ops := &fakeTools{installed: map[string]string{}, latest: map[string]string{}}
+	for _, tool := range hugoToolsFor(KindFaesite) {
+		ops.latest[tool.Name] = "v1.2.0"
+	}
+
+	pins, err := pinTools(t.Context(), ops, Definition{Kind: KindFaesite}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if pins["faesite"] != "v1.2.0" || ops.installed["faesite"] != "v1.2.0" {
+		t.Errorf("pins %v and installed %v, want faesite at v1.2.0", pins, ops.installed)
+	}
+
+	if pins, err := pinTools(t.Context(), ops, Definition{Kind: KindHugo}, false); err != nil {
+		t.Fatal(err)
+	} else if _, ok := pins["faesite"]; ok {
+		t.Errorf("a Hugo module pins faesite: %v", pins)
+	}
+}

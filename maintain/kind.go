@@ -31,9 +31,16 @@ const (
 	// KindHugo is a Hugo module or theme: a Go module of templates and
 	// assets, with no Go code.
 	KindHugo Kind = "hugo"
+
+	// KindFaesite is a Fae Site: a Hugo site that faesite keeps in step with
+	// its Notion workspace.
+	KindFaesite Kind = "faesite"
 )
 
-var kinds = []Kind{KindLibrary, KindCLI, KindWebapp, KindAPILib, KindHugo}
+var kinds = []Kind{KindLibrary, KindCLI, KindWebapp, KindAPILib, KindHugo, KindFaesite}
+
+// Hugo reports whether a repository of this kind is built by Hugo.
+func (k Kind) Hugo() bool { return k == KindHugo || k == KindFaesite }
 
 func kindList() string {
 	names := make([]string, len(kinds))
@@ -51,13 +58,20 @@ const apiLibOwner = "go-api-libs"
 // repository whose definition does not say yet. It runs once: the answer is
 // recorded, and the record wins from then on.
 //
-// The owner first, because an API library may well have a cmd/; then a Hugo
-// repository, which has no Go code to be anything else; then frontend/,
+// The owner first, because an API library may well have a cmd/; then a Fae
+// Site, which is a Hugo repository too; then a Hugo repository, which has no
+// Go code to be anything else; then frontend/,
 // because a web app has a command to serve it too. A command is cmd/ or a
 // main package at the root, which is where devtool keeps its own.
 func inferKind(fs afero.Fs, owner string) (Kind, error) {
 	if owner == apiLibOwner {
 		return KindAPILib, nil
+	}
+
+	if ok, err := isFaesite(fs); err != nil {
+		return "", err
+	} else if ok {
+		return KindFaesite, nil
 	}
 
 	if ok, err := hugorepo.IsHugo(fs); err != nil {

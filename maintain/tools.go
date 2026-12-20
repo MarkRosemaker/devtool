@@ -67,12 +67,23 @@ var gotmplfmtTool = Tool{Name: "gotmplfmt", Package: "github.com/gohugoio/gotmpl
 // gotmplfmt.
 var hugoTools = []Tool{hugoTool, dartSassTool, sassMigratorTool, gotmplfmtTool}
 
+// hugoToolsFor are the tools a Hugo repository of this kind runs: a Fae
+// Site's add faesite.
+func hugoToolsFor(kind Kind) []Tool {
+	tools := slices.Clone(hugoTools)
+	if kind == KindFaesite {
+		tools = append(tools, faesiteTool)
+	}
+
+	return tools
+}
+
 // toolsFor are the tools a repository with this definition needs. A Hugo
 // repository needs only what its build runs: there is no Go code to lint,
 // scan or document.
 func toolsFor(def Definition) []Tool {
-	if def.Kind == KindHugo {
-		return slices.Clone(hugoTools)
+	if def.Kind.Hugo() {
+		return hugoToolsFor(def.Kind)
 	}
 
 	tools := slices.Clone(houseTools)

@@ -91,9 +91,9 @@ setting. The README, `.gitignore` and `AGENTS.md` need Hugo variants: an
 
 ## Hugo sites
 
-The `hugo` kind is a module or theme, and its example site the only site
-devtool maintains. A site, such as a Fae Site, would be told from a module
-and get the minify setting at its root.
+A Fae Site is the one site devtool maintains, and it is tested and given its
+minify setting as a module is: through an example site it does not have. Its
+build, and `config/production/minify.yaml`, belong at its root.
 
 ## A pull request guard for Hugo repositories
 

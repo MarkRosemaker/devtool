@@ -361,6 +361,11 @@ func noGoTargets() []makeTarget {
 // that keeps a local replacement's version, which hugo mod get alone moves to
 // the last commit pushed.
 func hugoTargets(tools []Tool) []makeTarget {
+	installs := "Hugo, gotmplfmt"
+	if slices.Contains(tools, faesiteTool) {
+		installs += ", faesite"
+	}
+
 	return []makeTarget{
 		{Name: "all", Comment: "Everything there is to check.", Prereqs: []string{"ci"}},
 		{Name: "ci", Comment: "ready, plus a stop on anything left unregenerated.", Prereqs: []string{"ready", "verify"}},
@@ -387,7 +392,7 @@ func hugoTargets(tools []Tool) []makeTarget {
 		},
 		{
 			Name:    "tools",
-			Comment: "Installs Hugo, gotmplfmt and devtool into $(go env GOPATH)/bin.",
+			Comment: "Installs " + installs + " and devtool into $(go env GOPATH)/bin.",
 			Recipe:  toolInstalls(tools),
 		},
 	}
@@ -622,7 +627,7 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 		return repoShape{}, err
 	}
 
-	shape := repoShape{Tools: toolsFor(def), Hugo: def.Kind == KindHugo}
+	shape := repoShape{Tools: toolsFor(def), Hugo: def.Kind.Hugo()}
 
 	command, err := repoCommand(fs)
 	if err != nil {

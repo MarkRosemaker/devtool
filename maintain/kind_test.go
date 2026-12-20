@@ -59,6 +59,30 @@ func TestKindIsInferredOnce(t *testing.T) {
 	}
 }
 
+// TestAFaeSiteIsInferred: a Hugo repository is a Fae Site where its root
+// config.yaml names a Notion workspace, and a Hugo module where that is Hugo's
+// own configuration.
+func TestAFaeSiteIsInferred(t *testing.T) {
+	for _, tc := range []struct {
+		name, config string
+		want         Kind
+	}{
+		{"a Notion workspace", "notion:\n  websiteID: 39d500be-f236-4c5b-b786-4540e1843b9d\n", KindFaesite},
+		{"Hugo's configuration", "title: A Theme\n", KindHugo},
+		{"an empty notion section", "notion: {}\n", KindHugo},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &fakeRepo{}
+			writeFile(t, repo.Fs(), "go.mod", "")
+			writeFile(t, repo.Fs(), "config.yaml", tc.config)
+
+			if got := recordAndLoad(t, repo, UpdateOptions{}).Kind; got != tc.want {
+				t.Errorf("kind = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestRecordedKindWins: once recorded, the file is the answer, which is what
 // lets a wrong guess be fixed by editing one line.
 func TestRecordedKindWins(t *testing.T) {

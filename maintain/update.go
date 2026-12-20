@@ -235,7 +235,7 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 // minify setting: the others write for Go code, and have no Hugo variants yet.
 func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 	license := LicenseTask(repo, opts.Holder, opts.AdvanceYear)
-	if kind == KindHugo {
+	if kind.Hugo() {
 		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo)}
 	}
 

@@ -9,7 +9,8 @@ wrong.
 writes the files an owner would otherwise write by hand — `LICENSE`,
 `README.md`, `Makefile`, `.gitignore`, `AGENTS.md`, the golangci-lint config,
 the workflow that tests a pull request — and, when asked to, tests, commits and pushes them.
-It maintains Hugo modules and themes too, as the `hugo` kind
+It maintains Hugo modules and themes too, as the `hugo` kind, and Fae Sites,
+which faesite writes from Notion, as the `faesite` kind
 ([Hugo repositories](#hugo-repositories)).
 
 It is one of three:
@@ -169,8 +170,8 @@ figure that moves does not.
 
 `devtool.json` goes first because the generators read it. It says what kind of
 repository this is — `library`, `cli` (a command, library or not), `webapp`,
-`apilib` or `hugo` — inferred once from the owner `go-api-libs`, a Hugo
-repository's shape, `frontend/`, `cmd/` or a root `main` package where it
+`apilib`, `hugo` or `faesite` — inferred once from the owner `go-api-libs`, a
+Fae Site's or a Hugo repository's shape, `frontend/`, `cmd/` or a root `main` package where it
 does not say yet, and authoritative from then
 on. It also says whether the repository is private: a maintained run records
 GitHub's answer, and a local run, which has nobody to ask, reads it back. So
@@ -565,7 +566,7 @@ leave that branch the default. It warns where fewer requests were given than
 the catalog counts methods; `make generate` is next.
 
 It starts any other repository too, under the owners it knows, with `--kind`
-(`library`, `cli`, `webapp` or `hugo`): `faetools`, an organisation whose
+(`library`, `cli`, `webapp`, `hugo` or `faesite`): `faetools`, an organisation whose
 repositories are Hugo modules unless `--kind` says otherwise, and
 `MarkRosemaker`, a user rather than an organisation, where it is required. Such a repository gets `go.mod` and `devtool.json`
 (its kind, private, and `--description` if given), and the rest is laid out
@@ -772,6 +773,18 @@ of data with a `config.json` or `data/` at its root, as `portfolio` has,
 looks the same: one with no kind recorded yet is inferred as Hugo, and put
 right by editing the kind.
 
+A Fae Site is the `faesite` kind: a Hugo repository whose root `config.yaml`
+has a `notion` section, which is faesite's configuration. It is inferred
+before Hugo, and is maintained as one with what follows, besides:
+
+- **Sequence.** `faesite maintain` runs after `devtool update` and before
+  `update dependencies`, since faesite writes the configuration that imports
+  the modules. faesite decides what a maintained run does to the site, and
+  reads Notion's and the other services' credentials from the run's
+  environment.
+- **Tools.** faesite, pinned and installed like Hugo, by the update task
+  that runs before it.
+
 `internal/run` reads the kind with `maintain.KindOf` each time it needs it,
 not once at opening: a run opens a repository before it pulls it, and a new
 one has no kind recorded until its first update task. A kind that cannot be
@@ -849,7 +862,7 @@ What differs from Go:
 
 `devtool hugo test`, `fix`, `fmt` and `deps` (`internal/local/hugo.go`) work on the
 checkout they stand in, through hugorepo's `Checkout` interface, and
-refuse one whose kind is not `hugo`. An example site that is not there is
+refuse one whose kind is neither `hugo` nor `faesite`. An example site that is not there is
 reported, and passes, as a Go package with no tests does.
 
 ## What the toolchain stamps, and why it differs per machine

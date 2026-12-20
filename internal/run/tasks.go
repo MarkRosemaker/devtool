@@ -62,7 +62,9 @@ func tasks(
 
 // hugoTasks is the sequence applied to a Hugo module or theme: what Hugo
 // deprecated, the templates formatted after that, what devtool owns, then its
-// modules. Go's fixers, linters and generators have no Go code to work on.
+// modules. A Fae Site is brought up to date with Notion before its modules,
+// since faesite writes the configuration that imports them. Go's fixers,
+// linters and generators have no Go code to work on.
 //
 // Formatting is no repair: it fixes no build. A template it cannot format
 // without changing what it renders fails the run, naming the file and line.
@@ -70,14 +72,30 @@ func tasks(
 // The fix and the modules are repairs: a repository a new Hugo broke gets
 // both before the test going in is given up on, since a deprecated template
 // and a stale npm lock each stop the build alone.
-func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, version string) []engine.Task {
-	return []engine.Task{
+func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, spec engine.Spec, version string) []engine.Task {
+	tasks := []engine.Task{
 		{Name: "hugo fix", Short: "fix", Run: func(context.Context) error { return hugo.Fix() }, Repair: true},
 		{Name: "migrate sass", Short: "sass", Run: hugo.MigrateSass, Repair: true},
 		{Name: "format templates", Short: "fmt", Run: hugo.Format},
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
-		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
 	}
+
+	if kind == maintain.KindFaesite {
+		tasks = append(tasks, faesiteTask(hugo))
+	}
+
+	return append(tasks, engine.Task{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true})
+}
+
+// faesiteTask keeps a Fae Site in step with its Notion workspace, with the
+// faesite the update task installed at its pin. faesite decides what a
+// maintained run does to the site, and reads its credentials from the run's
+// environment.
+func faesiteTask(hugo *hugorepo.Repository) engine.Task {
+	return engine.Task{Name: "faesite maintain", Short: "site", Run: func(ctx context.Context) error {
+		_, err := hugo.ExecCommand(ctx, "faesite", "maintain")
+		return err
+	}}
 }
 
 // updateDependencies updates the dependencies, then generates with the new
@@ -119,14 +137,14 @@ func (repo *repository) generate(ctx context.Context) error {
 // that cannot be read becomes a task that fails with the reason.
 func (repo *repository) sequence(version string) engine.Sequence {
 	return func(r *engine.Runner, _ engine.Repo, spec engine.Spec) []engine.Task {
-		hugo, err := repo.hugo()
+		hugo, kind, err := repo.hugoKind()
 		switch {
 		case err != nil:
 			return []engine.Task{{Name: "read the kind", Short: "kind", Run: func(context.Context) error {
 				return err
 			}}}
 		case hugo != nil:
-			return hugoTasks(repo, hugo, spec, version)
+			return hugoTasks(repo, hugo, kind, spec, version)
 		default:
 			return tasks(r, repo, spec, version)
 		}

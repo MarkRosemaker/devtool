@@ -52,7 +52,7 @@ var accounts = map[string]account{
 
 // kinds are the kinds a repository outside go-api-libs can be, in the order
 // they are listed.
-var kinds = []maintain.Kind{maintain.KindLibrary, maintain.KindCLI, maintain.KindWebapp, maintain.KindHugo}
+var kinds = []maintain.Kind{maintain.KindLibrary, maintain.KindCLI, maintain.KindWebapp, maintain.KindHugo, maintain.KindFaesite}
 
 // kindNames are what a repository of each kind is, as a sentence says it.
 var kindNames = map[maintain.Kind]string{
@@ -60,6 +60,7 @@ var kindNames = map[maintain.Kind]string{
 	maintain.KindCLI:     "a command",
 	maintain.KindWebapp:  "a web app",
 	maintain.KindHugo:    "a Hugo module",
+	maintain.KindFaesite: "a Fae Site",
 	maintain.KindAPILib:  "an API library",
 }
 
