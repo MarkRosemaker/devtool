@@ -776,12 +776,15 @@ What differs from Go:
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of
   the stylesheets. `fmt` runs `devtool hugo fmt`, hugorepo's `Format`:
-  gotmplfmt through tmplkit, which keeps what each template renders. `test` runs `devtool hugo test`, the maintained run's build of a
-  copy, which records nothing: the example sites commit the `hugo_stats.json`
-  a build in place would rewrite. `deps` runs `devtool hugo deps`, hugorepo's
-  update, which keeps a local replacement's version where `hugo mod get`
-  alone moves it to the last commit pushed. `tools` installs Hugo, gotmplfmt
-  and devtool. There is no `clean`: nothing writes into the repository.
+  gotmplfmt through tmplkit, which keeps what each template renders and, in
+  HTML and XML, removes trailing whitespace, runs of blank lines and blank
+  lines right inside a block. `test` runs `devtool hugo test`, the maintained
+  run's build of a copy, which records nothing: the example sites commit the
+  `hugo_stats.json` a build in place would rewrite. `deps` runs
+  `devtool hugo deps`, hugorepo's update, which keeps a local replacement's
+  version where `hugo mod get` alone moves it to the last commit pushed.
+  `tools` installs Hugo, gotmplfmt and devtool. There is no `clean`: nothing
+  writes into the repository.
 - **Sequence.** `hugo fix`, then `migrate sass`, then `format templates`, then
   `devtool update`, then `update dependencies`: hugorepo's `hugo mod get -u
   ./...`, then `hugo mod tidy`, `hugo mod vendor` where a project vendors,
