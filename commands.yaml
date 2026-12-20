@@ -39,8 +39,8 @@ devtool:
       short: Start a repository, private until published
       long: |-
         new starts a repository under MarkRosemaker, go-api-libs or faetools, laid out
-        as devtool update lays it out. Under faetools it is a Hugo module; under
-        MarkRosemaker, --kind says what it is. Under go-api-libs it is an API library,
+        as devtool update lays it out. --kind says what it is: required under
+        MarkRosemaker, hugo by default under faetools. Under go-api-libs it is an API library,
         started from its freepublicapis.com entry (--freepublicapis), or, for an API
         the catalog does not list, from --title and --description; give one --request
         per method. With GITHUB_TOKEN set, it also creates the repository on GitHub.
@@ -48,7 +48,7 @@ devtool:
         GitHub; --commit=false leaves it uncommitted.
       flags:
         kind:
-          usage: 'what a repository under MarkRosemaker is: library, cli, webapp or hugo'
+          usage: 'what the repository is: library, cli, webapp or hugo; required under MarkRosemaker, hugo by default under faetools'
           default: ''
         freepublicapis:
           usage: the API's ID in freepublicapis.com's catalog

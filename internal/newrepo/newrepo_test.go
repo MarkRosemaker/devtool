@@ -142,6 +142,7 @@ func TestNewCommits(t *testing.T) {
 	updated := 0
 	cfg, out := config(t, t.TempDir(), &updated)
 	cfg.Commit = true
+	cfg.Kind = maintain.KindAPILib
 	cfg.Requests = append(cfg.Requests, "https://a/1", "https://a/2")
 
 	dir, err := New(t.Context(), cfg)
@@ -312,6 +313,7 @@ func TestNewStartsAnyKind(t *testing.T) {
 		{"MarkRosemaker", maintain.KindHugo, maintain.KindHugo, "a Hugo module"},
 		{"faetools", "", maintain.KindHugo, "a Hugo module"},
 		{"faetools", maintain.KindHugo, maintain.KindHugo, "a Hugo module"},
+		{"faetools", maintain.KindLibrary, maintain.KindLibrary, "a library"},
 	} {
 		t.Run(tc.owner+"/"+string(tc.kind), func(t *testing.T) {
 			cfg, out, updated := other(t, tc.owner, tc.kind)
@@ -368,7 +370,8 @@ func TestNewRefusesAKind(t *testing.T) {
 		"no kind":     {"MarkRosemaker", func(c *Config) { c.Kind = "" }, "--kind is required under MarkRosemaker: library, cli, webapp, hugo"},
 		"no such":     {"MarkRosemaker", func(c *Config) { c.Kind = "tool" }, "--kind=tool is no kind"},
 		"api library": {"MarkRosemaker", func(c *Config) { c.Kind = maintain.KindAPILib }, "devtool new go-api-libs/markdown-lint"},
-		"not hugo":    {"faetools", func(c *Config) { c.Kind = maintain.KindLibrary }, "every repository under faetools is hugo"},
+		"api lib":     {"faetools", func(c *Config) { c.Kind = maintain.KindAPILib }, "devtool new go-api-libs/markdown-lint"},
+		"no such fae": {"faetools", func(c *Config) { c.Kind = "tool" }, "--kind=tool is no kind"},
 		"catalog ID":  {"MarkRosemaker", func(c *Config) { c.CatalogID = 7 }, "start an API library"},
 		"title":       {"MarkRosemaker", func(c *Config) { c.Title = "Lint" }, "start an API library"},
 		"docs":        {"faetools", func(c *Config) { c.Docs = &url.URL{Host: "a"} }, "start an API library"},

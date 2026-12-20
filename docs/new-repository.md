@@ -13,13 +13,12 @@ GITHUB_TOKEN=… devtool new MarkRosemaker/NAME --kind=KIND --description "What 
 GITHUB_TOKEN=… devtool new faetools/NAME --description "What it offers."
 ```
 
-- **The owner decides the kind where it can.** Every repository under
-  `faetools` is a Hugo module and every one under `go-api-libs` an API
-  library, so `--kind` is left out there. Under `MarkRosemaker` it is
-  required: `library`, `cli`, `webapp` or `hugo`. Ask the owner when the
-  task does not make it plain.
+- **`--kind`** is `library`, `cli`, `webapp` or `hugo`. It is required
+  under `MarkRosemaker`, and `hugo` by default under `faetools`.
+  Every repository under `go-api-libs` is an API library, so it is left
+  out there. Ask the owner when the task does not make the kind plain.
 - **The name** is lower-case words of letters and digits joined by single
-  dashes, at most 45 characters. A `faetools` module is named `module-…`.
+  dashes, at most 45 characters. A Hugo module under `faetools` is named `module-…`.
 - **`--description`** is optional, recorded in `devtool.json` and pushed to
   GitHub by the first maintained run.
 - **Where:** at `./NAME` in a directory named after the owner, at

@@ -113,7 +113,7 @@ var (
 	newCmd = &cobra.Command{
 		Use:           "new OWNER/NAME",
 		Short:         "Start a repository, private until published",
-		Long:          "new starts a repository under MarkRosemaker, go-api-libs or faetools, laid out\nas devtool update lays it out. Under faetools it is a Hugo module; under\nMarkRosemaker, --kind says what it is. Under go-api-libs it is an API library,\nstarted from its freepublicapis.com entry (--freepublicapis), or, for an API\nthe catalog does not list, from --title and --description; give one --request\nper method. With GITHUB_TOKEN set, it also creates the repository on GitHub.\nIt commits what it lays out, and pushes it where it created the repository on\nGitHub; --commit=false leaves it uncommitted.",
+		Long:          "new starts a repository under MarkRosemaker, go-api-libs or faetools, laid out\nas devtool update lays it out. --kind says what it is: required under\nMarkRosemaker, hugo by default under faetools. Under go-api-libs it is an API library,\nstarted from its freepublicapis.com entry (--freepublicapis), or, for an API\nthe catalog does not list, from --title and --description; give one --request\nper method. With GITHUB_TOKEN set, it also creates the repository on GitHub.\nIt commits what it lays out, and pushes it where it created the repository on\nGitHub; --commit=false leaves it uncommitted.",
 		RunE:          runNewCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -214,7 +214,7 @@ func init() {
 	newCmd.PersistentFlags().String("description", "", "what the repository offers; required for an API the catalog does not list")
 	newCmd.PersistentFlags().String("docs", "", "for an API the catalog does not list: where it is documented, optional")
 	newCmd.PersistentFlags().Int("freepublicapis", 0, "the API's ID in freepublicapis.com's catalog")
-	newCmd.PersistentFlags().String("kind", "", "what a repository under MarkRosemaker is: library, cli, webapp or hugo")
+	newCmd.PersistentFlags().String("kind", "", "what the repository is: library, cli, webapp or hugo; required under MarkRosemaker, hugo by default under faetools")
 	newCmd.PersistentFlags().StringArray("request", []string{}, "a URL to send a GET to and record; give one per method")
 	newCmd.PersistentFlags().String("title", "", "for an API the catalog does not list: its name, such as \"LeetCode API\"")
 

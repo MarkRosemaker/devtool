@@ -564,10 +564,10 @@ pushed the default, and a session that pushed its own branch first would
 leave that branch the default. It warns where fewer requests were given than
 the catalog counts methods; `make generate` is next.
 
-It starts any other repository too, under the owners it knows: `faetools`,
-whose every repository is a Hugo module, and `MarkRosemaker`, a user rather
-than an organisation, whose repositories take `--kind` (`library`, `cli`,
-`webapp` or `hugo`). Such a repository gets `go.mod` and `devtool.json`
+It starts any other repository too, under the owners it knows, with `--kind`
+(`library`, `cli`, `webapp` or `hugo`): `faetools`, an organisation whose
+repositories are Hugo modules unless `--kind` says otherwise, and
+`MarkRosemaker`, a user rather than an organisation, where it is required. Such a repository gets `go.mod` and `devtool.json`
 (its kind, private, and `--description` if given), and the rest is laid out
 and committed as for a library; the catalog and the requests are refused.
 Every start ends by printing the patchpal `/run OWNER/NAME` that adds the

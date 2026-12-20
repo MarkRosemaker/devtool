@@ -37,20 +37,22 @@ type account struct {
 	// org is an organisation on GitHub, rather than a user.
 	org bool
 
-	// kind is every repository's kind under it, or empty where it varies.
-	kind maintain.Kind
+	// kind is the kind started where none is asked for, or empty where one
+	// must be. With fixed, it is the only kind started there.
+	kind  maintain.Kind
+	fixed bool
 }
 
 // accounts are the owners new starts repositories for.
 var accounts = map[string]account{
 	"MarkRosemaker": {},
-	Owner:           {org: true, kind: maintain.KindAPILib},
+	Owner:           {org: true, kind: maintain.KindAPILib, fixed: true},
 	"faetools":      {org: true, kind: maintain.KindHugo},
 }
 
-// userKinds are the kinds a repository under a user can be, in the order
+// kinds are the kinds a repository outside go-api-libs can be, in the order
 // they are listed.
-var userKinds = []maintain.Kind{maintain.KindLibrary, maintain.KindCLI, maintain.KindWebapp, maintain.KindHugo}
+var kinds = []maintain.Kind{maintain.KindLibrary, maintain.KindCLI, maintain.KindWebapp, maintain.KindHugo}
 
 // kindNames are what a repository of each kind is, as a sentence says it.
 var kindNames = map[maintain.Kind]string{
@@ -186,22 +188,23 @@ func New(ctx context.Context, cfg Config) (string, error) {
 	return dir, nil
 }
 
-// kindOf is the kind cfg starts: the one its owner fixes, or the one it
-// names for an owner whose repositories vary.
+// kindOf is the kind cfg starts: the one it names, or its owner's default.
 func kindOf(cfg Config) (maintain.Kind, error) {
 	acc, ok := accounts[cfg.Owner]
 	switch {
 	case !ok:
 		return "", fmt.Errorf("devtool new starts repositories under %s, not %s", ownerList(), cfg.Owner)
-	case acc.kind != "" && cfg.Kind != "" && cfg.Kind != acc.kind:
+	case acc.fixed && cfg.Kind != "" && cfg.Kind != acc.kind:
 		return "", fmt.Errorf("every repository under %s is %s, so --kind=%s is not one", cfg.Owner, acc.kind, cfg.Kind)
-	case acc.kind != "":
+	case cfg.Kind == "" && acc.kind != "":
+		return acc.kind, nil
+	case acc.fixed:
 		return acc.kind, nil
 	case cfg.Kind == maintain.KindAPILib:
 		return "", fmt.Errorf("an API library is started under %s: devtool new %s/%s", Owner, Owner, cfg.Name)
 	case cfg.Kind == "":
 		return "", fmt.Errorf("--kind is required under %s: %s", cfg.Owner, kindList())
-	case !slices.Contains(userKinds, cfg.Kind):
+	case !slices.Contains(kinds, cfg.Kind):
 		return "", fmt.Errorf("--kind=%s is no kind: %s", cfg.Kind, kindList())
 	}
 
@@ -213,10 +216,10 @@ func ownerList() string {
 	return strings.Join(slices.Sorted(maps.Keys(accounts)), ", ")
 }
 
-// kindList names the kinds a user's repository can be.
+// kindList names the kinds a repository outside go-api-libs can be.
 func kindList() string {
-	names := make([]string, len(userKinds))
-	for i, k := range userKinds {
+	names := make([]string, len(kinds))
+	for i, k := range kinds {
 		names[i] = string(k)
 	}
 
