@@ -61,8 +61,11 @@ func tasks(
 }
 
 // hugoTasks is the sequence applied to a Hugo module or theme: what Hugo
-// deprecated, what devtool owns, then its modules. Go's fixers, linters and
-// generators have no Go code to work on.
+// deprecated, the templates formatted after that, what devtool owns, then its
+// modules. Go's fixers, linters and generators have no Go code to work on.
+//
+// Formatting is no repair: it fixes no build. A template it cannot format
+// without changing what it renders fails the run, naming the file and line.
 //
 // The fix and the modules are repairs: a repository a new Hugo broke gets
 // both before the test going in is given up on, since a deprecated template
@@ -71,6 +74,7 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, spec engine.Spec, ve
 	return []engine.Task{
 		{Name: "hugo fix", Short: "fix", Run: func(context.Context) error { return hugo.Fix() }, Repair: true},
 		{Name: "migrate sass", Short: "sass", Run: hugo.MigrateSass, Repair: true},
+		{Name: "format templates", Short: "fmt", Run: hugo.Format},
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
 	}

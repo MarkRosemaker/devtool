@@ -42,6 +42,12 @@ var deprecations = []deprecation{
 // template as Go's template parser does, so a field of the same name on
 // anything but a site, a language or a page is left as it is.
 func (r Repository) Fix() error {
+	return walkTemplates(r, r.fixTemplate)
+}
+
+// walkTemplates calls fn for each file in the layouts folder of the
+// repository and of each Hugo project in it, with its permissions.
+func walkTemplates(r Repository, fn func(name string, perm fs.FileMode) error) error {
 	mods, err := goMods(r)
 	if err != nil {
 		return err
@@ -65,7 +71,7 @@ func (r Repository) Fix() error {
 				return nil
 			}
 
-			return r.fixTemplate(name, info.Mode().Perm())
+			return fn(name, info.Mode().Perm())
 		}); err != nil {
 			return err
 		}

@@ -167,6 +167,10 @@ func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
 	if err := HugoFix(t.Context(), dir, &fakeHugo{}); err == nil {
 		t.Error("hugo fix ran on a Go library")
 	}
+
+	if err := HugoFmt(t.Context(), dir, &fakeHugo{}); err == nil {
+		t.Error("hugo fmt ran on a Go library")
+	}
 }
 
 // TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, then
@@ -198,5 +202,48 @@ func TestHugoFix(t *testing.T) {
 
 	if b, err := os.ReadFile(filepath.Join(dir, "layouts/partials/x.html")); err != nil || string(b) != `{{ .Site.Language.Locale }}` {
 		t.Errorf("the partial is %q, %v; want it rewritten", b, err)
+	}
+}
+
+// gotmplfmtOnPath puts a gotmplfmt first on PATH that moves every line of
+// the template it reads to the left margin.
+func gotmplfmtOnPath(t *testing.T) {
+	t.Helper()
+
+	bin := t.TempDir()
+
+	if err := os.WriteFile(filepath.Join(bin, "gotmplfmt"),
+		[]byte("#!/bin/sh\nsed 's/^ *//'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestHugoFmt: make fmt formats the templates through hugorepo with the
+// gotmplfmt on PATH, installing the tools first, and fails naming a template
+// it leaves as it is because formatting would change what it renders.
+func TestHugoFmt(t *testing.T) {
+	gotmplfmtOnPath(t)
+	dir := hugoDir(t, true)
+	write(t, dir, "layouts/partials/x.html", "<p>\n  x\n</p>\n")
+
+	ops := &fakeHugo{}
+	if err := HugoFmt(t.Context(), dir, ops); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+
+	if b, err := os.ReadFile(filepath.Join(dir, "layouts/partials/x.html")); err != nil || string(b) != "<p>\nx\n</p>\n" {
+		t.Errorf("the partial is %q, %v; want it formatted", b, err)
+	}
+
+	write(t, dir, "layouts/robots.txt", "a\n  b\n")
+
+	if err := HugoFmt(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "layouts/robots.txt:2") {
+		t.Errorf("err = %v, want one naming layouts/robots.txt:2", err)
 	}
 }

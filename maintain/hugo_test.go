@@ -79,8 +79,9 @@ func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
 // TestAHugoRepositoryPinsOnlyItsBuild: there is no Go code to lint, scan or
 // document, so the Go tools' pins go and the Hugo tools' take their place.
 func TestAHugoRepositoryPinsOnlyItsBuild(t *testing.T) {
-	ops := &fakeTools{installed: with(with(with(every(),
-		hugoTool.Name, "v0.172.0"), dartSassTool.Name, "v1.109.0"), sassMigratorTool.Name, "v2.7.0")}
+	ops := &fakeTools{installed: with(with(with(with(every(),
+		hugoTool.Name, "v0.172.0"), dartSassTool.Name, "v1.109.0"), sassMigratorTool.Name, "v2.7.0"),
+		gotmplfmtTool.Name, "v0.5.0")}
 
 	pins, err := pinTools(t.Context(), ops, Definition{Kind: KindHugo, Tools: every()}, false)
 	if err != nil {
@@ -97,7 +98,7 @@ func TestAHugoRepositoryPinsOnlyItsBuild(t *testing.T) {
 }
 
 // hugoPins pins each of the Hugo tools.
-var hugoPins = map[string]string{"hugo": "v0.172.0", "sass": "v1.109.0", "sass-migrator": "v2.7.0"}
+var hugoPins = map[string]string{"hugo": "v0.172.0", "sass": "v1.109.0", "sass-migrator": "v2.7.0", "gotmplfmt": "v0.5.0"}
 
 // TestEnsureHugo: the build that tests a Hugo repository runs before the
 // update task pins anything, so it installs the Hugo tools it needs itself —
@@ -108,13 +109,14 @@ func TestEnsureHugo(t *testing.T) {
 		pins, installed map[string]string
 		wantInstalls    []string
 	}{
-		{"nothing installed, nothing pinned", nil, nil, []string{"hugo@latest", "sass@latest", "sass-migrator@latest"}},
-		{"nothing installed", hugoPins, nil, []string{"hugo@v0.172.0", "sass@v1.109.0", "sass-migrator@v2.7.0"}},
+		{"nothing installed, nothing pinned", nil, nil, []string{"hugo@latest", "sass@latest", "sass-migrator@latest", "gotmplfmt@latest"}},
+		{"nothing installed", hugoPins, nil, []string{"hugo@v0.172.0", "sass@v1.109.0", "sass-migrator@v2.7.0", "gotmplfmt@v0.5.0"}},
 		{"Hugo behind the pin", hugoPins, with(hugoPins, "hugo", "v0.171.0"), []string{"hugo@v0.172.0"}},
 		{"Dart Sass behind the pin", hugoPins, with(hugoPins, "sass", "v1.108.0"), []string{"sass@v1.109.0"}},
 		{"the migrator behind the pin", hugoPins, with(hugoPins, "sass-migrator", "v2.6.1"), []string{"sass-migrator@v2.7.0"}},
+		{"gotmplfmt behind the pin", hugoPins, with(hugoPins, "gotmplfmt", "v0.4.1"), []string{"gotmplfmt@v0.5.0"}},
 		{"at the pins", hugoPins, hugoPins, nil},
-		{"ahead of the pins", hugoPins, map[string]string{"hugo": "v0.173.0", "sass": "v1.110.0", "sass-migrator": "v2.8.0"}, nil},
+		{"ahead of the pins", hugoPins, map[string]string{"hugo": "v0.173.0", "sass": "v1.110.0", "sass-migrator": "v2.8.0", "gotmplfmt": "v0.6.0"}, nil},
 		{"installed, nothing pinned", nil, hugoPins, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -128,7 +130,7 @@ func TestEnsureHugo(t *testing.T) {
 
 			ops := &fakeTools{
 				installed: maps.Clone(tc.installed),
-				latest:    map[string]string{"hugo": "v0.180.0", "sass": "v1.120.0", "sass-migrator": "v2.9.0"},
+				latest:    map[string]string{"hugo": "v0.180.0", "sass": "v1.120.0", "sass-migrator": "v2.9.0", "gotmplfmt": "v0.6.0"},
 			}
 			if ops.installed == nil {
 				ops.installed = map[string]string{}
@@ -160,10 +162,10 @@ func TestAHugoMakefile(t *testing.T) {
 	got := readFile(t, fs, makefilePath)
 
 	for _, want := range []string{
-		"\nall: ci\n", "\nci: ready verify\n", "\nready: generate fix test\n", "\nfix:\n\tdevtool hugo fix\n",
+		"\nall: ci\n", "\nci: ready verify\n", "\nready: generate fix fmt test\n", "\nfix:\n\tdevtool hugo fix\n", "\nfmt:\n\tdevtool hugo fmt\n",
 		"\ntest:\n\tdevtool hugo test\n", "\ndeps:\n\tdevtool hugo deps\n", "\ngenerate:\n\tdevtool update\n",
 		"\nverify: generate\n\tgit diff --exit-code\n",
-		"\ntools:\n\tgo install github.com/gohugoio/hugo@latest\n\tgo install " + devtoolModule + "@latest\n",
+		"\ntools:\n\tgo install github.com/gohugoio/hugo@latest\n\tgo install github.com/gohugoio/gotmplfmt@latest\n\tgo install " + devtoolModule + "@latest\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lacks %q:\n%s", want, got)

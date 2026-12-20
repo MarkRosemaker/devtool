@@ -7,7 +7,7 @@ require (
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261220001729-e9ed82209231
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261220001753-5908685fbb27
 	github.com/MarkRosemaker/gorepo v0.0.0-20261220002416-ff22bb09f9e2
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261220002128-c6ee07a1df6a
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261220013231-2ec3274db7da
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261220001629-86d49c59fe6b
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261220001619-0f4c2b65ff04
 	github.com/MarkRosemaker/openapi v0.0.0-20261220002259-71a56b889634
@@ -28,6 +28,7 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	github.com/MarkRosemaker/cassette v0.0.0-20261220001945-8558f5a8d7d6 // indirect
 	github.com/MarkRosemaker/errpath v0.0.0-20261220001622-c9e847d664de // indirect
+	github.com/MarkRosemaker/tmplkit v0.0.0-20261220011544-4571bb0d5aa6 // indirect
 	github.com/MarkRosemaker/yaml v0.0.0-20261220001950-b8b1069d9058 // indirect
 	github.com/MarkRosemaker/yaml2json v0.0.0-20261220001625-f2f4a17eda99 // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect

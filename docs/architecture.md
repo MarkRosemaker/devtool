@@ -772,22 +772,27 @@ What differs from Go:
 
 - **Generators.** The licence and the Makefile. The others write for Go code
   and have no Hugo variants yet, so no README, `AGENTS.md` or workflow.
-- **Makefile.** `ready` is `generate`, `fix` and `test`, `ci` adds `verify`,
-  and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's rewrite of what
-  Hugo deprecated in the templates and its Sass migration of the
-  stylesheets. `test` runs `devtool hugo test`, the maintained run's build of a
+- **Makefile.** `ready` is `generate`, `fix`, `fmt` and `test`, `ci` adds
+  `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
+  rewrite of what Hugo deprecated in the templates and its Sass migration of
+  the stylesheets. `fmt` runs `devtool hugo fmt`, hugorepo's `Format`:
+  gotmplfmt through tmplkit, which keeps what each template renders. `test` runs `devtool hugo test`, the maintained run's build of a
   copy, which records nothing: the example sites commit the `hugo_stats.json`
   a build in place would rewrite. `deps` runs `devtool hugo deps`, hugorepo's
   update, which keeps a local replacement's version where `hugo mod get`
-  alone moves it to the last commit pushed. `tools` installs Hugo and
-  devtool. There is no `clean`: nothing writes into the repository.
-- **Sequence.** `hugo fix`, then `migrate sass`, then `devtool update`, then
-  `update dependencies`: hugorepo's `hugo mod get -u ./...`, then `hugo mod
-  tidy`, `hugo mod vendor` where a project vendors, and `npm update
-  --package-lock-only` where one has a lock. `migrate sass` is hugorepo's
+  alone moves it to the last commit pushed. `tools` installs Hugo, gotmplfmt
+  and devtool. There is no `clean`: nothing writes into the repository.
+- **Sequence.** `hugo fix`, then `migrate sass`, then `format templates`, then
+  `devtool update`, then `update dependencies`: hugorepo's `hugo mod get -u
+  ./...`, then `hugo mod tidy`, `hugo mod vendor` where a project vendors,
+  and `npm update --package-lock-only` where one has a lock. `migrate sass` is hugorepo's
   `MigrateSass`, the Sass migrator's `division` and `if-function` over the
-  repository's own stylesheets. No go vet, lint, tool update or go generate.
-  All but `devtool update` are the engine's repairs: where a new Hugo or Dart
+  repository's own stylesheets. `format templates` is hugorepo's `Format`,
+  after the rewrites so that it formats what they wrote. A template it cannot
+  format without changing what it renders fails the run, naming its file and
+  line, and nothing of that run is pushed until the template is rewritten.
+  No go vet, lint, tool update or go generate. All but `format templates` and
+  `devtool update` are the engine's repairs: where a new Hugo or Dart
   Sass breaks the build going in, they run before it is tested again, since a
   deprecated template, a deprecated stylesheet and a stale npm lock each stop
   the build alone, and what they changed is committed only if it then passes.
@@ -798,11 +803,12 @@ What differs from Go:
 - **Order.** `Dependencies` is go.mod's requires and then the modules the
   configuration imports and go.mod lacks, since Hugo builds with the
   configuration.
-- **Tools.** Hugo, Dart Sass, which Hugo compiles SCSS with, and the Sass
-  migrator, which `migrate sass` runs.
-  `go install github.com/gohugoio/hugo@<version>` builds a complete Hugo, WebP
-  encoding included, on Linux and macOS, and stamps the version `pinTools`
-  reads; Hugo's release archives cover Linux only. The other two are not Go,
+- **Tools.** Hugo, Dart Sass, which Hugo compiles SCSS with, the Sass
+  migrator, which `migrate sass` runs, and gotmplfmt, which `format templates`
+  runs. `go install github.com/gohugoio/hugo@<version>` builds a complete Hugo,
+  WebP encoding included, on Linux and macOS, and stamps the version
+  `pinTools` reads; Hugo's release archives cover Linux only. gotmplfmt is
+  installed with `go install` too. Dart Sass and the migrator are not Go,
   and npm publishes them ready to run: `maintain/npmbuild.go` downloads a
   package from the registry, checks it against the sha512 integrity the
   registry gives, unpacks the folder holding the tool into GOPATH's
@@ -817,11 +823,12 @@ What differs from Go:
   with semver's `v`, like the Go tools. The build that
   tests a repository runs before the update task pins anything, so it calls
   `EnsureHugo` first, which installs each pinned tool, or the latest, where
-  the one on `PATH` is missing or behind. `devtool hugo test`, `fix` and
-  `deps` do the same. `make tools` installs Hugo and devtool with `go
-  install`, and leaves the other two to `devtool hugo test`.
+  the one on `PATH` is missing or behind. `devtool hugo test`, `fix`, `fmt`
+  and `deps` do the same. `make tools` installs Hugo, gotmplfmt and devtool
+  with `go install`, and leaves Dart Sass and the migrator to `devtool hugo
+  test`.
 
-`devtool hugo test`, `fix` and `deps` (`internal/local/hugo.go`) work on the
+`devtool hugo test`, `fix`, `fmt` and `deps` (`internal/local/hugo.go`) work on the
 checkout they stand in, through hugorepo's `Checkout` interface, and
 refuse one whose kind is not `hugo`. An example site that is not there is
 reported, and passes, as a Go package with no tests does.

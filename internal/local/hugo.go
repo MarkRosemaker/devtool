@@ -73,6 +73,23 @@ func HugoFix(ctx context.Context, dir string, tools maintain.ToolOps) error {
 	return hugo.MigrateSass(ctx)
 }
 
+// HugoFmt formats the templates of the Hugo repository at dir with
+// gotmplfmt, as a maintained run does, keeping what each renders. The
+// gotmplfmt its definition pins is installed first, as for HugoTest. It
+// formats every template it can, and fails naming each it leaves as it is.
+func HugoFmt(ctx context.Context, dir string, tools maintain.ToolOps) error {
+	r, hugo, err := openHugo(ctx, dir)
+	if err != nil {
+		return err
+	}
+
+	if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+		return err
+	}
+
+	return hugo.Format(ctx)
+}
+
 // openHugo opens the repository at dir, refusing one that is not a Hugo
 // module or theme.
 func openHugo(ctx context.Context, dir string) (*repo, *hugorepo.Repository, error) {
