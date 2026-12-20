@@ -17,13 +17,15 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// runNewCmd starts an API library: devtool new go-api-libs/NAME
+// runNewCmd starts a repository: devtool new OWNER/NAME, with --kind under
+// MarkRosemaker. An API library is devtool new go-api-libs/NAME
 // --freepublicapis=ID --request URL [--request URL …], or, for an API
 // freepublicapis.com does not list, --title and --description in place of
 // --freepublicapis.
 func runNewCmd(cmd *cobra.Command, positional []string) error {
 	ctx, f := cmd.Context(), cmd.Flags()
 
+	kind, _ := f.GetString("kind")
 	catalogID, _ := f.GetInt("freepublicapis")
 	title, _ := f.GetString("title")
 	description, _ := f.GetString("description")
@@ -65,6 +67,7 @@ func runNewCmd(cmd *cobra.Command, positional []string) error {
 		Dir:         cwd,
 		Owner:       owner,
 		Name:        repoName,
+		Kind:        maintain.Kind(kind),
 		CatalogID:   catalogID,
 		Title:       title,
 		Description: description,

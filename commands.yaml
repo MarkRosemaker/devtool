@@ -35,15 +35,21 @@ devtool:
         check-latest:
           usage: ask the module proxy whether this is the latest build and fail if it is not
           default: false
-    new go-api-libs/NAME:
-      short: Start an API library, private until published
+    new OWNER/NAME:
+      short: Start a repository, private until published
       long: |-
-        new starts an API library under go-api-libs from its freepublicapis.com entry
-        (--freepublicapis), or, for an API the catalog does not list, from --title and
-        --description. Give one --request per method. With GITHUB_TOKEN set, it also
-        creates the repository on GitHub. It commits what it lays out, and pushes it
-        where it created the repository on GitHub; --commit=false leaves it uncommitted.
+        new starts a repository under MarkRosemaker, go-api-libs or faetools, laid out
+        as devtool update lays it out. Under faetools it is a Hugo module; under
+        MarkRosemaker, --kind says what it is. Under go-api-libs it is an API library,
+        started from its freepublicapis.com entry (--freepublicapis), or, for an API
+        the catalog does not list, from --title and --description; give one --request
+        per method. With GITHUB_TOKEN set, it also creates the repository on GitHub.
+        It commits what it lays out, and pushes it where it created the repository on
+        GitHub; --commit=false leaves it uncommitted.
       flags:
+        kind:
+          usage: 'what a repository under MarkRosemaker is: library, cli, webapp or hugo'
+          default: ''
         freepublicapis:
           usage: the API's ID in freepublicapis.com's catalog
           default: 0
@@ -51,7 +57,7 @@ devtool:
           usage: 'for an API the catalog does not list: its name, such as "LeetCode API"'
           default: ''
         description:
-          usage: 'for an API the catalog does not list: what it offers'
+          usage: 'what the repository offers; required for an API the catalog does not list'
           default: ''
         docs:
           usage: 'for an API the catalog does not list: where it is documented, optional'

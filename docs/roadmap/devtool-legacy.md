@@ -22,7 +22,7 @@ Every command in `devtool-legacy`'s `commands.yaml`, and where it stands.
 | --- | --- | --- |
 | `release <level>`, `release upload-assets` | To take | [Releases](#releases) |
 | `apply-version-upgrades` | To take | [Upgrades between devtool versions](#upgrades-between-devtool-versions) |
-| `init`, `new <name>`, `repository` | To take, beyond API libraries | [Starting a repository](#starting-a-repository) |
+| `init`, `new <name>`, `repository` | Absorbed | [Absorbed already](#absorbed-already) |
 | `githooks` | To take | [Pre-commit hooks](#pre-commit-hooks) |
 | `validate` | Partly taken, the rest without a use case yet | [Validating devtool.json](#validating-devtooljson) |
 | `commands` (`commands.yaml`, `internal/app/`) | Absorbed | [Absorbed already](#absorbed-already) |
@@ -351,27 +351,6 @@ touches to `owners` in `maintain/update.go`, as for any generator.
 
 ---
 
-## Starting a repository
-
-`internal/cmd/new.go`, `internal/cmd/init.go` and `internal/cmd/repository.go`.
-
-`devtool new` starts API libraries under `go-api-libs` only (see
-`internal/newrepo`). What is left is every other repository:
-
-- **Any owner and kind:** `devtool new MarkRosemaker/markdown-lint`, with
-  `-kind` where the kind cannot be inferred from an empty directory, which
-  it rarely can. The catalog ID and the requests are then optional and
-  `apilib`-only. An owner other than `go-api-libs` needs telling apart as a
-  user or an organisation, which `ghrepo` cannot do yet; `config.json` knows.
-- **The portfolio:** `new` should not edit `portfolio`'s `config.json`, since
-  its owner adds repositories through patchpal, but it can print the line to
-  send: `/run MarkRosemaker/markdown-lint`.
-
-The interactive `info.yaml` questionnaire is not to take: what it asked
-belonged to the previous organisation.
-
----
-
 ## Pre-commit hooks
 
 `internal/cmd/githooks.go` and `internal/templates/PreCommitHook.tpl`.
@@ -491,6 +470,10 @@ Nothing to take; listed so the inventory is complete.
 - **`self-update`**: done differently, in `devtool-engine/selfupdate`, through
   the module proxy rather than release assets.
 - **`version`**: `devtool version` and `-version`, from build information.
+- **`init`, `new <name>`, `repository`**: `devtool new OWNER/NAME`, for
+  MarkRosemaker, faetools and go-api-libs ([new-repository.md](../new-repository.md)).
+  The interactive `info.yaml` questionnaire is not taken: what it asked
+  belonged to the previous organisation.
 - **`readme`, `git` (`.gitignore`/`.gitattributes`), `golangci-lint`**: the
   README, `.gitignore` and lint config generators in `maintain/`.
 - **`gomod create`**: the bootstrap branch of a maintained run.

@@ -547,7 +547,7 @@ more, so `make generate` would build the specification without the calls
 they record. The error names each one, and the fix is moving the calls into
 `api/interactions.json`.
 
-`devtool new go-api-libs/NAME -freepublicapis=ID -request URL …`
+`devtool new go-api-libs/NAME --freepublicapis=ID --request URL …`
 (`internal/newrepo`) starts such a library where the clones are kept: at
 `./NAME` in a directory named `go-api-libs`, at `./go-api-libs/NAME`
 elsewhere, never over an existing directory or inside a git repository. It
@@ -563,6 +563,15 @@ and a repository it created on GitHub then gets an empty first commit on
 pushed the default, and a session that pushed its own branch first would
 leave that branch the default. It warns where fewer requests were given than
 the catalog counts methods; `make generate` is next.
+
+It starts any other repository too, under the owners it knows: `faetools`,
+whose every repository is a Hugo module, and `MarkRosemaker`, a user rather
+than an organisation, whose repositories take `--kind` (`library`, `cli`,
+`webapp` or `hugo`). Such a repository gets `go.mod` and `devtool.json`
+(its kind, private, and `--description` if given), and the rest is laid out
+and committed as for a library; the catalog and the requests are refused.
+Every start ends by printing the patchpal `/run OWNER/NAME` that adds the
+repository to the portfolio, which `new` leaves alone.
 
 `devtool publish go-api-libs/NAME` (`internal/publish`) makes such a library
 public on GitHub. It reads `devtool.json`, `freepublicapis.json` and
