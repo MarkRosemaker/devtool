@@ -171,6 +171,11 @@ A library generated in debug mode records what it cannot decode:
 learn from, and `WithRecording` adds every call to `api/interactions.json`.
 New evidence comes from a call recorded that way.
 
+[devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/new-api-library.md)
+says how a library is started and grown: its specification, from upstream
+or by hand, `make record`, reading a recording, and checking what the
+`openapi-*` tools inferred. Adding an operation follows it too.
+
 ### The fake
 
 Code that calls the API is tested against the fake, through the library's
@@ -452,7 +457,9 @@ ideas to it outside any conversation.
   [go-api-libs](https://github.com/go-api-libs) where there is one. Where
   there is none, or none good enough, consider starting one with
   `devtool new`: it records real calls and generates the library from them,
-  with the `openapi-*` tools.
+  with the `openapi-*` tools, as
+  [devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/new-api-library.md)
+  says.
 - Never hand-roll a call. Where the framework cannot do what is needed,
   improve it, in the library or in the `openapi-*` tools, rather than
   working around it here.

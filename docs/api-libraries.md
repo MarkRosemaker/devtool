@@ -2,7 +2,10 @@
 
 How to start several go-api-libs libraries from freepublicapis.com without the
 quality of each falling. The plumbing is devtool's; what stays a person's is
-choosing the APIs and reading each specification.
+choosing the APIs and reading each specification. For one library at a time,
+from an official specification, from documentation, or from a client that makes
+the calls, with credentials only the owner holds, see
+[new-api-library.md](new-api-library.md).
 
 ## 1. Choose
 
