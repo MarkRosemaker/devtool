@@ -100,7 +100,8 @@ func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ..
 			r.gitrepo, err = git.PlainCloneContext(ctx, path, &git.CloneOptions{
 				URL:           s.remoteURL(owner, name),
 				ClientOptions: s.gitOpts,
-				Progress:      os.Stdout,
+				// Not stdout: a caller's stdout can be a stream of its own, such as devtool's events.
+				Progress: os.Stderr,
 			})
 			if err != nil {
 				return nil, err
