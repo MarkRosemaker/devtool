@@ -5,8 +5,8 @@ go 1.27.0
 require (
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261220024521-90569780e78e
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261220001729-e9ed82209231
-	github.com/MarkRosemaker/golangci-json v0.0.0-20261220001753-5908685fbb27
-	github.com/MarkRosemaker/gorepo v0.0.0-20261220002416-ff22bb09f9e2
+	github.com/MarkRosemaker/golangci-json v0.0.0-20261220110823-8280c27bc6fd
+	github.com/MarkRosemaker/gorepo v0.0.0-20261220111312-7c11288b554a
 	github.com/MarkRosemaker/hugorepo v0.0.0-20261220050959-f81de17f548b
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261220001629-86d49c59fe6b
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261220001619-0f4c2b65ff04
@@ -42,7 +42,7 @@ require (
 	github.com/go-api-libs/types v0.0.0-20261216170440-824a1e58936d // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
 	github.com/hashicorp/go-version v1.9.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect

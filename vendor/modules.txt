@@ -16,10 +16,10 @@ github.com/MarkRosemaker/errpath
 # github.com/MarkRosemaker/ghrepo v0.0.0-20261220001729-e9ed82209231
 ## explicit; go 1.26.0
 github.com/MarkRosemaker/ghrepo
-# github.com/MarkRosemaker/golangci-json v0.0.0-20261220001753-5908685fbb27
+# github.com/MarkRosemaker/golangci-json v0.0.0-20261220110823-8280c27bc6fd
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/golangci-json
-# github.com/MarkRosemaker/gorepo v0.0.0-20261220002416-ff22bb09f9e2
+# github.com/MarkRosemaker/gorepo v0.0.0-20261220111312-7c11288b554a
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
 # github.com/MarkRosemaker/hugorepo v0.0.0-20261220050959-f81de17f548b
@@ -219,7 +219,7 @@ github.com/go-git/go-git/v6/x/plugin
 github.com/go-git/go-git/v6/x/plugin/config
 github.com/go-git/go-git/v6/x/plugin/zlib
 github.com/go-git/go-git/v6/x/storage
-# github.com/go-viper/mapstructure/v2 v2.5.0
+# github.com/go-viper/mapstructure/v2 v2.6.0
 ## explicit; go 1.18
 github.com/go-viper/mapstructure/v2
 github.com/go-viper/mapstructure/v2/internal/errors
