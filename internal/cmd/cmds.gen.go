@@ -53,7 +53,7 @@ var (
 	hugoCmd = &cobra.Command{
 		Use:           "hugo",
 		Short:         "Test or update the Hugo module or theme you are standing in",
-		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, and deps moves its modules.",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, fmt formats its templates, and deps moves its\nmodules.",
 		RunE:          runHugoCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -79,11 +79,21 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// hugoFmtCmd is the fmt command.
+	hugoFmtCmd = &cobra.Command{
+		Use:           "fmt",
+		Short:         "Format the templates, keeping what they render",
+		Long:          "fmt formats the templates of the repository and of each Hugo project in\nit, such as its example site, as \"gofmt\" does Go code, with gotmplfmt\nand tmplkit, which adds a trim marker wherever gotmplfmt's layout would\nchange what a template renders. It installs the gotmplfmt devtool.json\npins first where the one on PATH is missing or older. A template that\ncannot be formatted without changing what it renders is left as it is,\nand fmt fails naming its file and line, after formatting the others. A\nmaintained run does the same.",
+		RunE:          runHugoFmtCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// hugoTestCmd is the test command.
 	hugoTestCmd = &cobra.Command{
 		Use:           "test",
 		Short:         "Build the example site strictly and report the share of the templates it used",
-		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo, Dart Sass and Sass migrator\ndevtool.json pins first where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
+		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo, Dart Sass, Sass migrator and\ngotmplfmt devtool.json pins first where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
 		RunE:          runHugoTestCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -169,6 +179,7 @@ func init() {
 	devtoolCmd.AddCommand(hugoCmd)
 	hugoCmd.AddCommand(hugoDepsCmd)
 	hugoCmd.AddCommand(hugoFixCmd)
+	hugoCmd.AddCommand(hugoFmtCmd)
 	hugoCmd.AddCommand(hugoTestCmd)
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)

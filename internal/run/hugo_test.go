@@ -92,8 +92,9 @@ func taskNames(tasks []engine.Task) []string {
 
 // TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
 // go vet, the linter or go generate to work on, so its sequence is the fix
-// of what Hugo and Dart Sass deprecated, what devtool owns and its modules,
-// all of them repairs but what devtool owns. A kind that cannot be read fails the run of
+// of what Hugo and Dart Sass deprecated, the templates formatted, what
+// devtool owns and its modules, all of them repairs but the formatting and
+// what devtool owns. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
@@ -106,12 +107,12 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	}
 
 	module := sequence("module")
-	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "devtool update", "update dependencies"}; !slices.Equal(got, want) {
+	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
 	}
 
 	for _, task := range module {
-		if want := task.Name != "devtool update"; task.Repair != want {
+		if want := task.Name != "devtool update" && task.Name != "format templates"; task.Repair != want {
 			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
 		}
 	}

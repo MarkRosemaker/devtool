@@ -59,9 +59,13 @@ var playwrightTool = Tool{Name: "playwright", Package: "playwright", NPM: true, 
 // archives cover Linux only.
 var hugoTool = Tool{Name: "hugo", Package: "github.com/gohugoio/hugo", Module: "github.com/gohugoio/hugo"}
 
-// hugoTools are what a Hugo repository's build and repairs run: Hugo, the
-// Dart Sass Hugo compiles Sass with, and the Sass migrator.
-var hugoTools = []Tool{hugoTool, dartSassTool, sassMigratorTool}
+// gotmplfmtTool formats a Hugo repository's templates, for hugorepo's Format.
+var gotmplfmtTool = Tool{Name: "gotmplfmt", Package: "github.com/gohugoio/gotmplfmt", Module: "github.com/gohugoio/gotmplfmt"}
+
+// hugoTools are what a Hugo repository's build, repairs and formatting run:
+// Hugo, the Dart Sass Hugo compiles Sass with, the Sass migrator and
+// gotmplfmt.
+var hugoTools = []Tool{hugoTool, dartSassTool, sassMigratorTool, gotmplfmtTool}
 
 // toolsFor are the tools a repository with this definition needs. A Hugo
 // repository needs only what its build runs: there is no Go code to lint,
