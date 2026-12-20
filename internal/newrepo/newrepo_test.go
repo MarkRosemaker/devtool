@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -110,7 +111,9 @@ func TestNewStartsTheLibrary(t *testing.T) {
 		t.Fatal("committed with Commit unset")
 	}
 
-	for _, want := range []string{"3 methods and 1 requests", "not on GitHub yet", "make generate"} {
+	for _, want := range []string{
+		"3 methods and 1 requests", "not on GitHub yet", "make generate", "/run go-api-libs/gamerpower",
+	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -139,6 +142,7 @@ func TestNewCommits(t *testing.T) {
 	updated := 0
 	cfg, out := config(t, t.TempDir(), &updated)
 	cfg.Commit = true
+	cfg.Kind = maintain.KindAPILib
 	cfg.Requests = append(cfg.Requests, "https://a/1", "https://a/2")
 
 	dir, err := New(t.Context(), cfg)
@@ -221,12 +225,13 @@ func TestNewRefuses(t *testing.T) {
 		change func(*Config)
 		want   string
 	}{
-		"another owner": {func(c *Config) { c.Owner = "MarkRosemaker" }, "under go-api-libs"},
+		"unknown owner": {func(c *Config) { c.Owner = "someone" }, "MarkRosemaker, faetools, go-api-libs, not someone"},
+		"another kind":  {func(c *Config) { c.Kind = maintain.KindCLI }, "every repository under go-api-libs is apilib"},
 		"upper case":    {func(c *Config) { c.Name = "GamerPower" }, "no repository name"},
 		"double dash":   {func(c *Config) { c.Name = "gamer--power" }, "no repository name"},
 		"too long":      {func(c *Config) { c.Name = strings.Repeat("a", maxName+1) }, "longer than"},
-		"no catalog ID": {func(c *Config) { c.CatalogID = 0 }, "-freepublicapis"},
-		"no title":      {func(c *Config) { c.CatalogID, c.Description = 0, "Problems." }, "-title and -description"},
+		"no catalog ID": {func(c *Config) { c.CatalogID = 0 }, "--freepublicapis"},
+		"no title":      {func(c *Config) { c.CatalogID, c.Description = 0, "Problems." }, "--title and --description"},
 		"both":          {func(c *Config) { c.Title = "GamerPower" }, "freepublicapis.com does not list"},
 		"negative ID":   {func(c *Config) { c.CatalogID = -1 }, "no freepublicapis.com ID"},
 		"start failing": {func(c *Config) {
@@ -272,6 +277,118 @@ func gitInit(t *testing.T, dir string) {
 
 	if out, err := exec.CommandContext(t.Context(), "git", "init", "-q", dir).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+// other starts a repository that is no API library: what an API library
+// takes is cleared, and nothing may ask the catalog or start an API.
+func other(t *testing.T, owner string, kind maintain.Kind) (Config, *bytes.Buffer, *int) {
+	t.Helper()
+
+	updated := 0
+	cfg, out := config(t, t.TempDir(), &updated)
+	cfg.Owner, cfg.Name, cfg.Kind = owner, "markdown-lint", kind
+	cfg.CatalogID, cfg.Requests = 0, nil
+	cfg.Fetch = func(context.Context, int) (freepublicapis.API, error) {
+		t.Error("asked the catalog for a repository that is no API library")
+		return freepublicapis.API{}, errFail
+	}
+	cfg.Start = func(context.Context, string, freepublicapis.API) error {
+		t.Error("started an API for a repository that is no API library")
+		return nil
+	}
+
+	return cfg, out, &updated
+}
+
+func TestNewStartsAnyKind(t *testing.T) {
+	for _, tc := range []struct {
+		owner      string
+		kind, want maintain.Kind
+		name       string
+	}{
+		{"MarkRosemaker", maintain.KindLibrary, maintain.KindLibrary, "a library"},
+		{"MarkRosemaker", maintain.KindCLI, maintain.KindCLI, "a command"},
+		{"MarkRosemaker", maintain.KindWebapp, maintain.KindWebapp, "a web app"},
+		{"MarkRosemaker", maintain.KindHugo, maintain.KindHugo, "a Hugo module"},
+		{"faetools", "", maintain.KindHugo, "a Hugo module"},
+		{"faetools", maintain.KindHugo, maintain.KindHugo, "a Hugo module"},
+		{"faetools", maintain.KindLibrary, maintain.KindLibrary, "a library"},
+	} {
+		t.Run(tc.owner+"/"+string(tc.kind), func(t *testing.T) {
+			cfg, out, updated := other(t, tc.owner, tc.kind)
+			cfg.Description, cfg.Commit = " Lints Markdown. ", true
+
+			dir, err := New(t.Context(), cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if want := filepath.Join(cfg.Dir, tc.owner, "markdown-lint"); dir != want || *updated != 1 {
+				t.Fatalf("started in %s and laid out %d times, want %s and once", dir, *updated, want)
+			}
+
+			def, _, err := maintain.LoadDefinition(afero.NewBasePathFs(afero.NewOsFs(), dir))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if want := (maintain.Definition{Kind: tc.want, Private: true, Description: "Lints Markdown."}); !reflect.DeepEqual(def, want) {
+				t.Fatalf("devtool.json: %+v, want %+v", def, want)
+			}
+
+			if _, err := os.Stat(filepath.Join(dir, "api")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("wrote api/ for a repository that is no API library: %v", err)
+			}
+
+			files, err := exec.CommandContext(t.Context(), "git", "-C", dir, "log", "-1", "--format=%s", "--name-only").Output()
+			if err != nil || string(files) != "Start markdown-lint\n\ndevtool.json\ngo.mod\n" {
+				t.Fatalf("first commit: %q, %v", files, err)
+			}
+
+			for _, want := range []string{
+				", " + tc.name + ".\n", "write it, then run make ready", "/run " + tc.owner + "/markdown-lint",
+			} {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("output lacks %q:\n%s", want, out)
+				}
+			}
+
+			if strings.Contains(out.String(), "make generate") {
+				t.Errorf("output speaks of make generate:\n%s", out)
+			}
+		})
+	}
+}
+
+func TestNewRefusesAKind(t *testing.T) {
+	for name, tc := range map[string]struct {
+		owner  string
+		change func(*Config)
+		want   string
+	}{
+		"no kind":     {"MarkRosemaker", func(c *Config) { c.Kind = "" }, "--kind is required under MarkRosemaker: library, cli, webapp, hugo"},
+		"no such":     {"MarkRosemaker", func(c *Config) { c.Kind = "tool" }, "--kind=tool is no kind"},
+		"api library": {"MarkRosemaker", func(c *Config) { c.Kind = maintain.KindAPILib }, "devtool new go-api-libs/markdown-lint"},
+		"api lib":     {"faetools", func(c *Config) { c.Kind = maintain.KindAPILib }, "devtool new go-api-libs/markdown-lint"},
+		"no such fae": {"faetools", func(c *Config) { c.Kind = "tool" }, "--kind=tool is no kind"},
+		"catalog ID":  {"MarkRosemaker", func(c *Config) { c.CatalogID = 7 }, "start an API library"},
+		"title":       {"MarkRosemaker", func(c *Config) { c.Title = "Lint" }, "start an API library"},
+		"docs":        {"faetools", func(c *Config) { c.Docs = &url.URL{Host: "a"} }, "start an API library"},
+		"request":     {"faetools", func(c *Config) { c.Requests = []string{"https://a"} }, "faetools/markdown-lint is hugo"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, _, _ := other(t, tc.owner, maintain.KindLibrary)
+			if tc.owner == "faetools" {
+				cfg.Kind = ""
+			}
+
+			tc.change(&cfg)
+
+			if _, err := New(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want an error with %q", err, tc.want)
+			}
+		})
 	}
 }
 
