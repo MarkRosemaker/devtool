@@ -108,8 +108,8 @@ func openHugo(ctx context.Context, dir string) (*repo, *hugorepo.Repository, err
 		return nil, nil, err
 	}
 
-	if kind != maintain.KindHugo {
-		return nil, nil, fmt.Errorf("%s is of the kind %q, not a Hugo module or theme", r, kind)
+	if !kind.Hugo() {
+		return nil, nil, fmt.Errorf("%s is of the kind %q, not a Hugo module, theme or site", r, kind)
 	}
 
 	return r, &hugorepo.Repository{Checkout: checkout{Fs: r.fs, r: r}}, nil

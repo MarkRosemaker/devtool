@@ -13,12 +13,19 @@ import (
 // at opening: a run opens a repository before it pulls, and a new one has no
 // kind recorded until its first update task.
 func (repo *repository) hugo() (*hugorepo.Repository, error) {
+	hugo, _, err := repo.hugoKind()
+	return hugo, err
+}
+
+// hugoKind is [repository.hugo] with the kind, which tells a Fae Site from a
+// module or theme.
+func (repo *repository) hugoKind() (*hugorepo.Repository, maintain.Kind, error) {
 	kind, err := maintain.KindOf(repo.Fs(), repo.Owner())
-	if err != nil || kind != maintain.KindHugo {
-		return nil, err
+	if err != nil || !kind.Hugo() {
+		return nil, kind, err
 	}
 
-	return &hugorepo.Repository{Checkout: repo.Repository.Repository}, nil
+	return &hugorepo.Repository{Checkout: repo.Repository.Repository}, kind, nil
 }
 
 // Dependencies are what the run orders the repository by. A Hugo
