@@ -770,8 +770,15 @@ read gives a sequence of one task, which fails saying why.
 
 What differs from Go:
 
-- **Generators.** The licence and the Makefile. The others write for Go code
-  and have no Hugo variants yet, so no README, `AGENTS.md` or workflow.
+- **Generators.** The licence, the Makefile and the example site's
+  `config/production/minify.yaml`, which turns on Hugo's minifier in
+  production, the environment `hugo` builds for and `hugo server` does not:
+  the indentation `fmt` gives the templates stays out of the built pages, and
+  the served ones stay readable. Hugo merges the file over the site's own
+  settings, so it wins over a site's `minifyOutput` and keeps the minifier
+  options a site sets in `config/_default/minify.yaml`. The other generators
+  write for Go code and have no Hugo variants yet, so no README, `AGENTS.md`
+  or workflow.
 - **Makefile.** `ready` is `generate`, `fix`, `fmt` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of

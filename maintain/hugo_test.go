@@ -76,6 +76,22 @@ func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
 	}
 }
 
+// TestAnExampleSiteMinifies: the update task writes the setting, also over one that turns it off.
+func TestAnExampleSiteMinifies(t *testing.T) {
+	repo := &fakeRepo{output: []byte("2025\n")}
+	hugoModule(t, repo.Fs())
+	writeFile(t, repo.Fs(), "exampleSite/config/_default/config.yaml", "title: x\n")
+	writeFile(t, repo.Fs(), minifyPath, "minifyOutput: false\n")
+
+	if err := UpdateTask(repo, UpdateOptions{Holder: "H", Version: "v1.0.0"}).Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := afero.ReadFile(repo.Fs(), minifyPath); err != nil || !strings.Contains(string(got), "\nminifyOutput: true\n") {
+		t.Errorf("%s = %q, %v; want minifyOutput: true", minifyPath, got, err)
+	}
+}
+
 // TestAHugoRepositoryPinsOnlyItsBuild: there is no Go code to lint, scan or
 // document, so the Go tools' pins go and the Hugo tools' take their place.
 func TestAHugoRepositoryPinsOnlyItsBuild(t *testing.T) {
