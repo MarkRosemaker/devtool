@@ -31,7 +31,7 @@ github.com/MarkRosemaker/json2yaml
 # github.com/MarkRosemaker/jsonutil v0.0.0-20261221050414-7042fbba41ad
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261221111417-6943fae183f6
+# github.com/MarkRosemaker/openapi v0.0.0-20261221123308-344037f1cdd9
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
 # github.com/MarkRosemaker/ordmap v0.0.0-20261220170759-6458493e0052
@@ -43,7 +43,7 @@ github.com/MarkRosemaker/tmplkit
 # github.com/MarkRosemaker/yaml v0.0.0-20261220170810-dfa0021c173e
 ## explicit; go 1.27
 github.com/MarkRosemaker/yaml
-# github.com/MarkRosemaker/yaml2json v0.0.0-20261221111305-6a4ce34f813f
+# github.com/MarkRosemaker/yaml2json v0.0.0-20261221122835-f9caa92aa6fc
 ## explicit; go 1.27
 github.com/MarkRosemaker/yaml2json
 # github.com/Masterminds/semver/v3 v3.5.0
@@ -135,7 +135,7 @@ github.com/fsnotify/fsnotify/internal
 ## explicit; go 1.27
 github.com/go-api-libs/api
 github.com/go-api-libs/api/server
-# github.com/go-api-libs/freepublicapis v0.0.0-20261221111630-67df07c880e3
+# github.com/go-api-libs/freepublicapis v0.0.0-20261221124029-9874a2b82cfc
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261220170451-2c206d05e9d8
