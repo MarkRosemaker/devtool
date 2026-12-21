@@ -354,6 +354,12 @@ and `NewNotificationError`, `WithTag` and `WithURL`, and
 `hub.Notify(ctx, n, pusher)`, which shows it on every page open and pushes
 it to the devices subscribed. A field of the app's own goes in a message of
 its own: devtool rewrites the notification's.
+
+`hub.Notify` sends to every socket open, whoever opened it: a program that
+connects with a key of its own gets the user's notifications too. Where
+anything but the user's own pages may connect, do not call it. Keep the
+user's sockets as they open (`hub.OnOpen`), send the notification to those
+alone, and push it with `pusher.Push`.
 {{- else -}}
 `"notifications": true` in the `webapp` section has devtool keep the
 standard `notification` message in `api/asyncapi.json`, and write
