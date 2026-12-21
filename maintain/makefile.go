@@ -372,7 +372,7 @@ func hugoTargets(tools []Tool) []makeTarget {
 		{
 			Name:    "ready",
 			Comment: "After any change. Needs the network only for modules and npm packages not cached yet.",
-			Prereqs: []string{"generate", "fix", "fmt", "test"},
+			Prereqs: []string{"generate", "fix", "fmt", "vet", "test"},
 		},
 		{
 			Name:    "test",
@@ -381,6 +381,7 @@ func hugoTargets(tools []Tool) []makeTarget {
 		},
 		{Name: "fix", Comment: "Rewrites what Hugo deprecated in the templates.", Recipe: []string{"devtool hugo fix"}},
 		{Name: "fmt", Comment: "Formats the templates, keeping what they render.", Recipe: []string{"devtool hugo fmt"}},
+		{Name: "vet", Comment: "Reports what in the templates Hugo finds only when it renders them.", Recipe: []string{"devtool hugo vet"}},
 		{Name: "deps", Comment: "Moves every module to its latest version.", Recipe: []string{"devtool hugo deps"}},
 		{Name: "generate", Comment: "The files devtool owns.", Recipe: []string{"devtool update"}},
 		{

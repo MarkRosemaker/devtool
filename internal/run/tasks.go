@@ -62,12 +62,14 @@ func tasks(
 
 // hugoTasks is the sequence applied to a Hugo module or theme: what Hugo
 // deprecated, the templates formatted after that, what devtool owns, then its
-// modules. A Fae Site is brought up to date with Notion before its modules,
-// since faesite writes the configuration that imports them. Go's fixers,
-// linters and generators have no Go code to work on.
+// modules, and last a vet of the templates with the modules as updated. A Fae
+// Site is brought up to date with Notion before its modules, since faesite
+// writes the configuration that imports them. Go's fixers, linters and
+// generators have no Go code to work on.
 //
-// Formatting is no repair: it fixes no build. A template it cannot format
-// without changing what it renders fails the run, naming the file and line.
+// Formatting and vetting are no repairs: they fix no build. A template that
+// cannot be formatted without changing what it renders fails the run, as does
+// any problem the vet finds, each named by its file and line.
 //
 // The fix and the modules are repairs: a repository a new Hugo broke gets
 // both before the test going in is given up on, since a deprecated template
@@ -84,7 +86,17 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 		tasks = append(tasks, faesiteTask(hugo))
 	}
 
-	return append(tasks, engine.Task{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true})
+	return append(tasks,
+		engine.Task{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
+		engine.Task{Name: "vet templates", Short: "vet", Run: func(ctx context.Context) error {
+			// The update task may have moved the pins since the entry test installed Hugo.
+			if err := maintain.EnsureHugo(ctx, tools, repo.Fs()); err != nil {
+				return err
+			}
+
+			return maintain.VetHugo(ctx, hugo)
+		}},
+	)
 }
 
 // faesiteTask keeps a Fae Site in step with its Notion workspace, with the
