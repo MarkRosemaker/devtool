@@ -10,9 +10,9 @@ require (
 	github.com/MarkRosemaker/hugorepo v0.0.0-20261221001137-82efb41fbcc5
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261220170510-bd81f762740f
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261221050414-7042fbba41ad
-	github.com/MarkRosemaker/openapi v0.0.0-20261221051145-103cc1556aeb
+	github.com/MarkRosemaker/openapi v0.0.0-20261221111417-6943fae183f6
 	github.com/MarkRosemaker/ordmap v0.0.0-20261220170759-6458493e0052
-	github.com/go-api-libs/freepublicapis v0.0.0-20261221052753-9428a3c98880
+	github.com/go-api-libs/freepublicapis v0.0.0-20261221111630-67df07c880e3
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
@@ -30,7 +30,7 @@ require (
 	github.com/MarkRosemaker/errpath v0.0.0-20261220170445-235a69f00447 // indirect
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261220170444-a0b93a698fa8 // indirect
 	github.com/MarkRosemaker/yaml v0.0.0-20261220170810-dfa0021c173e // indirect
-	github.com/MarkRosemaker/yaml2json v0.0.0-20261220170500-74ebefa3822c // indirect
+	github.com/MarkRosemaker/yaml2json v0.0.0-20261221111305-6a4ce34f813f // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
