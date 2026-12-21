@@ -12,7 +12,7 @@ require (
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261220170501-67f0b7a66b51
 	github.com/MarkRosemaker/openapi v0.0.0-20261220171421-a584087bba8a
 	github.com/MarkRosemaker/ordmap v0.0.0-20261220170759-6458493e0052
-	github.com/go-api-libs/freepublicapis v0.0.0-20261220181443-8d9465b45bc9
+	github.com/go-api-libs/freepublicapis v0.0.0-20261220231858-cf594b3908ae
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
