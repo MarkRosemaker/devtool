@@ -1,7 +1,7 @@
 # cloud.google.com/go v0.123.0
 ## explicit; go 1.24.0
 cloud.google.com/go/civil
-# github.com/MarkRosemaker/cassette v0.0.0-20261220170813-509de478f7fd
+# github.com/MarkRosemaker/cassette v0.0.0-20261221050850-b2040884801e
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
 # github.com/MarkRosemaker/devtool-engine v0.0.0-20261220170557-edbded6e953c
@@ -16,22 +16,22 @@ github.com/MarkRosemaker/errpath
 # github.com/MarkRosemaker/ghrepo v0.0.0-20261220170634-cbc63f3de2a2
 ## explicit; go 1.26.0
 github.com/MarkRosemaker/ghrepo
-# github.com/MarkRosemaker/golangci-json v0.0.0-20261220170640-74a1c380f8ac
+# github.com/MarkRosemaker/golangci-json v0.0.0-20261221050935-5e1de03ce94e
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/golangci-json
-# github.com/MarkRosemaker/gorepo v0.0.0-20261220180340-fd28cc49b8bd
+# github.com/MarkRosemaker/gorepo v0.0.0-20261221051457-ce4469d75bf7
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261220171115-be7d32a4d30e
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261221001137-82efb41fbcc5
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261220170510-bd81f762740f
 ## explicit; go 1.27
 github.com/MarkRosemaker/json2yaml
-# github.com/MarkRosemaker/jsonutil v0.0.0-20261220170501-67f0b7a66b51
+# github.com/MarkRosemaker/jsonutil v0.0.0-20261221050414-7042fbba41ad
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261220171421-a584087bba8a
+# github.com/MarkRosemaker/openapi v0.0.0-20261221051145-103cc1556aeb
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
 # github.com/MarkRosemaker/ordmap v0.0.0-20261220170759-6458493e0052
@@ -131,11 +131,11 @@ github.com/fatih/color
 ## explicit; go 1.23
 github.com/fsnotify/fsnotify
 github.com/fsnotify/fsnotify/internal
-# github.com/go-api-libs/api v0.0.0-20261220171430-36cf44a3ee53
+# github.com/go-api-libs/api v0.0.0-20261221051316-9d0b716f0234
 ## explicit; go 1.27
 github.com/go-api-libs/api
 github.com/go-api-libs/api/server
-# github.com/go-api-libs/freepublicapis v0.0.0-20261220231858-cf594b3908ae
+# github.com/go-api-libs/freepublicapis v0.0.0-20261221052753-9428a3c98880
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261220170451-2c206d05e9d8
@@ -285,7 +285,7 @@ github.com/sirupsen/logrus
 github.com/spf13/afero
 github.com/spf13/afero/internal/common
 github.com/spf13/afero/mem
-# github.com/spf13/cast v1.10.0
+# github.com/spf13/cast v1.11.0
 ## explicit; go 1.21.0
 github.com/spf13/cast
 github.com/spf13/cast/internal

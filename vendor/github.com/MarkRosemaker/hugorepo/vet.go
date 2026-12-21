@@ -66,7 +66,7 @@ type hugoModule struct {
 // it. self is the repository's module, which the project takes from the
 // repository, never from a copy it vendors.
 func (r Repository) vetProject(ctx context.Context, dir, self string) ([]tmplkit.Problem, error) {
-	args := []string{"config", "mounts", "--source", dir, "--logLevel", "error"}
+	args := []string{"config", "mounts", "--source", dir, "--quiet", "--logLevel", "error"}
 	if self != "" {
 		args = append(args, "--ignoreVendorPaths", self)
 	}
