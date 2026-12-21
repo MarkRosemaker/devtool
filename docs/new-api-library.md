@@ -120,13 +120,20 @@ hand, which makes each call the library covers against the real API:
 
 package NAME
 
+// record makes TestRecord call the API and replace the recordings.
+var record = flag.Bool("record", false, "call the API and record the calls to api/interactions.json")
+
 // recordings is the file the calls are recorded to, from this package's directory.
 const recordings = "../../api/interactions.json"
 
 func TestRecord(t *testing.T) {
-	key := os.Getenv("NAME_API_KEY")
-	if key == "" {
-		t.Skip("NAME_API_KEY is not set")
+	// only make record asks for it: make ready runs every test, and must not call the API with a key that is set
+	if !*record {
+		t.Skip("recording only with -record, which make record passes")
+	}
+
+	if os.Getenv("NAME_API_KEY") == "" {
+		t.Fatal("NAME_API_KEY is not set")
 	}
 
 	// each run starts afresh, so that the file holds each call once, as this run answered it
@@ -149,9 +156,13 @@ func TestRecord(t *testing.T) {
 .PHONY: record
 # Records each call the library makes to api/interactions.json, with the keys in the environment.
 record:
-	go test -run '^TestRecord$$' -count=1 -v ./pkg/NAME/
+	go test -run '^TestRecord$$' -count=1 -v ./pkg/NAME/ -record
 ```
 
+- **Only when asked.** `TestRecord` skips without `-record`, which only
+  `make record` passes. `make ready` runs every test, so a test that
+  recorded whenever its key was set would call the API, and spend its
+  quota, on every run of whoever has the key exported.
 - **Every call once, and one that fails**, such as an unknown ID or an
   unlisted symbol, so that the error is declared and recorded too. `-v`
   shows each call's line as it is made.
