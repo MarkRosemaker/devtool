@@ -28,6 +28,7 @@ import (
 	"github.com/go-git/go-git/v6/plumbing/client"
 	githttp "github.com/go-git/go-git/v6/plumbing/transport/http"
 	"github.com/google/go-github/v80/github"
+	"github.com/spf13/afero"
 	"golang.org/x/mod/modfile"
 )
 
@@ -448,6 +449,7 @@ func (s *Service) maintain(
 	s.reportIssues(ctx, u, spec, res, events)
 
 	recordCoverage(ctx, u, res)
+	recordReviewed(ctx, u.key(), u.cfg, u.repo.Fs())
 
 	s.pruneOccasionally(ctx, u.repo)
 
@@ -475,6 +477,19 @@ func recordCoverage(ctx context.Context, u *unit, res event.Result) {
 		slog.InfoContext(ctx, "coverage is below the floor",
 			"repo", u.key(), "coverage", res.Coverage, "floor", maintain.CoverageFloor)
 	}
+}
+
+// recordReviewed copies the day the repository was last reviewed from its
+// devtool.json into the list, where "devtool reviews" reads it. An unreadable
+// definition leaves the day as it was.
+func recordReviewed(ctx context.Context, key string, cfg *config.Repository, fs afero.Fs) {
+	def, _, err := maintain.LoadDefinition(fs)
+	if err != nil {
+		slog.WarnContext(ctx, "could not read when the repository was last reviewed", "repo", key, "error", err)
+		return
+	}
+
+	cfg.Reviewed = def.Reviewed
 }
 
 // pruneRate is how often a repository gets its object store tidied. Repacking

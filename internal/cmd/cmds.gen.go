@@ -153,7 +153,7 @@ var (
 	reviewsCmd = &cobra.Command{
 		Use:           "reviews",
 		Short:         "List the repositories by when they were last reviewed, never first",
-		Long:          "reviews lists every repository --config holds by the day its devtool.json on\nGitHub says it was last reviewed: those never reviewed first, then the one\nreviewed longest ago. The top of the list is the next to review. It needs\nGITHUB_TOKEN.",
+		Long:          "reviews lists every repository --config holds by the day it was last\nreviewed, which every maintained run copies there from its devtool.json:\nthose never reviewed first, then the one reviewed longest ago. The top of\nthe list is the next to review.",
 		RunE:          runReviewsCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,

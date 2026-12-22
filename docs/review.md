@@ -1,13 +1,28 @@
 # Reviewing a repository
 
-For any agent asked to review a repository the portfolio maintains. A review
-goes over the whole repository once: its documents first, then anything small
-that is plainly wrong. It ends with the day recorded in `devtool.json`, so
-`devtool reviews --config config.json` lists the repositories never reviewed
-first, then the one reviewed longest ago, and none is neglected.
+For any agent asked to review a repository the portfolio maintains, or to
+"review the next repo". A review goes over the whole repository once: its
+documents first, then anything small that is plainly wrong. It ends with the
+day recorded in `devtool.json`. Every maintained run copies that day into the
+portfolio's `config.json`, so the next to review can be picked there and
+none is neglected.
 
-To start one, the owner says: "Review OWNER/NAME as devtool's
-docs/review.md says."
+## Picking the next repository
+
+Asked to review the next repository, without one named:
+
+1. Get `MarkRosemaker/portfolio` at its latest `main`, and devtool with
+   `make tools` in it.
+2. Run `devtool reviews --config config.json` there. Those never reviewed
+   come first, then the one reviewed longest ago. Take the first line.
+3. Get that repository with push access. In a cloud session, attach it
+   (`add_repo`), then clone it.
+4. Skip it and take the next line if it has an open pull request titled
+   "Review OWNER/NAME", or if its `devtool.json` on `main` has a `reviewed`
+   newer than the list says. The list lags a merged review by up to one
+   scheduled run, which is six hours.
+
+Say which repository you took, then review it.
 
 ## What to go over
 
@@ -46,5 +61,5 @@ decision that is the owner's.
 3. Commit, and open one pull request titled "Review OWNER/NAME". Its
    description lists what changed and what went into the roadmap.
 
-The date lands when the pull request merges. A review left unmerged does not
-count.
+The date lands when the pull request merges, and reaches `config.json` with
+the next run. A review left unmerged does not count.

@@ -8,9 +8,7 @@ import (
 	"time"
 
 	"github.com/MarkRosemaker/devtool/internal/config"
-	"github.com/MarkRosemaker/devtool/internal/publish"
 	"github.com/MarkRosemaker/devtool/internal/review"
-	"github.com/MarkRosemaker/devtool/internal/run"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
 )
@@ -42,20 +40,12 @@ func runReviewsCmd(cmd *cobra.Command, _ []string) error {
 		return errors.New("--config is required: the portfolio's config.json")
 	}
 
-	token := os.Getenv(run.TokenEnv)
-	if token == "" {
-		return fmt.Errorf("%s is not set: reviews reads each repository's devtool.json on GitHub", run.TokenEnv)
-	}
-
 	cfg, err := config.Load(path)
 	if err != nil {
 		return err
 	}
 
-	entries, err := review.List(cmd.Context(), publish.NewGitHub(token), cfg)
-	if err != nil {
-		return err
-	}
+	entries := review.List(cfg)
 
 	tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 	//nolint:errcheck

@@ -1,8 +1,6 @@
 package review
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,7 +11,6 @@ import (
 	"time"
 
 	"github.com/MarkRosemaker/devtool/internal/config"
-	"github.com/MarkRosemaker/devtool/internal/publish"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/spf13/afero"
 )
@@ -41,22 +38,6 @@ func TestStampWithoutDefinition(t *testing.T) {
 	}
 }
 
-// files serves each repository's devtool.json from a map, a missing key being a repository without one.
-type files map[string]string
-
-func (f files) File(_ context.Context, owner, name, path string) ([]byte, error) {
-	if path != maintain.DefinitionPath {
-		return nil, errors.New("asked for " + path)
-	}
-
-	b, ok := f[owner+"/"+name]
-	if !ok {
-		return nil, publish.ErrNotFound
-	}
-
-	return []byte(b), nil
-}
-
 func load(t *testing.T, cfg string) config.Config {
 	t.Helper()
 
@@ -73,21 +54,13 @@ func load(t *testing.T, cfg string) config.Config {
 	return c
 }
 
-const portfolio = `{
-	"MarkRosemaker": {"repositories": {"old": {}, "none": {}, "new": {}, "unstamped": {}}},
-	"faetools": {"organization": true, "repositories": {"older": {}}}
-}`
-
 func TestList(t *testing.T) {
-	got, err := List(t.Context(), files{
-		"MarkRosemaker/old":       `{"reviewed": "2026-03-01"}`,
-		"MarkRosemaker/new":       `{"reviewed": "2026-12-01"}`,
-		"MarkRosemaker/unstamped": `{"kind": "library"}`,
-		"faetools/older":          `{"reviewed": "2026-02-01"}`,
-	}, load(t, portfolio))
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := List(load(t, `{
+		"MarkRosemaker": {"repositories": {
+			"old": {"reviewed": "2026-03-01"}, "none": {}, "new": {"reviewed": "2026-12-01"}, "unstamped": {"coverage": 90}
+		}},
+		"faetools": {"organization": true, "repositories": {"older": {"reviewed": "2026-02-01"}}}
+	}`))
 
 	want := []Entry{
 		{"MarkRosemaker/none", ""},
@@ -101,69 +74,28 @@ func TestList(t *testing.T) {
 	}
 }
 
-func TestListFails(t *testing.T) {
-	for name, tc := range map[string]struct {
-		def, want string
-	}{
-		"no day":  {`{"reviewed": "today"}`, `MarkRosemaker/old: devtool.json: reviewed "today" is no day`},
-		"no JSON": {`{`, "MarkRosemaker/old: devtool.json"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			_, err := List(t.Context(), files{"MarkRosemaker/old": tc.def}, load(t, portfolio))
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("got %v, want %q", err, tc.want)
-			}
-		})
-	}
-}
-
-// failing fails every read, as GitHub does without access.
-type failing struct{}
-
-func (failing) File(context.Context, string, string, string) ([]byte, error) {
-	return nil, errors.New("403")
-}
-
-func TestListNamesEachFailure(t *testing.T) {
-	_, err := List(t.Context(), failing{}, load(t, portfolio))
-	if err == nil || !strings.Contains(err.Error(), "MarkRosemaker/new: 403") || !strings.Contains(err.Error(), "faetools/older: 403") {
-		t.Fatalf("got %v", err)
-	}
-}
-
 // TestListKeepsTheListsOrder: ties stay in the list's order however many there are, as a portfolio of a hundred
 // repositories never reviewed has.
 func TestListKeepsTheListsOrder(t *testing.T) {
-	var names, want []string
-
-	f := files{}
+	var repos, want, reviewed []string
 
 	for i := range 40 {
 		name := fmt.Sprintf("r%02d", i)
-		names = append(names, `"`+name+`": {}`)
-
 		if i%2 == 0 {
-			f["MarkRosemaker/"+name] = `{"reviewed": "2026-06-01"}`
+			repos = append(repos, `"`+name+`": {"reviewed": "2026-06-01"}`)
+			reviewed = append(reviewed, "MarkRosemaker/"+name)
 		} else {
+			repos = append(repos, `"`+name+`": {}`)
 			want = append(want, "MarkRosemaker/"+name)
 		}
 	}
 
-	for i := 0; i < 40; i += 2 {
-		want = append(want, fmt.Sprintf("MarkRosemaker/r%02d", i))
+	var got []string
+	for _, e := range List(load(t, `{"MarkRosemaker": {"repositories": {`+strings.Join(repos, ", ")+`}}}`)) {
+		got = append(got, e.Repo)
 	}
 
-	entries, err := List(t.Context(), f, load(t, `{"MarkRosemaker": {"repositories": {`+strings.Join(names, ", ")+`}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	got := make([]string, len(entries))
-	for i, e := range entries {
-		got[i] = e.Repo
-	}
-
-	if !slices.Equal(got, want) {
+	if want = append(want, reviewed...); !slices.Equal(got, want) {
 		t.Fatalf("got %v\nwant %v", got, want)
 	}
 }

@@ -11,7 +11,9 @@ import (
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/devtool/internal/config"
+	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/ordmap"
+	"github.com/spf13/afero"
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 )
@@ -282,5 +284,34 @@ func TestPortfolioGoal(t *testing.T) {
 		if got := portfolioGoal(tc.now); got != tc.want {
 			t.Errorf("portfolioGoal(%s) = %d, want %d", tc.now.Format(time.DateOnly), got, tc.want)
 		}
+	}
+}
+
+// TestRecordReviewed: the day is copied from devtool.json, taken away with it, and kept where devtool.json cannot be
+// read.
+func TestRecordReviewed(t *testing.T) {
+	for _, tc := range []struct {
+		name, def, want string
+	}{
+		{"copied", `{"reviewed": "2026-12-22"}`, "2026-12-22"},
+		{"taken away", `{"kind": "library"}`, ""},
+		{"no definition", "", ""},
+		{"unreadable", `{"reviewed": "today"}`, "2026-01-01"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := afero.NewMemMapFs()
+			if tc.def != "" {
+				if err := afero.WriteFile(fs, maintain.DefinitionPath, []byte(tc.def), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			cfg := &config.Repository{Reviewed: "2026-01-01"}
+			recordReviewed(t.Context(), "user/lib", cfg, fs)
+
+			if cfg.Reviewed != tc.want {
+				t.Errorf("recorded %q, want %q", cfg.Reviewed, tc.want)
+			}
+		})
 	}
 }

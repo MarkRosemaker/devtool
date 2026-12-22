@@ -46,6 +46,11 @@ type Repository struct {
 	// back after every run, which is what makes a coverage delta reportable.
 	Coverage float64 `json:"coverage,omitempty"`
 
+	// Reviewed is the day the repository's devtool.json says it was last
+	// reviewed, copied here by every run so the next to review can be picked
+	// from this file alone.
+	Reviewed string `json:"reviewed,omitempty"`
+
 	// LintInTests marks a repository whose test suite runs the linter itself.
 	LintInTests bool `json:"lintInTests,omitempty"`
 }
