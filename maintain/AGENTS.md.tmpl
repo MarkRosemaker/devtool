@@ -282,6 +282,8 @@ code, where it opens what it needs, registers its API on the mux under
 `/api`, and returns a function that closes what it opened. That function runs
 once the server has stopped. `setup` may also return a handler wrapping the
 mux, to put middleware in front of everything.
+[devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/new-webapp.md)
+says in what order to build one, and how it is deployed.
 
 The library serves the rest, the same way in every web app:
 
