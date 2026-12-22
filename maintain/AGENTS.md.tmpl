@@ -482,7 +482,52 @@ ideas to it outside any conversation.
   there is nothing to check here.
 - Production code takes the library's `*Client`, not an interface of your
   own, so a test can hand it one.
+{{ if .Webapp }}
+### Debug files
 
+A debug file, `debug/<library>.json`, is where a library wrote down answers
+of its API that its specification does not describe, with secrets masked.
+One existing means the library needs correcting, and the file is the
+evidence to correct it from.
+
+**To check whether there are any:**
+
+- On your own machine, look in `debug/` in the directory the app runs in. No
+  directory means nothing was recorded.
+- On a deployed app, ask it: `GET /debug/` with `Authorization: Bearer
+  <key>`, the key the owner gave you for that app. It answers a JSON list,
+  `[]` where there is none, and otherwise one entry a file:
+  `[{"name": "pixellab.json", "path": "/debug/pixellab.json", "size": 2048,
+  "modified": "2026-01-02T15:04:05Z"}]`. `GET` a file's `path` the same way
+  to read it. 403 means your key is not one the app lets read them: ask the
+  owner, do not look for another way in.
+
+**When there is one,** correct the library, in its own repository, as
+[devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/new-api-library.md)
+says, and say so to the owner. Do not delete the file or work around the
+answer here. The files are kept nowhere but the app's disk, which a host
+wipes at each deploy, so read one when it appears, not later; an answer still
+unknown is recorded again the next time it comes.
+
+**The app serves them** with `github.com/MarkRosemaker/webapp/debugfile`,
+never with code of your own, in `setup`:
+
+```go
+files, err := debugfile.New(func(r *http.Request) bool { // who may read them
+	return auth.CallerOf(r.Context()) == auth.User || auth.KeyOf(r.Context()) == "agent"
+})
+if err != nil {
+	return nil, nil, err
+}
+
+files.Handle(mux) // GET /debug/ and GET /debug/<name>
+```
+
+The files hold what the APIs answered, so name the owner and the one key of
+the agent that corrects the libraries, and nobody else. To tell the owner
+when a library records something, read `files.Watch(ctx)`: a channel that
+gives each file a few seconds after it is written or grows.
+{{ end }}
 ### When a call fails
 
 A library never retries or paces its calls: a call fails fast, and what to
