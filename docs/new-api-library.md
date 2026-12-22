@@ -122,12 +122,13 @@ writes the target into the Makefile once that file is there:
 package NAME
 
 func TestRecord(t *testing.T) {
-	// skips unless run by itself, as make record runs it; then wants the key, and starts the recordings afresh
-	recordings := apitest.Recording(t, "NAME_API_KEY")
+	// skips unless run by itself, as make record runs it; then wants the key
+	recordings, cli := apitest.Recording(t, "NAME_API_KEY")
 
 	t.Cleanup(func() { maskAccount(t) })
 
-	c, err := NewClient(WithRecording, WithDebugFile(recordings))
+	// cli answers a call the file has a recording of, and sends only the others
+	c, err := NewClient(WithRecording, WithDebugFile(recordings), WithHTTPClient(cli))
 	// sign in where the API has sessions, deferring signing out first, so that it runs last
 	// make a sandbox where calls change the account, such as a folder, deferring its removal
 	// make each call; t.Fatal where the rest cannot go on, t.Errorf where it can
@@ -140,16 +141,27 @@ func TestRecord(t *testing.T) {
   runs it. `make ready` runs every test, so a test that recorded whenever its
   key was set would call the API, and spend its quota, on every run of
   whoever has the key exported. Asked for, it fails where a variable it is
-  given is not set, removes the recordings there are, and returns the file
-  to record to.
+  given is not set.
+- **Only what is not recorded yet.** The HTTP client it returns answers a
+  request from the recording that matches it, by cassette's `MatchRequest`
+  (method, URL and body), and sends only a request without one. So
+  recording again, while a test is worked on, costs what is new, and
+  changes nothing else in the file. A recording answered 429 or by a
+  server's error is made anew, as is one whose request body was left out.
+  A call the test no longer makes leaves the file. To record everything
+  anew, remove `api/interactions.json` first. A request with a credential in
+  its body is masked in the recording, so it matches none and is sent each
+  time.
 - **Every call once, and one that fails**, such as an unknown ID or an
   unlisted symbol, so that the error is declared and recorded too. `-v`
   shows each call's line as it is made.
-- **Each run replaces the file.** `WithRecording` adds each call once, with
-  credentials masked and long strings cut, whether or not the client decodes
-  the answer; `apitest.Recording` removes the file first, so recordings never
-  pile up from run to run. Never write, edit or delete an interaction by hand, and
-  never change one to make a type hold.
+- **The file holds this run's calls.** `WithRecording` adds each call once,
+  with credentials masked and long strings cut, whether or not the client
+  decodes the answer. `apitest.Recording` empties the file first and the
+  client fills it as the calls are made, those answered from a recording as
+  they were, so recordings never pile up from run to run. Never write, edit
+  or delete an interaction by hand, and never change one to make a type
+  hold.
 - **Inputs that work any day.** Real, liquid symbols; dates computed, such as
   the next expiry, never hard-coded.
 - **Ask the API what the design needs.** A recording is the one place a
