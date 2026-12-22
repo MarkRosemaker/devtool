@@ -484,8 +484,8 @@ ideas to it outside any conversation.
   libraries and nobody else, and its `Handle(mux)` serves the list of them
   at `GET /debug/` and each at `GET /debug/<library>.json`. They are kept
   nowhere but the disk, which a host loses with each deploy: act on a record
-  when it appears. To tell the owner of a new one, call its `Changed` after a
-  client's call.
+  when it appears. To tell the owner of a new one, read its `Watch(ctx)`, a
+  channel of the files as the clients write them.
 {{- end }}
 - Credentials come from the environment variable the library reads, which
   `NewClient`'s documentation names. `NewClient` fails without them, so
