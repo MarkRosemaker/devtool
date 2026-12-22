@@ -113,33 +113,17 @@ and Go's decoder lets that pass.
 ## 4. Recording
 
 `make record` runs `TestRecord`, in `pkg/NAME/record_test.go`, written by
-hand, which makes each call the library covers against the real API:
+hand, which makes each call the library covers against the real API. devtool
+writes the target into the Makefile once that file is there:
 
 ```go
 // This file is written by hand, not by the generator.
 
 package NAME
 
-// record makes TestRecord call the API and replace the recordings.
-var record = flag.Bool("record", false, "call the API and record the calls to api/interactions.json")
-
-// recordings is the file the calls are recorded to, from this package's directory.
-const recordings = "../../api/interactions.json"
-
 func TestRecord(t *testing.T) {
-	// only make record asks for it: make ready runs every test, and must not call the API with a key that is set
-	if !*record {
-		t.Skip("recording only with -record, which make record passes")
-	}
-
-	if os.Getenv("NAME_API_KEY") == "" {
-		t.Fatal("NAME_API_KEY is not set")
-	}
-
-	// each run starts afresh, so that the file holds each call once, as this run answered it
-	if err := os.Remove(recordings); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Fatal(err)
-	}
+	// skips unless run by itself, as make record runs it; then wants the key, and starts the recordings afresh
+	recordings := apitest.Recording(t, "NAME_API_KEY")
 
 	t.Cleanup(func() { maskAccount(t) })
 
@@ -151,25 +135,20 @@ func TestRecord(t *testing.T) {
 }
 ```
 
-```make
-# mk/record.mk
-.PHONY: record
-# Records each call the library makes to api/interactions.json, with the keys in the environment.
-record:
-	go test -run '^TestRecord$$' -count=1 -v ./pkg/NAME/ -record
-```
-
-- **Only when asked.** `TestRecord` skips without `-record`, which only
-  `make record` passes. `make ready` runs every test, so a test that
-  recorded whenever its key was set would call the API, and spend its
-  quota, on every run of whoever has the key exported.
+- **Only when asked.** `apitest.Recording`, of `go-api-libs/api`, skips the
+  test unless `go test -run` names it by itself, which is how `make record`
+  runs it. `make ready` runs every test, so a test that recorded whenever its
+  key was set would call the API, and spend its quota, on every run of
+  whoever has the key exported. Asked for, it fails where a variable it is
+  given is not set, removes the recordings there are, and returns the file
+  to record to.
 - **Every call once, and one that fails**, such as an unknown ID or an
   unlisted symbol, so that the error is declared and recorded too. `-v`
   shows each call's line as it is made.
 - **Each run replaces the file.** `WithRecording` adds each call once, with
   credentials masked and long strings cut, whether or not the client decodes
-  the answer; the test empties the file first, so recordings never pile up
-  from run to run. Never write, edit or delete an interaction by hand, and
+  the answer; `apitest.Recording` removes the file first, so recordings never
+  pile up from run to run. Never write, edit or delete an interaction by hand, and
   never change one to make a type hold.
 - **Inputs that work any day.** Real, liquid symbols; dates computed, such as
   the next expiry, never hard-coded.

@@ -1058,3 +1058,41 @@ func TestGenerateMakefileWithoutGo(t *testing.T) {
 		t.Errorf("a Go file of its own did not make it a Go module's Makefile:\n%s", got)
 	}
 }
+
+// TestRecordTarget: an API library with a record_test.go beside its client
+// gets make record, which runs that test by itself; one without, or a
+// repository of another kind, gets none.
+func TestRecordTarget(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind string
+		files      []string
+		want       string
+	}{
+		{"an API library that records", "apilib", []string{"pkg/deepl/record_test.go"}, `go test -run="^TestRecord$$" -count=1 -v ./pkg/deepl/`},
+		{"an API library that does not", "apilib", []string{"pkg/deepl/client.gen.go"}, ""},
+		{"a library", "library", []string{"pkg/deepl/record_test.go"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := afero.NewMemMapFs()
+			writeFile(t, fs, DefinitionPath, `{"kind": "`+tc.kind+`"}`)
+			writeFile(t, fs, "go.mod", "module github.com/go-api-libs/deepl\n")
+
+			for _, f := range tc.files {
+				writeFile(t, fs, f, "package deepl\n")
+			}
+
+			if err := generateMakefile(fs, "deepl"); err != nil {
+				t.Fatal(err)
+			}
+
+			got := readFile(t, fs, "Makefile")
+			if has := strings.Contains(got, "\nrecord:"); has != (tc.want != "") {
+				t.Fatalf("a record target: %t, want %t\n%s", has, tc.want != "", got)
+			}
+
+			if tc.want != "" && !strings.Contains(got, "\t"+tc.want+"\n") {
+				t.Errorf("the Makefile lacks %q:\n%s", tc.want, got)
+			}
+		})
+	}
+}

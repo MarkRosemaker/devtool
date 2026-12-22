@@ -153,6 +153,10 @@ type repoShape struct {
 
 	// Hugo is true for a Hugo module or theme, whose targets run Hugo.
 	Hugo bool
+
+	// Record is the package of an API library whose record_test.go records
+	// its calls against the real API, such as "./pkg/deepl/", or empty.
+	Record string
 }
 
 // houseTargets are the targets every repository gets, so anything — a
@@ -267,7 +271,18 @@ func houseTargets(shape repoShape) []makeTarget {
 		}}
 	}
 
-	return slices.Concat([]makeTarget{all, ci, ready}, build, smoke, []makeTarget{
+	var record []makeTarget
+	if shape.Record != "" {
+		// Run by itself, which is what apitest.Recording of go-api-libs/api
+		// records for: make ready runs every test, and must never record.
+		record = []makeTarget{{
+			Name:    "record",
+			Comment: "Records each call the library makes to api/interactions.json, with its keys in the environment.",
+			Recipe:  []string{`go test -run="^TestRecord$$" -count=1 -v ` + shape.Record},
+		}}
+	}
+
+	return slices.Concat([]makeTarget{all, ci, ready}, build, smoke, record, []makeTarget{
 		{Name: "lint", Recipe: []string{"golangci-lint run"}},
 		{Name: "vet", Recipe: []string{"go vet ./..."}},
 		{
@@ -652,6 +667,12 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 
 	shape.Smoke = hasSmoke(def)
 
+	if def.Kind == KindAPILib {
+		if shape.Record, err = recordPackage(fs); err != nil {
+			return repoShape{}, err
+		}
+	}
+
 	if shape.Benchmarks, err = hasBenchmarks(fs); err != nil {
 		return repoShape{}, err
 	}
@@ -668,6 +689,22 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 	}
 
 	return shape, nil
+}
+
+// recordTest is the file an API library's TestRecord is in, beside its client.
+const recordTest = "record_test.go"
+
+// recordPackage is the package under pkg/ that has a record_test.go, as
+// "./pkg/NAME/", or empty where none has.
+func recordPackage(fs afero.Fs) (string, error) {
+	matches, err := afero.Glob(fs, path.Join("pkg", "*", recordTest))
+	if err != nil || len(matches) == 0 {
+		return "", err
+	}
+
+	slices.Sort(matches)
+
+	return "./" + path.Dir(filepath.ToSlash(matches[0])) + "/", nil
 }
 
 // errBenchmarkFound stops the walk in [hasBenchmarks] at the first
