@@ -139,11 +139,3 @@ The owner deploys; say exactly what to set. What the three apps use:
 
 After it is up, check it as a caller would: `/health`, then a `GET` with the
 key you were given.
-
-## Known traps
-
-- `make generate` rewrites `api/asyncapi.json` twice in a run where
-  notifications are on, to the same end.
-- A push reaches a device whose owner has that very page open: the library's
-  service worker shows every push.
-- A push on a real device has not been tested in any of the three.
