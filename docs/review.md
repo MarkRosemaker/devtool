@@ -3,7 +3,7 @@
 For any agent asked to review a repository the portfolio maintains, or to
 "review the next repo". A review goes over the whole repository once: its
 documents first, then anything small that is plainly wrong. It ends with the
-day recorded in `devtool.json`. Every maintained run copies that day into the
+time recorded in `devtool.json`. Every maintained run copies that time into the
 portfolio's `config.json`, so the next to review can be picked there and
 none is neglected.
 
@@ -55,11 +55,11 @@ decision that is the owner's.
 
 ## Finishing
 
-1. Run `devtool reviewed`, which writes today's date into `devtool.json` as
+1. Run `devtool reviewed`, which writes the current time into `devtool.json` as
    `reviewed`.
 2. Run `make ready`.
 3. Commit, and open one pull request titled "Review OWNER/NAME". Its
    description lists what changed and what went into the roadmap.
 
-The date lands when the pull request merges, and reaches `config.json` with
+The time lands when the pull request merges, and reaches `config.json` with
 the next run. A review left unmerged does not count.

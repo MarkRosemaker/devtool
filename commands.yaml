@@ -117,15 +117,15 @@ devtool:
         post, which it also copies to the clipboard where there is one. A repository
         public already is left as it is. It needs GITHUB_TOKEN.
     reviewed:
-      short: Record today as the day this repository was last reviewed
+      short: Record now as when this repository was last reviewed
       long: |-
-        reviewed writes today's date into the devtool.json of the repository you are
-        standing in, as "reviewed", once an agent has gone over it as devtool's
-        docs/review.md says. Commit it with the review.
+        reviewed writes the current time, in UTC, into the devtool.json of the
+        repository you are standing in, as "reviewed", once an agent has gone over it
+        as devtool's docs/review.md says. Commit it with the review.
     reviews:
       short: List the repositories by when they were last reviewed, never first
       long: |-
-        reviews lists every repository --config holds by the day it was last
+        reviews lists every repository --config holds by when it was last
         reviewed, which every maintained run copies there from its devtool.json:
         those never reviewed first, then the one reviewed longest ago. The top of
         the list is the next to review.

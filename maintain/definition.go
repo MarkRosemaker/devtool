@@ -48,9 +48,9 @@ type Definition struct {
 	// repository can say which generator produced what it holds.
 	DevtoolVersion string `json:"devtoolVersion,omitempty"`
 
-	// Reviewed is the day an agent last went over the repository as devtool's
-	// docs/review.md says, as 2006-01-02: what "devtool reviews" orders by.
-	Reviewed string `json:"reviewed,omitempty"`
+	// Reviewed is when an agent last went over the repository as devtool's
+	// docs/review.md says: what "devtool reviews" orders by.
+	Reviewed time.Time `json:"reviewed,omitzero"`
 
 	// Kind is what sort of repository this is. Inferred once where the file
 	// has none, and authoritative from then on: a wrong guess is fixed by
@@ -167,7 +167,7 @@ func (d Definition) equal(o Definition) bool {
 		slices.Equal(d.Topics, o.Topics) &&
 		d.Coverage == o.Coverage &&
 		d.DevtoolVersion == o.DevtoolVersion &&
-		d.Reviewed == o.Reviewed &&
+		d.Reviewed.Equal(o.Reviewed) &&
 		d.Kind == o.Kind &&
 		d.Private == o.Private &&
 		maps.Equal(d.Tools, o.Tools) &&
@@ -204,13 +204,6 @@ func LoadDefinition(fs afero.Fs) (Definition, bool, error) {
 	if def.Kind != "" && !slices.Contains(kinds, def.Kind) {
 		return Definition{}, false, fmt.Errorf("%s: unknown kind %q, want one of %s",
 			DefinitionPath, def.Kind, kindList())
-	}
-
-	if def.Reviewed != "" {
-		if _, err := time.Parse(time.DateOnly, def.Reviewed); err != nil {
-			return Definition{}, false, fmt.Errorf("%s: reviewed %q is no day, want one such as 2006-01-02",
-				DefinitionPath, def.Reviewed)
-		}
 	}
 
 	if !def.APILib.isZero() && def.Kind != KindAPILib {

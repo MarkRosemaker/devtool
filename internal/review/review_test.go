@@ -17,23 +17,27 @@ import (
 
 func TestStamp(t *testing.T) {
 	fs := afero.NewMemMapFs()
-	if err := maintain.SaveDefinition(fs, maintain.Definition{Kind: maintain.KindLibrary, Reviewed: "2026-01-01"}); err != nil {
+	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := maintain.SaveDefinition(fs, maintain.Definition{Kind: maintain.KindLibrary, Reviewed: old}); err != nil {
 		t.Fatal(err)
 	}
 
-	day, err := Stamp(fs, time.Date(2026, 12, 22, 23, 59, 0, 0, time.UTC))
-	if err != nil || day != "2026-12-22" {
-		t.Fatalf("Stamp: %q, %v", day, err)
+	berlin := time.FixedZone("CET", 3600)
+	want := time.Date(2026, 12, 22, 22, 59, 30, 0, time.UTC)
+
+	at, err := Stamp(fs, time.Date(2026, 12, 22, 23, 59, 30, 999, berlin))
+	if err != nil || !at.Equal(want) || at.Location() != time.UTC {
+		t.Fatalf("Stamp: %v, %v, want %v in UTC to the second", at, err, want)
 	}
 
-	def, _, err := maintain.LoadDefinition(fs)
-	if err != nil || !reflect.DeepEqual(def, maintain.Definition{Kind: maintain.KindLibrary, Reviewed: "2026-12-22"}) {
-		t.Fatalf("devtool.json: %+v, %v", def, err)
+	b, err := afero.ReadFile(fs, maintain.DefinitionPath)
+	if err != nil || !strings.Contains(string(b), `"reviewed": "2026-12-22T22:59:30Z"`) || !strings.Contains(string(b), `"kind": "library"`) {
+		t.Fatalf("devtool.json: %s, %v", b, err)
 	}
 }
 
 func TestStampWithoutDefinition(t *testing.T) {
-	if _, err := Stamp(afero.NewMemMapFs(), time.Now()); err == nil || !strings.Contains(err.Error(), "devtool update first") {
+	if _, err := Stamp(afero.NewMemMapFs(), time.Now()); err == nil || !strings.Contains(err.Error(), "at the root of a repository devtool maintains") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -57,17 +61,21 @@ func load(t *testing.T, cfg string) config.Config {
 func TestList(t *testing.T) {
 	got := List(load(t, `{
 		"MarkRosemaker": {"repositories": {
-			"old": {"reviewed": "2026-03-01"}, "none": {}, "new": {"reviewed": "2026-12-01"}, "unstamped": {"coverage": 90}
+			"old": {"reviewed": "2026-03-01T00:00:00Z"}, "none": {}, "new": {"reviewed": "2026-12-01T00:00:00Z"},
+			"unstamped": {"coverage": 90}, "later": {"reviewed": "2026-03-01T09:00:00Z"}
 		}},
-		"faetools": {"organization": true, "repositories": {"older": {"reviewed": "2026-02-01"}}}
+		"faetools": {"organization": true, "repositories": {"older": {"reviewed": "2026-02-01T00:00:00Z"}}}
 	}`))
 
+	day := func(m time.Month, d, h int) time.Time { return time.Date(2026, m, d, h, 0, 0, 0, time.UTC) }
+
 	want := []Entry{
-		{"MarkRosemaker/none", ""},
-		{"MarkRosemaker/unstamped", ""},
-		{"faetools/older", "2026-02-01"},
-		{"MarkRosemaker/old", "2026-03-01"},
-		{"MarkRosemaker/new", "2026-12-01"},
+		{"MarkRosemaker/none", time.Time{}},
+		{"MarkRosemaker/unstamped", time.Time{}},
+		{"faetools/older", day(2, 1, 0)},
+		{"MarkRosemaker/old", day(3, 1, 0)},
+		{"MarkRosemaker/later", day(3, 1, 9)},
+		{"MarkRosemaker/new", day(12, 1, 0)},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v\nwant %v", got, want)
@@ -82,7 +90,7 @@ func TestListKeepsTheListsOrder(t *testing.T) {
 	for i := range 40 {
 		name := fmt.Sprintf("r%02d", i)
 		if i%2 == 0 {
-			repos = append(repos, `"`+name+`": {"reviewed": "2026-06-01"}`)
+			repos = append(repos, `"`+name+`": {"reviewed": "2026-06-01T00:00:00Z"}`)
 			reviewed = append(reviewed, "MarkRosemaker/"+name)
 		} else {
 			repos = append(repos, `"`+name+`": {}`)

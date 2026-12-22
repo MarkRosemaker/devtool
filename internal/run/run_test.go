@@ -287,16 +287,19 @@ func TestPortfolioGoal(t *testing.T) {
 	}
 }
 
-// TestRecordReviewed: the day is copied from devtool.json, taken away with it, and kept where devtool.json cannot be
+// TestRecordReviewed: the time is copied from devtool.json, taken away with it, and kept where devtool.json cannot be
 // read.
 func TestRecordReviewed(t *testing.T) {
+	old := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
 	for _, tc := range []struct {
-		name, def, want string
+		name, def string
+		want      time.Time
 	}{
-		{"copied", `{"reviewed": "2026-12-22"}`, "2026-12-22"},
-		{"taken away", `{"kind": "library"}`, ""},
-		{"no definition", "", ""},
-		{"unreadable", `{"reviewed": "today"}`, "2026-01-01"},
+		{"copied", `{"reviewed": "2026-12-22T10:00:00Z"}`, time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)},
+		{"taken away", `{"kind": "library"}`, time.Time{}},
+		{"no definition", "", time.Time{}},
+		{"unreadable", `{"reviewed": "today"}`, old},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fs := afero.NewMemMapFs()
@@ -306,11 +309,11 @@ func TestRecordReviewed(t *testing.T) {
 				}
 			}
 
-			cfg := &config.Repository{Reviewed: "2026-01-01"}
+			cfg := &config.Repository{Reviewed: old}
 			recordReviewed(t.Context(), "user/lib", cfg, fs)
 
-			if cfg.Reviewed != tc.want {
-				t.Errorf("recorded %q, want %q", cfg.Reviewed, tc.want)
+			if !cfg.Reviewed.Equal(tc.want) {
+				t.Errorf("recorded %v, want %v", cfg.Reviewed, tc.want)
 			}
 		})
 	}

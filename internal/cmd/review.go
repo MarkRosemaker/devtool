@@ -13,7 +13,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// runReviewedCmd records today as the day the repository here was last
+// runReviewedCmd records now as when the repository here was last
 // reviewed: devtool reviewed.
 func runReviewedCmd(cmd *cobra.Command, _ []string) error {
 	cwd, err := os.Getwd()
@@ -21,13 +21,13 @@ func runReviewedCmd(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	day, err := review.Stamp(afero.NewBasePathFs(afero.NewOsFs(), cwd), time.Now().UTC())
+	at, err := review.Stamp(afero.NewBasePathFs(afero.NewOsFs(), cwd), time.Now())
 	if err != nil {
 		return err
 	}
 
 	//nolint:errcheck
-	fmt.Fprintf(cmd.OutOrStdout(), "devtool.json says this repository was reviewed on %s: commit it with the review.\n", day)
+	fmt.Fprintf(cmd.OutOrStdout(), "devtool.json says this repository was reviewed at %s: commit it with the review.\n", at.Format(time.RFC3339))
 
 	return nil
 }
@@ -52,9 +52,9 @@ func runReviewsCmd(cmd *cobra.Command, _ []string) error {
 	fmt.Fprintln(tw, "Reviewed\tRepository")
 
 	for _, e := range entries {
-		day := e.Reviewed
-		if day == "" {
-			day = "never"
+		day := "never"
+		if !e.Reviewed.IsZero() {
+			day = e.Reviewed.Format(time.DateOnly)
 		}
 
 		//nolint:errcheck

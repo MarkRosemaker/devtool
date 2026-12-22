@@ -1,11 +1,10 @@
 // Package review records when an agent last went over a repository, as
 // docs/review.md says, and lists a portfolio's repositories by how long ago
 // that was, so that none is left out. The list is read from the portfolio's
-// config.json, where every run copies each repository's day.
+// config.json, where every run copies when each repository was reviewed.
 package review
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"time"
@@ -16,24 +15,25 @@ import (
 	"github.com/spf13/afero"
 )
 
-// Stamp records today as the day the repository in fs was last reviewed, and
-// returns it as devtool.json now says it.
-func Stamp(fs afero.Fs, today time.Time) (string, error) {
+// Stamp records now, in UTC to the second, as when the repository in fs was
+// last reviewed, and returns it as devtool.json now says it.
+func Stamp(fs afero.Fs, now time.Time) (time.Time, error) {
 	def, ok, err := maintain.LoadDefinition(fs)
 	if err != nil {
-		return "", err
+		return time.Time{}, err
 	} else if !ok {
-		return "", fmt.Errorf("there is no %s here: run devtool update first", maintain.DefinitionPath)
+		return time.Time{}, fmt.Errorf("there is no %s here: run this at the root of a repository devtool maintains", maintain.DefinitionPath)
 	}
 
-	def.Reviewed = today.Format(time.DateOnly)
+	def.Reviewed = now.UTC().Truncate(time.Second)
 
 	return def.Reviewed, maintain.SaveDefinition(fs, def)
 }
 
-// Entry is a repository and the day it was last reviewed, empty for never.
+// Entry is a repository and when it was last reviewed, zero for never.
 type Entry struct {
-	Repo, Reviewed string
+	Repo     string
+	Reviewed time.Time
 }
 
 // List is every repository cfg holds, those never reviewed first and then the
@@ -47,7 +47,7 @@ func List(cfg config.Config) []Entry {
 		}
 	}
 
-	slices.SortStableFunc(entries, func(a, b Entry) int { return cmp.Compare(a.Reviewed, b.Reviewed) })
+	slices.SortStableFunc(entries, func(a, b Entry) int { return a.Reviewed.Compare(b.Reviewed) })
 
 	return entries
 }

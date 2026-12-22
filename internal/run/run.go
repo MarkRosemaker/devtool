@@ -479,9 +479,9 @@ func recordCoverage(ctx context.Context, u *unit, res event.Result) {
 	}
 }
 
-// recordReviewed copies the day the repository was last reviewed from its
+// recordReviewed copies when the repository was last reviewed from its
 // devtool.json into the list, where "devtool reviews" reads it. An unreadable
-// definition leaves the day as it was.
+// definition leaves it as it was.
 func recordReviewed(ctx context.Context, key string, cfg *config.Repository, fs afero.Fs) {
 	def, _, err := maintain.LoadDefinition(fs)
 	if err != nil {

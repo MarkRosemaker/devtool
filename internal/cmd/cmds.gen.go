@@ -142,8 +142,8 @@ var (
 	// reviewedCmd is the reviewed command.
 	reviewedCmd = &cobra.Command{
 		Use:           "reviewed",
-		Short:         "Record today as the day this repository was last reviewed",
-		Long:          "reviewed writes today's date into the devtool.json of the repository you are\nstanding in, as \"reviewed\", once an agent has gone over it as devtool's\ndocs/review.md says. Commit it with the review.",
+		Short:         "Record now as when this repository was last reviewed",
+		Long:          "reviewed writes the current time, in UTC, into the devtool.json of the\nrepository you are standing in, as \"reviewed\", once an agent has gone over it\nas devtool's docs/review.md says. Commit it with the review.",
 		RunE:          runReviewedCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -153,7 +153,7 @@ var (
 	reviewsCmd = &cobra.Command{
 		Use:           "reviews",
 		Short:         "List the repositories by when they were last reviewed, never first",
-		Long:          "reviews lists every repository --config holds by the day it was last\nreviewed, which every maintained run copies there from its devtool.json:\nthose never reviewed first, then the one reviewed longest ago. The top of\nthe list is the next to review.",
+		Long:          "reviews lists every repository --config holds by when it was last\nreviewed, which every maintained run copies there from its devtool.json:\nthose never reviewed first, then the one reviewed longest ago. The top of\nthe list is the next to review.",
 		RunE:          runReviewsCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
