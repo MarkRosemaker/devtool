@@ -139,6 +139,26 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// reviewedCmd is the reviewed command.
+	reviewedCmd = &cobra.Command{
+		Use:           "reviewed",
+		Short:         "Record today as the day this repository was last reviewed",
+		Long:          "reviewed writes today's date into the devtool.json of the repository you are\nstanding in, as \"reviewed\", once an agent has gone over it as devtool's\ndocs/review.md says. Commit it with the review.",
+		RunE:          runReviewedCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// reviewsCmd is the reviews command.
+	reviewsCmd = &cobra.Command{
+		Use:           "reviews",
+		Short:         "List the repositories by when they were last reviewed, never first",
+		Long:          "reviews lists every repository --config holds by the day its devtool.json on\nGitHub says it was last reviewed: those never reviewed first, then the one\nreviewed longest ago. The top of the list is the next to review. It needs\nGITHUB_TOKEN.",
+		RunE:          runReviewsCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// selfUpdateCmd is the self-update command.
 	selfUpdateCmd = &cobra.Command{
 		Use:           "self-update",
@@ -195,6 +215,8 @@ func init() {
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)
 	devtoolCmd.AddCommand(publishCmd)
+	devtoolCmd.AddCommand(reviewedCmd)
+	devtoolCmd.AddCommand(reviewsCmd)
 	devtoolCmd.AddCommand(selfUpdateCmd)
 	devtoolCmd.AddCommand(testCmd)
 	devtoolCmd.AddCommand(updateCmd)
@@ -230,6 +252,12 @@ func init() {
 	newCmd.PersistentFlags().String("title", "", "for an API the catalog does not list: its name, such as \"LeetCode API\"")
 
 	if err := viper.BindPFlags(newCmd.PersistentFlags()); err != nil {
+		panic(err)
+	}
+
+	reviewsCmd.PersistentFlags().String("config", "", "the list of repositories, the portfolio's config.json")
+
+	if err := viper.BindPFlags(reviewsCmd.PersistentFlags()); err != nil {
 		panic(err)
 	}
 

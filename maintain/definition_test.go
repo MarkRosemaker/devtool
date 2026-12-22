@@ -22,6 +22,7 @@ func TestLoadDefinitionRefusesTypos(t *testing.T) {
 			"a tool pin", `{"tools": {"golangci-lint": "latest"}}`,
 			`tool "golangci-lint" is pinned to "latest", which is no version`,
 		},
+		{"a review day", `{"reviewed": "2026-12-22T10:00:00Z"}`, `reviewed "2026-12-22T10:00:00Z" is no day`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fs := afero.NewMemMapFs()
@@ -37,7 +38,8 @@ func TestLoadDefinitionRefusesTypos(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	writeFile(t, fs, DefinitionPath, `{
 		"resources": {"databases": [{"name": "a", "type": "sqlite"}, {"name": "b", "type": "postgres"}, {"name": "c"}]},
-		"tools": {"golangci-lint": "v2.16.0", "playwright": "1.49.0", "hugo": ""}
+		"tools": {"golangci-lint": "v2.16.0", "playwright": "1.49.0", "hugo": ""},
+		"reviewed": "2026-12-22"
 	}`)
 
 	if _, ok, err := LoadDefinition(fs); err != nil || !ok {

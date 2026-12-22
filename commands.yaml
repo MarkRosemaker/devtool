@@ -116,6 +116,23 @@ devtool:
         the two showcase links, the library and the specification on its own, and the
         post, which it also copies to the clipboard where there is one. A repository
         public already is left as it is. It needs GITHUB_TOKEN.
+    reviewed:
+      short: Record today as the day this repository was last reviewed
+      long: |-
+        reviewed writes today's date into the devtool.json of the repository you are
+        standing in, as "reviewed", once an agent has gone over it as devtool's
+        docs/review.md says. Commit it with the review.
+    reviews:
+      short: List the repositories by when they were last reviewed, never first
+      long: |-
+        reviews lists every repository --config holds by the day its devtool.json on
+        GitHub says it was last reviewed: those never reviewed first, then the one
+        reviewed longest ago. The top of the list is the next to review. It needs
+        GITHUB_TOKEN.
+      flags:
+        config:
+          usage: the list of repositories, the portfolio's config.json
+          default: ''
     test:
       short: Run the tests and record the coverage
       flags:

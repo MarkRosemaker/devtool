@@ -584,6 +584,20 @@ post, copied to the clipboard by the first of `pbcopy`, `wl-copy`, `xclip`,
 `xsel` and `clip.exe` the machine has. The next maintained run records the
 new visibility in `devtool.json`.
 
+## Reviews
+
+An agent reviews a repository as [review.md](review.md) says, started by
+the owner one repository at a time. `devtool reviewed` (`internal/review`)
+ends a review by writing the day, in UTC, into `devtool.json` as `reviewed`,
+which lands when the review's pull request merges. A run keeps it as it
+keeps every field it does not own. `devtool reviews --config config.json`
+reads `devtool.json` from each repository's default branch on GitHub, eight
+at a time, and lists them never reviewed first, then longest ago, in the
+list's order where they tie: the top is the next to review. A repository
+without `devtool.json` counts as never reviewed, and a `reviewed` that is
+no day, or a repository GitHub will not serve, fails the listing and is
+named.
+
 ## Versions, and how a stale build does damage
 
 Each repository's `devtool.json` records the newest devtool build known to
