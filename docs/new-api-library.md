@@ -125,7 +125,8 @@ func TestRecord(t *testing.T) {
 	// skips unless run by itself, as make record runs it; then wants the key
 	recordings, cli := apitest.Recording(t, "NAME_API_KEY")
 
-	t.Cleanup(func() { maskAccount(t) })
+	// masks the file the run records into, before it takes api/interactions.json's place
+	t.Cleanup(func() { maskAccount(t, recordings) })
 
 	// cli answers a call the file has a recording of, and sends only the others
 	c, err := NewClient(WithRecording, WithDebugFile(recordings), WithHTTPClient(cli))
@@ -182,10 +183,12 @@ func TestRecord(t *testing.T) {
   masking, in a link say, is of no use to anyone who reads it.
 - **Mask in code, not by hand.** cassette masks credentials by key in headers,
   bodies and queries, and a generated client masks a path parameter named as
-  a credential, such as `session_id`. `maskAccount` reads the recordings back
-  and masks, with `cassette.MaskKeys`, whatever names the account: account
-  and owner names, IDs, emails, IP addresses, and links carrying a session or
-  a token.
+  a credential, such as `session_id`. `maskAccount` reads back the file the
+  run recorded into, the one `apitest.Recording` returned, and masks, with
+  `cassette.MaskKeys`, whatever names the account: account and owner names,
+  IDs, emails, IP addresses, and links carrying a session or a token. Not
+  `api/interactions.json`: the run's file takes its place only afterwards,
+  so masking it would leave what was just recorded as it came.
 
 Write `AGENTS/recording.md`: what is recorded and why, the variables read,
 what `maskAccount` masks, and who runs it.
