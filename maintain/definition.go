@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/spf13/afero"
 	"golang.org/x/mod/semver"
@@ -46,6 +47,10 @@ type Definition struct {
 	// DevtoolVersion is the build that last maintained this repository, so a
 	// repository can say which generator produced what it holds.
 	DevtoolVersion string `json:"devtoolVersion,omitempty"`
+
+	// Reviewed is when an agent last went over the repository as devtool's
+	// docs/review.md says: what "devtool reviews" orders by.
+	Reviewed time.Time `json:"reviewed,omitzero"`
 
 	// Kind is what sort of repository this is. Inferred once where the file
 	// has none, and authoritative from then on: a wrong guess is fixed by
@@ -162,6 +167,7 @@ func (d Definition) equal(o Definition) bool {
 		slices.Equal(d.Topics, o.Topics) &&
 		d.Coverage == o.Coverage &&
 		d.DevtoolVersion == o.DevtoolVersion &&
+		d.Reviewed.Equal(o.Reviewed) &&
 		d.Kind == o.Kind &&
 		d.Private == o.Private &&
 		maps.Equal(d.Tools, o.Tools) &&

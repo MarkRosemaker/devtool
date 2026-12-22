@@ -11,6 +11,7 @@ package config
 import (
 	"encoding/json/jsontext"
 	"fmt"
+	"time"
 
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
@@ -45,6 +46,11 @@ type Repository struct {
 	// Coverage is the test coverage measured by the last run. It is written
 	// back after every run, which is what makes a coverage delta reportable.
 	Coverage float64 `json:"coverage,omitempty"`
+
+	// Reviewed is when the repository's devtool.json says it was last
+	// reviewed, copied here by every run so the next to review can be picked
+	// from this file alone.
+	Reviewed time.Time `json:"reviewed,omitzero"`
 
 	// LintInTests marks a repository whose test suite runs the linter itself.
 	LintInTests bool `json:"lintInTests,omitempty"`
