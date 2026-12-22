@@ -477,6 +477,17 @@ ideas to it outside any conversation.
   client with `NewClient(WithDebugFile("debug/<library>.json"))`, so a
   response it cannot decode is recorded there, for the library to learn
   from. No other option: no HTTP client of your own, no key passed in.
+{{- if .Webapp }}
+- A host's disk is lost with each deploy, so that file is kept in a bucket,
+  by `github.com/MarkRosemaker/webapp/debugfile`, never by code of your
+  own. `debugfile.New(store, meta, "debug/<library>.json")` takes a store
+  under `stores/`{{ if not .Stores }} (declare one first: `{"name": "…"}` under `resources.stores` in
+  `devtool.json`){{ end }} and every such file's name. In the `Setup`, call its
+  `Restore` before any client is used, so the record is added to and not
+  begun again, and its `Handle(mux)`, which serves each file at
+  `GET /debug/<library>.json` for the owner and the agent to read. Call its
+  `Keep` after a client's call: it puts only a file that changed.
+{{- end }}
 - Credentials come from the environment variable the library reads, which
   `NewClient`'s documentation names. `NewClient` fails without them, so
   there is nothing to check here.
