@@ -145,23 +145,26 @@ func TestRecord(t *testing.T) {
 - **Only what is not recorded yet.** The HTTP client it returns answers a
   request from the recording that matches it, by cassette's `MatchRequest`
   (method, URL and body), and sends only a request without one. So
-  recording again, while a test is worked on, costs what is new, and
-  changes nothing else in the file. A recording answered 429 or by a
-  server's error is made anew, as is one whose request body was left out.
-  A call the test no longer makes leaves the file. To record everything
-  anew, remove `api/interactions.json` first. A request with a credential in
-  its body is masked in the recording, so it matches none and is sent each
-  time.
+  recording again, while a test is worked on, costs what is new. Once one
+  call has been sent, every call after it is sent too, since an answer may
+  depend on the calls before it: put a new call last where the others need
+  not be made again. A recording answered 401, 403, 429 or by a server's
+  error is made anew, as is one whose request body was left out. To record
+  everything anew, remove `api/interactions.json` first. A request with a
+  credential in its body is masked in the recording, so it matches none and
+  is sent each time.
 - **Every call once, and one that fails**, such as an unknown ID or an
   unlisted symbol, so that the error is declared and recorded too. `-v`
   shows each call's line as it is made.
 - **The file holds this run's calls.** `WithRecording` adds each call once,
   with credentials masked and long strings cut, whether or not the client
-  decodes the answer. `apitest.Recording` empties the file first and the
-  client fills it as the calls are made, those answered from a recording as
-  they were, so recordings never pile up from run to run. Never write, edit
-  or delete an interaction by hand, and never change one to make a type
-  hold.
+  decodes the answer. The client records into a file of the run's own, the
+  one `apitest.Recording` returns. Where the test passes, it takes the place
+  of `api/interactions.json`, so recordings never pile up from run to run
+  and a call the test no longer makes is gone. Where the test fails,
+  `api/interactions.json` keeps what it had and gains what the run recorded.
+  Never write, edit or delete an interaction by hand, and never change one
+  to make a type hold.
 - **Inputs that work any day.** Real, liquid symbols; dates computed, such as
   the next expiry, never hard-coded.
 - **Ask the API what the design needs.** A recording is the one place a
