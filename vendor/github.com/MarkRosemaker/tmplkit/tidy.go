@@ -25,7 +25,7 @@ func tidy(name string, out []byte) []byte {
 		return out
 	}
 
-	trees, err := parseTemplate(name, out)
+	trees, err := parseTemplate(name, out, 0)
 	if err != nil {
 		return out
 	}

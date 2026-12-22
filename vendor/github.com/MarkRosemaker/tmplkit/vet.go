@@ -26,7 +26,7 @@ type Problem struct {
 	File string
 	Line int
 
-	// Check names the check that found it: partial, exists, func or args.
+	// Check names the check that found it: partial, exists, func, args, contract or params.
 	Check   string
 	Message string
 }
@@ -41,7 +41,19 @@ func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Lin
 //   - exists: a templates.Exists that is always false, as the name it asks
 //     for has no extension;
 //   - func: a function or namespace member Hugo does not have;
-//   - args: a call with the wrong number of arguments.
+//   - args: a call with the wrong number of arguments;
+//   - contract: a partial's contract that declares what Vet cannot read, a
+//     partial reading a parameter its contract does not declare, and a
+//     partial that returns where its contract says it does not, or the
+//     other way round;
+//   - params: a call that passes a partial a parameter its contract does not
+//     declare, or leaves out one it needs.
+//
+// A partial's contract is the comment it starts with, where the comment's
+// first word is the partial's name. Its last paragraph, where it has more
+// than one, declares a parameter on each line, as "size int" or "size int
+// optional", or the one value it takes as ". page.Page", and what it returns
+// as "returns template.HTML".
 //
 // imports are the modules mod imports, directly or not. A template that does
 // not parse is an error.
@@ -50,6 +62,9 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 	for _, name := range hugoPartials {
 		partials[partialKey(name)] = true
 	}
+
+	// The contract of each partial a module's file defines, nil where it has none or one Vet cannot read.
+	contracts := map[string]*contract{}
 
 	var files []*vetter
 
@@ -73,22 +88,34 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 				return err
 			}
 
-			trees, err := parseTemplate(name, src)
+			trees, err := parseTemplate(name, src, parse.ParseComments)
 			if err != nil {
 				return fmt.Errorf("%s: %w", m.Path, err)
 			}
 
 			// A define names a template of its own, as an inline partial.
 			for _, tmpl := range append([]string{name}, slices.Collect(maps.Keys(trees))...) {
-				if p, ok := strings.CutPrefix(tmpl, "_partials/"); ok {
-					partials[partialKey(p)] = true
-				} else if p, ok := strings.CutPrefix(tmpl, "partials/"); ok {
+				if p, ok := cutPartials(tmpl); ok {
 					partials[partialKey(p)] = true
 				}
 			}
 
+			v := &vetter{name: name, src: src, trees: trees}
+
+			if p, ok := cutPartials(name); ok {
+				key := partialKey(p)
+
+				v.contract, v.contractProblems = readContract(key, trees[name].Root, src)
+				if _, ok := contracts[key]; !ok {
+					contracts[key] = v.contract
+					if len(v.contractProblems) > 0 {
+						contracts[key] = nil
+					}
+				}
+			}
+
 			if i == 0 {
-				files = append(files, &vetter{name: name, src: src, trees: trees})
+				files = append(files, v)
 			}
 
 			return nil
@@ -101,10 +128,12 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 	var problems []Problem
 
 	for _, v := range files {
-		v.partials = partials
+		v.partials, v.contracts = partials, contracts
 		for _, name := range slices.Sorted(maps.Keys(v.trees)) {
 			v.list(v.trees[name].Root, nil)
 		}
+
+		v.body()
 
 		problems = append(problems, v.problems...)
 	}
@@ -114,6 +143,15 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 	})
 
 	return problems, nil
+}
+
+// cutPartials is the name of the partial a template defines, where it is one.
+func cutPartials(tmpl string) (string, bool) {
+	if p, ok := strings.CutPrefix(tmpl, "_partials/"); ok {
+		return p, true
+	}
+
+	return strings.CutPrefix(tmpl, "partials/")
 }
 
 // partialKey keeps folder, name to the first dot and extension (.html by default), so card.en.html matches card.html.
@@ -181,12 +219,22 @@ type vetter struct {
 	trees    map[string]*parse.Tree
 	partials map[string]bool
 	problems []Problem
+
+	contracts map[string]*contract
+
+	// contract is the file's own, where it is a partial that has one.
+	contract         *contract
+	contractProblems []contractProblem
 }
 
 func (v *vetter) reportf(n parse.Node, check, format string, args ...any) {
+	v.reportLinef(1+strings.Count(string(v.src[:n.Position()]), "\n"), check, format, args...)
+}
+
+func (v *vetter) reportLinef(line int, check, format string, args ...any) {
 	v.problems = append(v.problems, Problem{
 		File:    v.name,
-		Line:    1 + strings.Count(string(v.src[:n.Position()]), "\n"),
+		Line:    line,
 		Check:   check,
 		Message: fmt.Sprintf(format, args...),
 	})
@@ -300,7 +348,7 @@ func (v *vetter) command(args []parse.Node, piped bool, g guards) {
 	}
 
 	v.call(args[0], n, g)
-	v.partial(args, g)
+	v.partial(args, piped, g)
 	v.exists(args)
 
 	for _, a := range args[1:] {
@@ -368,7 +416,7 @@ func (v *vetter) function(id *parse.IdentifierNode, argc int) {
 }
 
 // partial checks that a partial called by a name written out, as in {{ partial "card.html" . }}, exists.
-func (v *vetter) partial(args []parse.Node, g guards) {
+func (v *vetter) partial(args []parse.Node, piped bool, g guards) {
 	if len(args) < 2 {
 		return
 	}
@@ -406,11 +454,189 @@ func (v *vetter) partial(args []parse.Node, g guards) {
 	}
 
 	key := partialKey(strings.TrimPrefix(name, "partials/"))
-	if v.partials[key] || g[key] {
+	if !v.partials[key] && !g[key] {
+		v.reportf(s, "partial", "partial %q is defined neither here, in a module imported, nor by Hugo", s.Text)
 		return
 	}
 
-	v.reportf(s, "partial", "partial %q is defined neither here, in a module imported, nor by Hugo", s.Text)
+	c := v.contracts[key]
+
+	switch {
+	case c == nil:
+	case len(args) > 2:
+		v.params(s, c, args[2])
+	case !piped:
+		v.params(s, c, nil)
+	}
+}
+
+// params checks what a call passes the partial s names, ctx or nothing where nil, against the partial's contract c.
+func (v *vetter) params(s *parse.StringNode, c *contract, ctx parse.Node) {
+	if _, ok := ctx.(*parse.NilNode); ok || ctx == nil {
+		if c.dot != "" && !c.dotOptional {
+			v.reportf(s, "params", "partial %q takes %s as dot, and is given nothing", s.Text, c.dot)
+		}
+
+		for _, p := range c.params {
+			if !p.optional {
+				v.reportf(s, "params", "partial %q needs parameter %q, %s", s.Text, p.name, p.typ)
+			}
+		}
+
+		return
+	}
+
+	var cmd *parse.CommandNode
+
+	switch ctx := ctx.(type) {
+	case *parse.PipeNode:
+		if len(ctx.Decl) == 0 && len(ctx.Cmds) == 1 && ctx.Cmds[0].Args[0].String() == "dict" {
+			cmd = ctx.Cmds[0]
+		}
+	case *parse.StringNode, *parse.NumberNode, *parse.BoolNode:
+		if len(c.params) > 0 {
+			v.reportf(s, "params", "partial %q takes its parameters by name, in a dict", s.Text)
+		}
+	}
+
+	// Only a dict that pairs each key with a value, its keys written out, shows all a call passes.
+	if cmd == nil || c.dot != "" || len(cmd.Args)%2 == 0 {
+		return
+	}
+
+	given := map[string]bool{}
+	all := true
+
+	for i := 1; i < len(cmd.Args); i += 2 {
+		k, ok := cmd.Args[i].(*parse.StringNode)
+		if !ok {
+			all = false
+			continue
+		}
+
+		given[k.Text] = true
+
+		if !c.has(k.Text) {
+			v.reportf(k, "params", "partial %q has no parameter %q", s.Text, k.Text)
+		}
+	}
+
+	for _, p := range c.params {
+		if all && !p.optional && !given[p.name] {
+			v.reportf(s, "params", "partial %q needs parameter %q, %s", s.Text, p.name, p.typ)
+		}
+	}
+}
+
+// body checks a partial against its own contract: what it reads of the
+// parameters, and whether it returns. Dot is the one the partial is given
+// until a with or range moves it; $ is that one throughout.
+func (v *vetter) body() {
+	if v.contract == nil {
+		return
+	}
+
+	for _, p := range v.contractProblems {
+		v.reportLinef(p.line, "contract", "%s", p.message)
+	}
+
+	if len(v.contractProblems) > 0 {
+		return
+	}
+
+	c := v.contract
+
+	var ret parse.Node
+
+	read := func(n parse.Node, name string) {
+		if !c.has(name) && c.dot == "" {
+			v.reportf(n, "contract", "the partial reads %q, which its contract does not declare", name)
+		}
+	}
+
+	var (
+		list func(l *parse.ListNode, top bool)
+		pipe func(p *parse.PipeNode, top bool)
+	)
+
+	arg := func(n parse.Node, top bool) {
+		switch n := n.(type) {
+		case *parse.FieldNode:
+			if top {
+				read(n, n.Ident[0])
+			}
+		case *parse.VariableNode:
+			if n.Ident[0] == "$" && len(n.Ident) > 1 {
+				read(n, n.Ident[1])
+			}
+		case *parse.ChainNode:
+			if p, ok := n.Node.(*parse.PipeNode); ok {
+				pipe(p, top)
+			}
+		case *parse.PipeNode:
+			pipe(n, top)
+		}
+	}
+
+	pipe = func(p *parse.PipeNode, top bool) {
+		if p == nil {
+			return
+		}
+
+		for _, cmd := range p.Cmds {
+			if id, ok := cmd.Args[0].(*parse.IdentifierNode); ok && id.Ident == "return" && ret == nil {
+				ret = id
+			}
+
+			// index and isset read a parameter by a key written out.
+			if f := cmd.Args[0].String(); (f == "index" || f == "isset") && len(cmd.Args) > 2 {
+				k, ok := cmd.Args[2].(*parse.StringNode)
+				if ok && (cmd.Args[1].String() == "$" || (top && cmd.Args[1].Type() == parse.NodeDot)) {
+					read(k, k.Text)
+				}
+			}
+
+			for _, a := range cmd.Args {
+				arg(a, top)
+			}
+		}
+	}
+
+	list = func(l *parse.ListNode, top bool) {
+		if l == nil {
+			return
+		}
+
+		for _, n := range l.Nodes {
+			switch n := n.(type) {
+			case *parse.ActionNode:
+				pipe(n.Pipe, top)
+			case *parse.TemplateNode:
+				pipe(n.Pipe, top)
+			case *parse.IfNode:
+				pipe(n.Pipe, top)
+				list(n.List, top)
+				list(n.ElseList, top)
+			case *parse.WithNode:
+				pipe(n.Pipe, top)
+				list(n.List, false)
+				list(n.ElseList, top)
+			case *parse.RangeNode:
+				pipe(n.Pipe, top)
+				list(n.List, false)
+				list(n.ElseList, top)
+			}
+		}
+	}
+
+	list(v.trees[v.name].Root, true)
+
+	switch {
+	case ret != nil && c.returns == "":
+		v.reportf(ret, "contract", "the partial returns a value, which its contract does not declare")
+	case ret == nil && c.returns != "":
+		v.reportLinef(c.returnsLine, "contract", "the contract declares returns %s, but the partial has no return", c.returns)
+	}
 }
 
 // exists reports a templates.Exists that asks for a name without an extension, which no template has.

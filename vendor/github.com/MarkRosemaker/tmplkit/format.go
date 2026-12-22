@@ -59,7 +59,7 @@ func format(ctx context.Context, name string, src []byte, formatter func(context
 		return src, nil
 	}
 
-	want, err := parseTemplate(name, src)
+	want, err := parseTemplate(name, src, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func format(ctx context.Context, name string, src []byte, formatter func(context
 
 		out = tidy(name, out)
 
-		got, err := parseTemplate(name, out)
+		got, err := parseTemplate(name, out, 0)
 		if err != nil {
 			return nil, fmt.Errorf("gotmplfmt wrote a template that does not parse: %w", err)
 		}
@@ -100,10 +100,11 @@ func format(ctx context.Context, name string, src []byte, formatter func(context
 }
 
 // parseTemplate parses src as text/template does, without asking which
-// functions exist, into its templates by name.
-func parseTemplate(name string, src []byte) (map[string]*parse.Tree, error) {
+// functions exist, into its templates by name. mode adds to that, as
+// parse.ParseComments keeps the comments.
+func parseTemplate(name string, src []byte, mode parse.Mode) (map[string]*parse.Tree, error) {
 	t := parse.New(name)
-	t.Mode = parse.SkipFuncCheck
+	t.Mode = parse.SkipFuncCheck | mode
 	trees := map[string]*parse.Tree{}
 
 	if _, err := t.Parse(string(src), "", "", trees); err != nil {
