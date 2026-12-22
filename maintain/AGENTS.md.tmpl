@@ -478,15 +478,14 @@ ideas to it outside any conversation.
   response it cannot decode is recorded there, for the library to learn
   from. No other option: no HTTP client of your own, no key passed in.
 {{- if .Webapp }}
-- A host's disk is lost with each deploy, so that file is kept in a bucket,
-  by `github.com/MarkRosemaker/webapp/debugfile`, never by code of your
-  own. `debugfile.New(store, meta, "debug/<library>.json")` takes a store
-  under `stores/`{{ if not .Stores }} (declare one first: `{"name": "…"}` under `resources.stores` in
-  `devtool.json`){{ end }} and every such file's name. In the `Setup`, call its
-  `Restore` before any client is used, so the record is added to and not
-  begun again, and its `Handle(mux)`, which serves each file at
-  `GET /debug/<library>.json` for the owner and the agent to read. Call its
-  `Keep` after a client's call: it puts only a file that changed.
+- Those files are served by `github.com/MarkRosemaker/webapp/debugfile`,
+  never by code of your own. In the `Setup`, `debugfile.New(allow)` names
+  who may read them, the owner and the key of the agent that corrects the
+  libraries and nobody else, and its `Handle(mux)` serves the list of them
+  at `GET /debug/` and each at `GET /debug/<library>.json`. They are kept
+  nowhere but the disk, which a host loses with each deploy: act on a record
+  when it appears. To tell the owner of a new one, call its `Changed` after a
+  client's call.
 {{- end }}
 - Credentials come from the environment variable the library reads, which
   `NewClient`'s documentation names. `NewClient` fails without them, so
