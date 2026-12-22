@@ -113,30 +113,22 @@ and Go's decoder lets that pass.
 ## 4. Recording
 
 `make record` runs `TestRecord`, in `pkg/NAME/record_test.go`, written by
-hand, which makes each call the library covers against the real API:
+hand, which makes each call the library covers against the real API. devtool
+writes the target into the Makefile once that file is there:
 
 ```go
 // This file is written by hand, not by the generator.
 
 package NAME
 
-// recordings is the file the calls are recorded to, from this package's directory.
-const recordings = "../../api/interactions.json"
-
 func TestRecord(t *testing.T) {
-	key := os.Getenv("NAME_API_KEY")
-	if key == "" {
-		t.Skip("NAME_API_KEY is not set")
-	}
-
-	// each run starts afresh, so that the file holds each call once, as this run answered it
-	if err := os.Remove(recordings); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		t.Fatal(err)
-	}
+	// skips unless run by itself, as make record runs it; then wants the key
+	recordings, cli := apitest.Recording(t, "NAME_API_KEY")
 
 	t.Cleanup(func() { maskAccount(t) })
 
-	c, err := NewClient(WithRecording, WithDebugFile(recordings))
+	// cli answers a call the file has a recording of, and sends only the others
+	c, err := NewClient(WithRecording, WithDebugFile(recordings), WithHTTPClient(cli))
 	// sign in where the API has sessions, deferring signing out first, so that it runs last
 	// make a sandbox where calls change the account, such as a folder, deferring its removal
 	// make each call; t.Fatal where the rest cannot go on, t.Errorf where it can
@@ -144,22 +136,35 @@ func TestRecord(t *testing.T) {
 }
 ```
 
-```make
-# mk/record.mk
-.PHONY: record
-# Records each call the library makes to api/interactions.json, with the keys in the environment.
-record:
-	go test -run '^TestRecord$$' -count=1 -v ./pkg/NAME/
-```
-
+- **Only when asked.** `apitest.Recording`, of `go-api-libs/api`, skips the
+  test unless `go test -run` names it by itself, which is how `make record`
+  runs it. `make ready` runs every test, so a test that recorded whenever its
+  key was set would call the API, and spend its quota, on every run of
+  whoever has the key exported. Asked for, it fails where a variable it is
+  given is not set.
+- **Only what is not recorded yet.** The HTTP client it returns answers a
+  request from the recording that matches it, by cassette's `MatchRequest`
+  (method, URL and body), and sends only a request without one. So
+  recording again, while a test is worked on, costs what is new. Once one
+  call has been sent, every call after it is sent too, since an answer may
+  depend on the calls before it: put a new call last where the others need
+  not be made again. A recording answered 401, 403, 429 or by a server's
+  error is made anew, as is one whose request body was left out. To record
+  everything anew, remove `api/interactions.json` first. A request with a
+  credential in its body is masked in the recording, so it matches none and
+  is sent each time.
 - **Every call once, and one that fails**, such as an unknown ID or an
   unlisted symbol, so that the error is declared and recorded too. `-v`
   shows each call's line as it is made.
-- **Each run replaces the file.** `WithRecording` adds each call once, with
-  credentials masked and long strings cut, whether or not the client decodes
-  the answer; the test empties the file first, so recordings never pile up
-  from run to run. Never write, edit or delete an interaction by hand, and
-  never change one to make a type hold.
+- **The file holds this run's calls.** `WithRecording` adds each call once,
+  with credentials masked and long strings cut, whether or not the client
+  decodes the answer. The client records into a file of the run's own, the
+  one `apitest.Recording` returns. Where the test passes, it takes the place
+  of `api/interactions.json`, so recordings never pile up from run to run
+  and a call the test no longer makes is gone. Where the test fails,
+  `api/interactions.json` keeps what it had and gains what the run recorded.
+  Never write, edit or delete an interaction by hand, and never change one
+  to make a type hold.
 - **Inputs that work any day.** Real, liquid symbols; dates computed, such as
   the next expiry, never hard-coded.
 - **Ask the API what the design needs.** A recording is the one place a

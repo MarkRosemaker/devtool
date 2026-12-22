@@ -188,6 +188,13 @@ on: `ready` regenerates, `ci` adds `verify`, `all` is `ci`, beside `tidy`,
 there for want of a package. Its `AGENTS.md` says that `make ready` only
 regenerates, and leaves out `govulncheck`.
 
+An API library with a `pkg/<name>/record_test.go` gets `make record`, which
+runs that file's `TestRecord` by itself against the real API, with the keys in
+the environment. Run with every other test, as `make ready` runs it, the test
+skips, through `apitest.Recording` of `go-api-libs/api`, so a key that is set
+is never spent on a recording nobody asked for. Run by itself, it sends only
+the calls `api/interactions.json` has no recording of yet.
+
 A web app's Makefile builds its root `main` package as `bin/<repo>`, and
 `make ready` runs its smoke test, which every web app has. `SmokeTask`
 (`maintain/smoke.go`) runs before the Makefile and handles four files:
