@@ -1070,7 +1070,7 @@ func TestGenerateReadmeOfAHugoModule(t *testing.T) {
 	}{
 		"with a reference": {KindHugo, true, []string{
 			"[![Template Reference](https://img.shields.io/badge/reference-templates-blue)](docs/reference.md)",
-			"- [**Template Reference**](docs/reference.md): the partials and render hooks, as their contracts document them.",
+			"- [**Template Reference**](docs/reference.md): the partials, shortcodes and render hooks, as their contracts document them.",
 			"## Contributing",
 		}, []string{"Go Reference", "pkg.go.dev"}},
 		"without one": {KindHugo, false, []string{"## Contributing"}, []string{"Template Reference", "Go Reference", "## Additional Information"}},

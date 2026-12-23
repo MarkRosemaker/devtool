@@ -17,13 +17,15 @@ module defines, a function or namespace member Hugo does not have, a call
 with the wrong number of arguments, and a `templates.Exists` that is always
 false. Hugo finds these only when it renders the template, or never. A
 partial can declare what it takes and returns in the comment it starts with,
-and Vet holds the partial and every call to it to that contract.
+and Vet holds the partial and every call to it to that contract. So can a
+shortcode, and Vet holds it to its contract too, with every call to it in
+the module's pages.
 
 It lints them, as Go's linters do Go code: every partial and render hook
 starts with its contract, as every exported Go name has a doc comment.
 From those contracts it writes a reference, as go doc does from doc
-comments: each partial and render hook with what it does, what it takes and
-what it returns.
+comments: each partial, shortcode and render hook with what it does, what it
+takes and what it returns.
 
 ## Usage
 
@@ -70,6 +72,34 @@ returns template.HTML
 
 A render hook's contract declares the dot Hugo gives it, as
 `. hooks.LinkContext` for `_markup/render-link.html`, and nothing else.
+
+A shortcode's contract declares the parameters a call gives it by name, or
+by position too where the line starts with the position, and what the call
+takes between its tags as `inner`. The shortcode reads a parameter with a
+position both ways, as `.Get 0` and `.Get "id"`:
+
+```
+{{/*
+spotify/track embeds a Spotify track.
+
+0 id    string
+1 theme int    optional
+height  int    optional
+*/}}
+```
+
+Vet checks the shortcode calls in a module's pages against those contracts
+where the module holds its content folder too:
+
+```go
+problems, err := tmplkit.Vet(
+	tmplkit.Module{Path: "example.com/site", Layouts: os.DirFS("layouts"), Content: os.DirFS("content")},
+	tmplkit.Module{Path: "github.com/faetools/module-spotify", Layouts: os.DirFS("../module-spotify/layouts")},
+)
+```
+
+It reports `{{< spotify/track 7cdy4 dark >}}`, which gives `theme` a string, and
+a `{{< spotify/track >}}` that leaves out `id`.
 
 Lint reports each partial and render hook that does not start with its
 contract:

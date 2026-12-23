@@ -859,8 +859,8 @@ What differs from Go:
   settings, so it wins over a site's `minifyOutput` and keeps the minifier
   options a site sets in `config/_default/minify.yaml`. A Hugo module or
   theme, not a Fae Site, whose templates no one else calls, also gets
-  `docs/reference.md`: tmplkit's `Doc` of the partials and render hooks in
-  `layouts/`, each with what its contract says, takes and returns, and a
+  `docs/reference.md`: tmplkit's `Doc` of the partials, shortcodes and render
+  hooks in `layouts/`, each with what its contract says, takes and returns, and a
   link to its file, under devtool's marker. A repository with none has no
   reference, and one devtool wrote before is removed. A reference without
   the marker fails the task rather than being written over. A Hugo module or
