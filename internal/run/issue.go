@@ -20,6 +20,7 @@ import (
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/ghrepo"
+	"github.com/MarkRosemaker/hugorepo"
 	"github.com/google/go-github/v80/github"
 )
 
@@ -63,12 +64,17 @@ type facts struct {
 func (f facts) ShortCommit() string { return f.Commit[:min(len(f.Commit), 12)] }
 
 // testFailure is a repository's tests failing in a maintained run: its Go
-// tests, or the build of a Hugo repository's example site.
+// tests, the build of a Hugo repository's example site, or what that
+// renders differing from its golden output.
 type testFailure struct {
 	facts
 
 	// Site marks a failing build of a Hugo repository's example site.
 	Site bool
+
+	// Golden marks pages of a Hugo repository differing from their golden
+	// output, which Failing names and Output describes.
+	Golden bool
 
 	// Task is the task whose change broke the tests, and Changes what it
 	// changed. Task is empty where the tests failed on main, before any change.
@@ -101,6 +107,15 @@ const (
 // parseTestFailure reads err as the engine reports a failing test run; ok is
 // false for any other failure.
 func parseTestFailure(err error) (testFailure, bool) {
+	if golden, ok := errors.AsType[hugorepo.GoldenError](err); ok {
+		f := testFailure{Golden: true, Output: golden.Error(), Failing: goldenPages(golden.Diffs)}
+		if !f.locate(err.Error(), golden.Error()) {
+			return testFailure{}, false
+		}
+
+		return f, true
+	}
+
 	exec, ok := errors.AsType[ghrepo.ExecError](err)
 	if !ok {
 		return testFailure{}, false
@@ -116,17 +131,8 @@ func parseTestFailure(err error) (testFailure, bool) {
 		return testFailure{}, false
 	}
 
-	if msg := err.Error(); strings.HasPrefix(msg, failedBeforeChanges) {
-		// The engine adds why the repairs it tried did not cure it.
-		_, f.Unrepaired, _ = strings.Cut(msg, exec.Error()+"\n\n")
-	} else {
-		before, after, ok := strings.Cut(msg, failedAfterChanges)
-		if !ok {
-			return testFailure{}, false
-		}
-
-		f.Task = before
-		f.Changes, _, _ = strings.Cut(after, "\n"+exec.Error())
+	if !f.locate(err.Error(), exec.Error()) {
+		return testFailure{}, false
 	}
 
 	if f.Site {
@@ -142,6 +148,44 @@ func parseTestFailure(err error) (testFailure, bool) {
 	}
 
 	return f, true
+}
+
+// locate reads from msg, the engine's error, where the tests failed: on
+// main, with why the repairs the engine tried did not cure it, or after a
+// task, with its change. failure is the test run's own error, which msg
+// holds.
+func (f *testFailure) locate(msg, failure string) bool {
+	if strings.HasPrefix(msg, failedBeforeChanges) {
+		_, f.Unrepaired, _ = strings.Cut(msg, failure+"\n\n")
+
+		return true
+	}
+
+	before, after, ok := strings.Cut(msg, failedAfterChanges)
+	if !ok {
+		return false
+	}
+
+	f.Task = before
+	f.Changes, _, _ = strings.Cut(after, "\n"+failure)
+
+	return true
+}
+
+// goldenPages names the pages that differ from their golden output, each
+// once: the example site's by its path in the golden output, and a golden
+// test's by its archive.
+func goldenPages(diffs []string) []string {
+	var names []string
+
+	for _, d := range diffs {
+		name, _, _ := strings.Cut(d, ": ")
+		if name = strings.TrimPrefix(name, hugorepo.GoldenDir+"/"); !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+
+	return names
 }
 
 var (
@@ -239,6 +283,13 @@ func (f testFailure) marker() string {
 // which tells it apart from one about main's tests failing.
 const buildFailsOnMain = "Build fails on main"
 
+// goldenDiffers begins the title of an issue about pages that differ from
+// their golden output, and goldenDiffersOnMain one about main's.
+const (
+	goldenDiffers       = "Golden output differs"
+	goldenDiffersOnMain = goldenDiffers + " on main"
+)
+
 // maxTitled is how many failing tests an issue's title names.
 const maxTitled = 3
 
@@ -255,10 +306,18 @@ func (f testFailure) title() string {
 
 	switch {
 	case names != "":
-	case f.Site:
+	case f.Site, f.Golden:
 		names = "the example site"
 	default:
 		names = "the suite"
+	}
+
+	if f.Golden && f.Task == "" {
+		return goldenDiffersOnMain + ": " + names
+	}
+
+	if f.Golden {
+		return fmt.Sprintf("%s after %q: %s", goldenDiffers, f.Task, names)
 	}
 
 	if f.Task == "" && f.Build() {
@@ -361,6 +420,8 @@ var (
 	testsIssueText string
 	//go:embed issue_site.md.tmpl
 	siteIssueText string
+	//go:embed issue_golden.md.tmpl
+	goldenIssueText string
 	//go:embed issue_coverage.md.tmpl
 	coverageIssueText string
 	//go:embed issue_failure.md.tmpl
@@ -368,6 +429,7 @@ var (
 
 	testsIssue    = template.Must(template.New("tests").Parse(testsIssueText))
 	siteIssue     = template.Must(template.New("site").Parse(siteIssueText))
+	goldenIssue   = template.Must(template.New("golden").Parse(goldenIssueText))
 	coverageIssue = template.Must(template.New("coverage").Parse(coverageIssueText))
 	failureIssue  = template.Must(template.New("failure").Parse(failureIssueText))
 )
@@ -391,8 +453,11 @@ func reportOf(res event.Result, spec engine.Spec, run facts) (report, bool, erro
 		f.Marker = f.marker()
 		r, tmpl, data = report{label: f.label(), marker: f.Marker, title: f.title()}, testsIssue, f
 
-		if f.Site {
+		switch {
+		case f.Site:
 			tmpl = siteIssue
+		case f.Golden:
+			tmpl = goldenIssue
 		}
 	} else if c, ok := parseCoverageSlip(res.Err, spec, res); ok {
 		c.facts = run
@@ -534,8 +599,9 @@ func fileReport(ctx context.Context, repo maintainedRepo, r report) (*github.Iss
 // shows gone, and returns them. A task's change that broke the build or the
 // tests is tried again every run, so a run that succeeds, or fails only on
 // coverage, measured after the tests, shows it gone in. So does a build that
-// failed on main, and any other failure. Tests that failed on main are left for a person to close:
-// one may fail now and then. Coverage that slipped is gone only once it is
+// failed on main, golden output main differed from, and any other failure.
+// Tests that failed on main are left for a person to close: one may fail now
+// and then. Coverage that slipped is gone only once it is
 // back at its floor,
 // which a later run that succeeds does not show by itself, since coverage
 // below the floor fails a run only when it falls there.
@@ -558,12 +624,16 @@ func closeFixed(ctx context.Context, repo maintainedRepo, spec engine.Spec, res 
 		case hasLabel(issue, failingOnMain.name):
 			// One run passing is no proof for a test: one that fails on main
 			// now and then would be closed and filed again without end. A
-			// build that fails, fails every time.
-			if !strings.HasPrefix(issue.GetTitle(), buildFailsOnMain) {
+			// build that fails, fails every time, and so do pages that differ
+			// from their golden output, which is built to be the same each time.
+			switch title := issue.GetTitle(); {
+			case strings.HasPrefix(title, buildFailsOnMain):
+				why = "`main` builds and its tests pass"
+			case strings.HasPrefix(title, goldenDiffersOnMain):
+				why = "`main` renders its golden output"
+			default:
 				continue
 			}
-
-			why = "`main` builds and its tests pass"
 		case strings.Contains(body, "<!-- devtool:test-failure "):
 			why = "the change goes in, with the build and the tests passing"
 		case strings.Contains(body, "<!-- devtool:failure "):
