@@ -212,6 +212,7 @@ func TestThePageGetsTheSharedScripts(t *testing.T) {
 				shell + "server.js":   "// server",
 				shell + "socket.js":   "// socket",
 				shell + "toasts.js":   "// toasts",
+				shell + "actions.js":  "// actions",
 			} {
 				path = filepath.Join(dir, path)
 				if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
@@ -232,7 +233,8 @@ func TestThePageGetsTheSharedScripts(t *testing.T) {
 			}
 
 			want := `<script src=\"/webapp/notify.js\"></script><script src=\"/webapp/server.js\"></script>` +
-				`<script src=\"/webapp/socket.js\"></script><script src=\"/webapp/toasts.js\"></script></head>`
+				`<script src=\"/webapp/socket.js\"></script><script src=\"/webapp/toasts.js\"></script>` +
+				`<script src=\"/webapp/actions.js\"></script></head>`
 			if !strings.Contains(string(out), want) {
 				t.Errorf("the page has not the shared scripts before </head>:\n%s", out)
 			}

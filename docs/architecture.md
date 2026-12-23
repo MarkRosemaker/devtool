@@ -205,9 +205,9 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
   `serve` gives, gets the webapp library's scripts before `</head>`, as the
   library adds them, from the copy of it under `vendor/`: `notify.js`,
   `server.js`, whose `/health` the harness answers, `socket.js` without its
-  client, which `app.say` stands in for, and `toasts.js`. The test fails on
-  anything a page throws or logs as an error, on a request with no recorded
-  answer, and on a missing file.
+  client, which `app.say` stands in for, `toasts.js` and `actions.js`. The
+  test fails on anything a page throws or logs as an error, on a request with
+  no recorded answer, and on a missing file.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
   under `tools`, below. The file is merged, so whatever else the test
   depends on stays.
