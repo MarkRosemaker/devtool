@@ -123,6 +123,27 @@ func HugoLint(ctx context.Context, dir string, tools maintain.ToolOps) error {
 	return maintain.LintHugo(ctx, hugo)
 }
 
+// hugoTest is what a Hugo module, theme or site is tested with in place of its
+// Go tests, as a maintained run tests one: a build of its example site, with
+// the Hugo its definition pins installed first through tools. It is nil for
+// any other kind, which its Go tests test.
+func hugoTest(r *repo, tools maintain.ToolOps) (func(context.Context) (float64, error), error) {
+	kind, err := maintain.KindOf(r.fs, r.owner)
+	if err != nil || !kind.Hugo() {
+		return nil, err
+	}
+
+	hugo := &hugorepo.Repository{Checkout: checkout{Fs: r.fs, r: r}}
+
+	return func(ctx context.Context) (float64, error) {
+		if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+			return 0, err
+		}
+
+		return hugo.BuildCover(ctx)
+	}, nil
+}
+
 // openHugo opens the repository at dir, refusing one that is not a Hugo
 // module or theme.
 func openHugo(ctx context.Context, dir string) (*repo, *hugorepo.Repository, error) {

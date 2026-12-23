@@ -331,5 +331,15 @@ func runTestCmd(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("%s test takes no arguments, got %q", name, args[0])
 	}
 
-	return local.Test(cmd.Context(), ".", local.Options{Holder: licenseHolder}, emitter(jsonFlag(cmd)))
+	ctx := cmd.Context()
+
+	// The Hugo a Hugo repository's build installs has to be the one it finds.
+	if err := maintain.UseToolBin(ctx); err != nil {
+		return err
+	}
+
+	return local.Test(ctx, ".", local.Options{
+		Holder: licenseHolder,
+		Tools:  maintain.NewSharedTools(maintain.SystemTools{}),
+	}, emitter(jsonFlag(cmd)))
 }

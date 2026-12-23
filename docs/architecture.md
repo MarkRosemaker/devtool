@@ -975,6 +975,12 @@ checkout they stand in, through hugorepo's `Checkout` interface, and
 refuse one whose kind is neither `hugo` nor `faesite`. An example site that is not there is
 reported, and passes, as a Go package with no tests does.
 
+`devtool test` and `devtool update --commit` test a Hugo checkout the same
+way, by building its example site where they would run its Go tests, and
+record the share of the templates the build used as its coverage, as a
+maintained run does. With no example site nothing is built, and the
+coverage recorded is 0.
+
 ## What the toolchain stamps, and why it differs per machine
 
 Everything above rests on a binary knowing what it is, and that is decided by
