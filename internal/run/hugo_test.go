@@ -11,6 +11,7 @@ import (
 
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/devtool/internal/config"
 	"github.com/MarkRosemaker/devtool/maintain"
 )
 
@@ -107,7 +108,7 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src.add("alice", "odd", map[string]string{"go.mod": goMod("github.com/alice/odd"), maintain.DefinitionPath: `{"kind": "jekyll"}`})
 
 	sequence := func(name string) []engine.Task {
-		return opened(t, src, name).sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})
+		return opened(t, src, name).sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{})
 	}
 
 	module := sequence("module")
@@ -161,7 +162,7 @@ func TestMigrateSassRunsInTheRepository(t *testing.T) {
 
 	repo := opened(t, src, "module")
 
-	migrate := repo.sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})[1]
+	migrate := repo.sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{})[1]
 	if err := migrate.Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +199,7 @@ echo '{"path":"project","dir":"'"$(pwd -P)"'","mounts":[{"source":"layouts","tar
 	files["layouts/partials/x.html"] = partial
 	src.add("alice", "module", files)
 
-	return opened(t, src, "module").sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{}), ops
+	return opened(t, src, "module").sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{}), ops
 }
 
 // TestLintFailsOnAProblem: the task before the last lints the templates of
@@ -243,7 +244,7 @@ func TestHugoFixRewritesTheRepository(t *testing.T) {
 	files["layouts/partials/x.html"] = "{{ with site.Data.links }}{{ . }}{{ end }}\n"
 	dir := src.add("alice", "module", files)
 
-	fix := opened(t, src, "module").sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})[0]
+	fix := opened(t, src, "module").sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{})[0]
 	if err := fix.Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}

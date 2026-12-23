@@ -2,6 +2,7 @@ package run
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -11,8 +12,8 @@ import (
 	"github.com/MarkRosemaker/devtool/internal/config"
 )
 
-// A step is timed from its start to its finish, a step inside it included, and
-// only for a repository the run got through.
+// A step is timed from its start to its finish, a step inside it included and
+// recorded as one of its parts, and only for a repository the run got through.
 func TestTheTimerTimesEachStep(t *testing.T) {
 	at := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	ev := func(kind event.Kind, repo, task string, index int, secs float64) event.Event {
@@ -28,8 +29,8 @@ func TestTheTimerTimesEachStep(t *testing.T) {
 		ev(event.TaskStart, "a/ok", "prepare", 1, 0),
 		ev(event.TaskDone, "a/ok", "prepare", 1, 1.26),
 		ev(event.TaskStart, "a/ok", "write go.sum", 2, 3),
-		ev(event.TaskStart, "a/ok", "write go.sum: test", 2, 4),
-		ev(event.TaskDone, "a/ok", "write go.sum: test", 2, 40),
+		ev(event.TaskStart, "a/ok", "write go.sum → test", 2, 4),
+		ev(event.TaskDone, "a/ok", "write go.sum → test", 2, 40),
 		ev(event.TaskDone, "a/ok", "write go.sum", 2, 41),
 		ev(event.RepoStart, "a/broken", "", 0, 0),
 		ev(event.TaskStart, "a/broken", "prepare", 1, 0),
@@ -47,7 +48,7 @@ func TestTheTimerTimesEachStep(t *testing.T) {
 		{Owner: "a", Name: "low", Err: engine.ErrCoverageFell},
 	})
 
-	if want := []event.StepTime{{Task: "prepare", Seconds: 1.3}, {Task: "write go.sum", Seconds: 38}}; !slices.Equal(got["a/ok"], want) {
+	if want := []event.StepTime{{Task: "prepare", Seconds: 1.3}, {Task: "write go.sum", Seconds: 38, Parts: []event.StepTime{{Task: "test", Seconds: 36}}}}; !reflect.DeepEqual(got["a/ok"], want) {
 		t.Errorf("a/ok = %v, want %v", got["a/ok"], want)
 	}
 
@@ -55,7 +56,7 @@ func TestTheTimerTimesEachStep(t *testing.T) {
 		t.Error("a repository the run did not get through was timed")
 	}
 
-	if want := []event.StepTime{{Task: "test", Seconds: 9}}; !slices.Equal(got["a/low"], want) {
+	if want := []event.StepTime{{Task: "test", Seconds: 9}}; !reflect.DeepEqual(got["a/low"], want) {
 		t.Errorf("a/low = %v, want %v: coverage below the floor is measured last", got["a/low"], want)
 	}
 }
@@ -82,7 +83,7 @@ func TestARunAnnouncesWhatTheLastOneTimed(t *testing.T) {
 	}
 
 	steps := state.Steps["alice/app"]
-	if !slices.Equal(starts[1].Expected["alice/app"], rec.timedBefore(1)) || len(steps) == 0 {
+	if !reflect.DeepEqual(starts[1].Expected["alice/app"], rec.timedBefore(1)) || len(steps) == 0 {
 		t.Errorf("the second run expected %v, the first timed %v", starts[1].Expected["alice/app"], rec.timedBefore(1))
 	}
 
@@ -116,7 +117,7 @@ func TestAFailedRunKeepsTheLastTiming(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := []event.StepTime{{Task: "prepare", Seconds: 7}}; !slices.Equal(state.Steps["alice/app"], want) {
+	if want := []event.StepTime{{Task: "prepare", Seconds: 7}}; !reflect.DeepEqual(state.Steps["alice/app"], want) {
 		t.Errorf("steps = %v, want %v", state.Steps["alice/app"], want)
 	}
 }
@@ -134,7 +135,7 @@ func TestRunOneTimesItsSteps(t *testing.T) {
 	}
 
 	start := rec.of(event.RunStart)[0]
-	if want := []event.StepTime{{Task: "prepare", Seconds: 7}}; len(start.Expected) != 1 || !slices.Equal(start.Expected["alice/app"], want) {
+	if want := []event.StepTime{{Task: "prepare", Seconds: 7}}; len(start.Expected) != 1 || !reflect.DeepEqual(start.Expected["alice/app"], want) {
 		t.Errorf("expected %v", start.Expected)
 	}
 
@@ -166,7 +167,7 @@ func TestTheTimerLeavesOutTheWait(t *testing.T) {
 
 	// A wait measured a little longer than the step it was in is no work, not less than none.
 	want := []event.StepTime{{Task: "lintfix", Seconds: 8, Waited: 42}, {Task: "vet", Skipped: true}, {Task: "test", Waited: 5.3}}
-	if got := timer.timed([]event.Result{{Owner: "a", Name: "ok"}})["a/ok"]; !slices.Equal(got, want) {
+	if got := timer.timed([]event.Result{{Owner: "a", Name: "ok"}})["a/ok"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("steps = %+v, want %+v", got, want)
 	}
 }
