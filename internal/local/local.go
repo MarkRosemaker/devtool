@@ -325,12 +325,18 @@ func commitRun(
 		)
 	}
 
+	test, err := hugoTest(r, opts.Tools)
+	if err != nil {
+		return err
+	}
+
 	event.Emit(events, event.Event{Kind: event.RunStart, Repos: []string{r.String()}})
 	defer event.Emit(events, event.Event{Kind: event.RunDone})
 
 	res := (&engine.Runner{Inert: maintain.Inert}).Update(ctx, r,
 		engine.Spec{
 			Coverage: opts.Coverage, CoverageFloor: maintain.CoverageFloor, PublicCoverage: maintain.CoverageFloor,
+			Test: test,
 		},
 		func(*engine.Runner, engine.Repo, engine.Spec) []engine.Task {
 			return tasks(r, opts)
@@ -340,7 +346,10 @@ func commitRun(
 }
 
 // Test runs the repository's tests, records the coverage they report in
-// README/badges.md, and rewrites the README if the badge moved.
+// README/badges.md, and rewrites the README if the badge moved. A Hugo
+// module, theme or site is tested by building its example site, as a
+// maintained run tests one, with the Hugo it pins installed through
+// opts.Tools, and records the share of its templates the build used.
 //
 // Separate from Update because measuring is the expensive half: a rebuild of
 // the generated files should not need the test suite, and a measurement should
@@ -356,13 +365,22 @@ func Test(ctx context.Context, dir string, opts Options, events event.Emitter) e
 		return err
 	}
 
+	test, err := hugoTest(r, opts.Tools)
+	if err != nil {
+		return err
+	}
+
+	if test == nil {
+		test = r.GoTestCover
+	}
+
 	event.Emit(events, event.Event{Kind: event.RunStart, Repos: []string{r.String()}})
 	defer event.Emit(events, event.Event{Kind: event.RunDone})
 
 	event.Emit(events, event.Event{Kind: event.RepoStart, Repo: r.String()})
 	event.Emit(events, event.Event{Kind: event.TaskStart, Repo: r.String(), Task: "test"})
 
-	pct, err := r.GoTestCover(ctx)
+	pct, err := test(ctx)
 	if err != nil {
 		event.Emit(events, event.Event{
 			Kind: event.RepoDone, Repo: r.String(), Err: err.Error(),

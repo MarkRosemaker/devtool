@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/spf13/afero"
 )
 
 // fakeHugo is a machine's tools as far as Hugo goes: what is installed, and
@@ -332,5 +333,63 @@ func TestHugoLint(t *testing.T) {
 
 	if err := HugoLint(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "exampleSite/layouts/partials/site.html:1:") {
 		t.Errorf("err = %v, want one naming exampleSite/layouts/partials/site.html:1", err)
+	}
+}
+
+// TestTestBuildsAHugoSite: devtool test in a Hugo repository builds its
+// example site, as a maintained run tests one, and records the share of the
+// templates it used.
+func TestTestBuildsAHugoSite(t *testing.T) {
+	log := hugoOnPath(t)
+	dir := hugoDir(t, true)
+	ops := &fakeHugo{}
+
+	if err := Test(t.Context(), dir, Options{Holder: "T", Tools: ops}, nopEmitter{}); err != nil {
+		t.Fatal(err)
+	}
+
+	def, found, err := maintain.LoadDefinition(afero.NewBasePathFs(afero.NewOsFs(), dir))
+	if err != nil || !found {
+		t.Fatalf("no definition: %v", err)
+	}
+
+	// The fake reports no template unused.
+	if def.Coverage != 100 {
+		t.Errorf("recorded %v, want 100", def.Coverage)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want the Hugo it pins", ops.installs)
+	}
+
+	if b, err := os.ReadFile(log); err != nil || strings.Count(string(b), "--source") != 2 {
+		t.Errorf("hugo ran %q, %v; want the two builds", b, err)
+	}
+}
+
+// TestACommitRunBuildsAHugoSite: devtool update --commit tests a Hugo
+// repository by building its example site, not with go test, which finds no
+// packages in one.
+func TestACommitRunBuildsAHugoSite(t *testing.T) {
+	log := hugoOnPath(t)
+	dir := hugoDir(t, true)
+
+	remote := t.TempDir()
+	git(t, remote, "init", "-q", "--bare")
+	git(t, dir, "init", "-q")
+	git(t, dir, "config", "user.email", "t@example.com")
+	git(t, dir, "config", "user.name", "T")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-qm", "first")
+	git(t, dir, "remote", "add", "origin", remote)
+	git(t, dir, "push", "-q", "-u", "origin", "HEAD")
+
+	opts := Options{Holder: "T", Commit: true, Private: true, Tools: &fakeHugo{}}
+	if err := Update(t.Context(), dir, opts, nopEmitter{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if b, err := os.ReadFile(log); err != nil || !strings.Contains(string(b), "--source") {
+		t.Errorf("hugo ran %q, %v; want the example site built", b, err)
 	}
 }

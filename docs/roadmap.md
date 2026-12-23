@@ -121,11 +121,6 @@ is a script Windows does not run by its first line, so a symlink in GOBIN
 cannot stand in for either: each needs a shim of its own.
 
 
-## Hugo in local runs
-
-`devtool test` and `devtool update --commit` test with the Go tests whatever
-the kind, so in a Hugo checkout they fail: `go test` finds no packages. They
-want the build `devtool hugo test` runs, recording what it measured.
 
 ## README/examples.md written from source
 
