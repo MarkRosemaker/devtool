@@ -100,6 +100,14 @@ type readmeData struct {
 	Logo    *readmeLogo
 	Tagline string
 
+	// Hugo is whether the repository is a Hugo module or theme, which has no
+	// Go package for pkg.go.dev to document.
+	Hugo bool
+
+	// Reference is where a Hugo module's or theme's template reference is,
+	// for the badge row and the footer to link, or empty where it has none.
+	Reference string
+
 	// Docs are the conventional documents this repository actually has, for
 	// the footer to link. Unlike everything else in the footer these are
 	// written whether or not the repository is private: a relative link to
@@ -257,6 +265,10 @@ func readmeTitle(repo string, def Definition, api *freepublicapis.API) string {
 // of it.
 func (d readmeData) CoverageColor() string { return badgeColor(d.Coverage) }
 
+// GoReference is whether pkg.go.dev documents the repository: a public one
+// that is no Hugo module or theme.
+func (d readmeData) GoReference() bool { return !d.Private && !d.Hugo }
+
 // HealthColor is the shields.io colour for the API's health, on the same
 // scale as coverage.
 func (d readmeData) HealthColor() string { return badgeColor(d.API.Health) }
@@ -343,7 +355,9 @@ func (d *readmeData) bodyByFragment() map[string]*string {
 //     not show in a recognisable way is guessed at from the repository root
 //     (see [inferLogo]). The split is approximate by design — it gets human
 //     review either way — and falls back to README/legacy.md if nothing in
-//     the file could be recognised.
+//     the file could be recognised. A README holding only what the template
+//     writes itself, such as a title, has nothing to adopt, and is written
+//     over as the next case.
 //   - Otherwise, README.md is written from scratch: with no fragments at
 //     all, that means the stamp and, for a public repository, the badge row
 //     and generated footer.
@@ -446,10 +460,6 @@ func adoptExistingReadme(fs afero.Fs, name string) (readmeAdoption, error) {
 		return readmeAbsent, nil
 	}
 
-	if err := fs.MkdirAll(readmeDir, 0o755); err != nil {
-		return 0, fmt.Errorf("creating %s: %w", readmeDir, err)
-	}
-
 	// A README that shows its logo some way this cannot recognise still
 	// leaves the image itself lying in the repository, so look for one —
 	// inference happens here, at adoption, rather than at every render:
@@ -463,6 +473,15 @@ func adoptExistingReadme(fs afero.Fs, name string) (readmeAdoption, error) {
 	fragments, err := splitLegacyReadme(existing, logo)
 	if err != nil {
 		return 0, err
+	}
+
+	// A README of nothing but what the template writes itself, such as a title, leaves nothing to keep.
+	if len(fragments) == 0 && strings.TrimSpace(string(extractIdentity(existing, &readmeMeta{}))) == "" {
+		return readmeAbsent, nil
+	}
+
+	if err := fs.MkdirAll(readmeDir, 0o755); err != nil {
+		return 0, fmt.Errorf("creating %s: %w", readmeDir, err)
 	}
 
 	if len(fragments) == 0 {
@@ -721,13 +740,17 @@ func extractIdentity(description []byte, meta *readmeMeta) []byte {
 		description = legacyLogo.ReplaceAll(description, nil)
 	}
 
-	var kept []string
+	var (
+		kept  []string
+		title bool
+	)
 
 	for line := range strings.SplitSeq(string(description), "\n") {
 		trimmed := strings.TrimSpace(line)
 
-		// The template writes the title itself.
-		if strings.HasPrefix(trimmed, "# ") {
+		// The template writes the title itself; a later "# " heading is the author's.
+		if !title && strings.HasPrefix(trimmed, "# ") {
+			title = true
 			continue
 		}
 
@@ -840,6 +863,15 @@ func collectReadmeData(fs afero.Fs, owner, name string, private bool, coverage f
 	}
 
 	data.Title = readmeTitle(name, def, data.API)
+	data.Hugo = def.Kind == KindHugo
+
+	if data.Hugo {
+		if ok, err := afero.Exists(fs, referencePath); err != nil {
+			return readmeData{}, err
+		} else if ok {
+			data.Reference = referencePath
+		}
+	}
 
 	docs, err := readConventionalDocs(fs)
 	if err != nil {
