@@ -106,9 +106,9 @@ type gitHub struct {
 	github *github.Client
 }
 
-// open opens a repository, cloning it where there is no clone yet, with main
-// as its default branch where GitHub had another, see [defaultBranch], and
-// the merge policy of [settings].
+// open opens a repository, cloning it where there is no clone yet or the one
+// there is broken, see [removeBroken], with main as its default branch where
+// GitHub had another, see [defaultBranch], and the merge policy of [settings].
 func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, error) {
 	// First, as it creates the repository on GitHub where there is none.
 	repo, err := g.NewRepository(ctx, owner, name)
@@ -121,7 +121,17 @@ func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, e
 		return nil, fmt.Errorf("listing %s's branches on GitHub: %w", repo, err)
 	}
 
-	reclone, err := mainAsDefault(ctx, filepath.Join(g.base, owner, name), head, branches,
+	path := filepath.Join(g.base, owner, name)
+
+	if broken, err := removeBroken(ctx, path, branches); err != nil {
+		return nil, fmt.Errorf("%s: %w", repo, err)
+	} else if broken {
+		if repo, err = g.NewRepository(ctx, owner, name); err != nil {
+			return nil, err
+		}
+	}
+
+	reclone, err := mainAsDefault(ctx, path, head, branches,
 		func(branch string) error {
 			return repo.Edit(ctx, &github.Repository{DefaultBranch: new(branch)})
 		})

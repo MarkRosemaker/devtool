@@ -703,6 +703,14 @@ the portfolio's list where it has none. They are read from the worktree as
 the repository's maintenance begins, and the engine pushes them to GitHub
 ahead of any task.
 
+A clone the run cannot work in is removed as the repository is opened, and
+cloned afresh (`internal/run/broken_clone.go`). That's a clone whose `HEAD` does
+not resolve, or whose `HEAD` commit or a tree under it is missing, as an
+interrupted pull, a disk that filled or a clone removed under a run leaves
+it. Only trees are read, not blobs, so the check takes well under two seconds
+even on a repository with a large `vendor/`. A repository with no branch on
+GitHub has no `HEAD` to read yet, and its clone is kept.
+
 The default branch is set too, as a repository is opened
 (`internal/run/default_branch.go`). The first branch pushed to an empty
 repository becomes its default, so a session that pushes its own branch
