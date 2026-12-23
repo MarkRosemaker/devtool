@@ -53,7 +53,7 @@ const shell = path.join(root, 'vendor', 'github.com', 'MarkRosemaker', 'webapp',
 // shared are the library's scripts a page gets, in the order its shell.go adds
 // them. The socket's is without its client, which app.say stands in for, and
 // server.js finds the server awake: /health answers.
-const shared = ['notify.js', 'server.js', 'socket.js', 'toasts.js'].filter((name) => fs.existsSync(path.join(shell, name)));
+const shared = ['notify.js', 'server.js', 'socket.js', 'toasts.js', 'actions.js'].filter((name) => fs.existsSync(path.join(shell, name)));
 
 // page is index.html with the shared scripts before </head>, as the library serves it.
 function page(html) {
