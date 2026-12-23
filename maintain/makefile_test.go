@@ -886,6 +886,21 @@ func TestGenerateMakefileWebapp(t *testing.T) {
 		})
 	})
 
+	t.Run("one that runs in the cloud, as auth says, runs without loggo", func(t *testing.T) {
+		fs := webapp(t)
+		writeFile(t, fs, DefinitionPath, `{"kind": "webapp", "webapp": {"port": 8080, "auth": true}}`)
+
+		got := generateAndRead(t, fs)
+
+		checkOrder(t, got, []string{"run: build", "\t\"$(BINARY)\" $(ARGS)\n"})
+
+		for _, unwanted := range []string{"loggo", "follow"} {
+			if strings.Contains(got, unwanted) {
+				t.Errorf("want no %q in the Makefile of an app that runs in the cloud:\n%s", unwanted, got)
+			}
+		}
+	})
+
 	t.Run("a command's root main package is not built", func(t *testing.T) {
 		fs := afero.NewMemMapFs()
 		writeFile(t, fs, DefinitionPath, `{"kind": "cli"}`)

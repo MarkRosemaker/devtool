@@ -221,6 +221,10 @@ skips, through `apitest.Recording` of `go-api-libs/api`, so a key that is set
 is never spent on a recording nobody asked for. Run by itself, it sends only
 the calls `api/interactions.json` has no recording of yet.
 
+A web app's `make run` shows its log in loggo where the app runs locally. One
+that runs in the cloud, as `auth` says, starts by itself, and its Makefile does
+not mention loggo.
+
 A web app's Makefile builds its root `main` package as `bin/<repo>`, and
 `make ready` runs its smoke test, which every web app has. `SmokeTask`
 (`maintain/smoke.go`) runs before the Makefile and handles four files:
