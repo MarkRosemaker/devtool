@@ -143,7 +143,15 @@ a build failure of its own, from `issue_site.md.tmpl`: the repository's
 files and the calls Hugo deprecated that its `WARN` and `ERROR` lines name,
 the lines themselves, what the repairs left where the run tried them, and
 `devtool hugo test` to build it again. Its marker leaves out the directory
-the run copied the repository to, which differs every run. Any other failure is filed from
+the run copied the repository to, which differs every run. Pages that differ
+from their golden output, a `hugorepo.GoldenError`, are filed from
+`issue_golden.md.tmpl`, titled `Golden output differs on main` or `after`
+the task, with the pages, each one's first differing line, and how to see
+the whole difference: `make deps` where the dependency update changed them,
+then `make golden` and `git diff`. It says to commit the new golden output
+where the change is meant, and to fix the cause where it is not. Its
+marker is the task and the pages, so lines that change again refresh the
+same issue. Any other failure is filed from
 `issue_failure.md.tmpl` with the whole error, shortened the same way. A run stops at its first failure, so a repository
 has one such issue at most, refreshed with whatever failed last. Every such issue carries the label
 `devtool`, and one of `coverage`, `failing on main`, `dependency update breaks
@@ -154,8 +162,9 @@ issue with it refreshes that issue rather than filing another. A run that
 finds the problem gone closes the issue with a comment: a build or tests a
 task's change broke, once the change goes in (a run that succeeds, or fails
 only on coverage, which is measured after the tests), a build that failed on
-main once it builds, coverage once it is back at its floor, and any other
-failure once a run succeeds. Tests failing
+main once it builds, golden output main differed from once it matches, since
+the golden build is the same every time, coverage once it is back at its
+floor, and any other failure once a run succeeds. Tests failing
 on main are left for a person to close, since one run passing does not show
 that a test failing now and then is fixed. Each issue filed or closed
 is told to the stream as `issue_filed` or `issue_closed`, for patchpal to link. `GITHUB_TOKEN`
@@ -958,8 +967,8 @@ What differs from Go:
   to it as they do to Go's. It also builds the example site unminified and
   each golden test in `testdata/*.txtar`, and fails, as a
   `hugorepo.GoldenError` naming each page and its first differing line,
-  where a page differs from its golden output. The run's issue carries that
-  error whole.
+  where a page differs from its golden output. The run files that as an
+  issue of its own, from `issue_golden.md.tmpl`.
 - **Order.** `Dependencies` is go.mod's requires and then the modules the
   configuration imports and go.mod lacks, since Hugo builds with the
   configuration.

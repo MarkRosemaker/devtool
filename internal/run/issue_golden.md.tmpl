@@ -1,0 +1,89 @@
+<!-- {{ .Marker }} -->
+A maintained run of devtool found pages of this repository differing from
+their golden output
+{{- if .Task }} after its task **{{ .Task }}** changed the repository. The
+change was not committed, and the run discarded it: `main` is as it was, and
+the work is to decide whether the pages are meant to change.
+{{- else }} on `main`, before the run changed anything: a change reached
+`main` without the golden output it renders.
+{{- end }}
+
+## What differs
+
+{{ range .Failing }}- `{{ . }}`
+{{ end }}
+The test builds the example site, and each golden test in `testdata/`,
+unminified, and compares every page with its golden output: the example
+site's in `exampleSite/golden/`, a golden test's in its archive. These are
+the pages that differ, each with the first line where it does:
+
+```text
+{{ .Output }}
+```
+{{- if .Unrepaired }}
+
+## What the repairs left
+
+The run tried its repairs first, `hugo fix`, the Sass migration and the
+dependency update. They did not cure this, so it discarded them:
+
+```text
+{{ .Unrepaired }}
+```
+{{- end }}
+
+## Reviewing it
+
+- **Commit:** [`{{ .ShortCommit }}`](https://github.com/{{ .Owner }}/{{ .Name }}/commit/{{ .Commit }}), `main` as the run found it.
+- **Every change, in full:** on a branch from that commit,
+{{- if eq .Task "update dependencies" }} run `make deps`, which
+  makes the update the run made, then
+{{- else if .Task }} make the change below, then
+{{- end }} run `make golden`, which writes what
+  the pages render now as their golden output, and `git diff` shows each
+  page's change.
+- **Meant**, such as
+{{- if eq .Task "update dependencies" }} a module's new release changing its markup on purpose
+{{- else }} a template changed on purpose
+{{- end }}:
+  commit the golden output `make golden` wrote
+{{- if eq .Task "update dependencies" }}, with the update,{{ end }} in a pull
+  request that says why the pages changed.
+- **Not meant:** fix the cause
+{{- if eq .Task "update dependencies" }}, in the module whose update changed
+  them,{{ end }} and leave the golden output as it is.
+- Do not run `make golden` to make the test pass without reading the
+  difference: the golden output is what the pages are meant to be.
+{{- if .Task }}
+
+## The change that changed them
+
+The task **{{ .Task }}** made this change, which the run tested before
+committing it:
+
+```text
+{{ .Changes }}
+```
+{{- end }}
+{{- if .Unpushed }}
+
+The run committed {{ range $i, $c := .Unpushed }}{{ if $i }}, {{ end }}**{{ $c }}**{{ end }}, but pushed
+nothing, because the test failed. The next run makes those commits again.
+{{- end }}
+
+## Resolving it
+
+- `AGENTS.md`, at the repository root, says how to work here. `make ready`
+  passes before every commit.
+- Open a pull request that says `Fixes` and this issue's number, so that
+  merging it closes this issue. Otherwise devtool closes it, with a comment,
+{{- if .Task }}
+  on the first run whose change goes in with the test passing.
+{{- else }}
+  on the first run that finds `main` rendering its golden output.
+{{- end }}
+- devtool files no second issue for these pages while this one is open: it
+  finds this one by the comment at the top, and brings it up to date each
+  time they differ again. Leave that comment as it is.
+
+Last seen by devtool {{ .Version }} at {{ .Time }}.

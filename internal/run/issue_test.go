@@ -15,6 +15,7 @@ import (
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/ghrepo"
+	"github.com/MarkRosemaker/hugorepo"
 	"github.com/google/go-github/v80/github"
 )
 
@@ -628,5 +629,156 @@ func TestASiteBuildsMarkerIgnoresWhereItWasBuilt(t *testing.T) {
 		if markers[0] != markers[1] {
 			t.Errorf("markers = %v, want one", markers)
 		}
+	}
+}
+
+// pagesDiffer is pages of the example site and of a golden test differing
+// from their golden output, the first page's golden line holding line.
+func pagesDiffer(line string) error {
+	return hugorepo.GoldenError{Diffs: []string{
+		`exampleSite/golden/index.html: line 17 is "<p>` + line + `</p>", the build wrote "<p>changed</p>"`,
+		"exampleSite/golden/docs/index.html: no longer built",
+		`testdata/callout.txtar: golden/index.html: line 3 is "<div>", the build wrote "<section>"`,
+		"testdata/callout.txtar: golden/about/index.html: built, but not in the golden output",
+	}}
+}
+
+// differingPages is what an issue about pagesDiffer names.
+const differingPages = "index.html, docs/index.html, testdata/callout.txtar"
+
+// Pages that differ from their golden output are filed as an issue of their
+// own: the pages, each one's first differing line, what the repairs left
+// where the run tried them, how to see the whole difference, and when to
+// write the golden output rather than fix the cause.
+func TestGoldenOutputThatDiffersIsFiledWithItsPages(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		err          error
+		label        label
+		title        string
+		want, unwant []string
+	}{
+		{
+			name: "on main, unrepaired",
+			err: fmt.Errorf("testing before any changes: %w\n\n%w",
+				pagesDiffer("a"), fmt.Errorf("after update dependencies, still failing: %w", pagesDiffer("b"))),
+			label: failingOnMain,
+			title: goldenDiffersOnMain + ": " + differingPages,
+			want: []string{
+				"differing from\ntheir golden output on `main`",
+				"- `index.html`\n- `docs/index.html`\n- `testdata/callout.txtar`\n",
+				`exampleSite/golden/index.html: line 17 is "<p>a</p>", the build wrote "<p>changed</p>"`,
+				"## What the repairs left", "after update dependencies, still failing",
+				"on a branch from that commit, run `make golden`", "such as a template changed on purpose:",
+				"on the first run that finds `main` rendering its golden output",
+			},
+			unwant: []string{"make deps", "## The change that changed them", "-shuffle", "devtool hugo test"},
+		},
+		{
+			name:   "on main, with nothing to repair",
+			err:    fmt.Errorf("testing before any changes: %w", pagesDiffer("a")),
+			label:  failingOnMain,
+			title:  goldenDiffersOnMain + ": " + differingPages,
+			unwant: []string{"## What the repairs left"},
+		},
+		{
+			name:  "after a dependency update",
+			err:   fmt.Errorf("%s%schanged: go.mod\n%w", updateDependencies, failedAfterChanges, pagesDiffer("a")),
+			label: depsBreakTests,
+			title: `Golden output differs after "update dependencies": ` + differingPages,
+			want: []string{
+				"run `make deps`, which\n  makes the update the run made, then run `make golden`",
+				"such as a module's new release changing its markup on purpose:",
+				"`make golden` wrote, with the update, in a pull", "in the module whose update changed",
+				"## The change that changed them", "changed: go.mod", "whose change goes in with the test passing",
+			},
+			unwant: []string{"## What the repairs left"},
+		},
+		{
+			name:   "after a devtool task",
+			err:    fmt.Errorf("%s%schanged: hugo.yaml\n%w", "devtool update", failedAfterChanges, pagesDiffer("a")),
+			label:  toolBreaksTests,
+			title:  `Golden output differs after "devtool update": ` + differingPages,
+			want:   []string{"make the change below, then run `make golden`", "changed: hugo.yaml"},
+			unwant: []string{"make deps", "with the update,"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, ok, err := reportOf(event.Result{Err: tc.err}, engine.Spec{}, facts{Owner: "alice", Name: "site"})
+			if err != nil || !ok {
+				t.Fatalf("reportOf = %v, %v", ok, err)
+			}
+
+			if r.label != tc.label || r.title != tc.title {
+				t.Errorf("filed %q as %q, want %q as %q", r.title, r.label.name, tc.title, tc.label.name)
+			}
+
+			for _, want := range tc.want {
+				if !strings.Contains(r.body, want) {
+					t.Errorf("the issue lacks %q:\n%s", want, r.body)
+				}
+			}
+
+			for _, unwant := range tc.unwant {
+				if strings.Contains(r.body, unwant) {
+					t.Errorf("the issue has %q:\n%s", unwant, r.body)
+				}
+			}
+		})
+	}
+}
+
+// The same pages differing is the same issue, whatever their lines say, and
+// other pages differing is another.
+func TestTheGoldenMarkerFollowsThePages(t *testing.T) {
+	marker := func(err error) string {
+		t.Helper()
+
+		f, ok := parseTestFailure(fmt.Errorf("testing before any changes: %w", err))
+		if !ok {
+			t.Fatal("pages that differ from their golden output were not read as a failing test")
+		}
+
+		return f.marker()
+	}
+
+	if a, b := marker(pagesDiffer("a")), marker(pagesDiffer("b")); a != b {
+		t.Errorf("the same pages have the markers %q and %q", a, b)
+	}
+
+	other := hugorepo.GoldenError{Diffs: []string{"exampleSite/golden/index.html: no longer built"}}
+	if marker(pagesDiffer("a")) == marker(other) {
+		t.Error("other pages have the same marker")
+	}
+}
+
+// Golden output is built to be the same every time, so pages that differed
+// on main differ every run until they are fixed, as a build failing does, and
+// the first run that finds them matching closes the issue, with a comment.
+func TestGoldenOutputOnMainIsClosedOnceItMatches(t *testing.T) {
+	svc, src, rec := appWithEvents(t, "")
+
+	for _, differs := range []bool{true, false} {
+		if differs {
+			src.coverErrs["alice/app"] = []error{pagesDiffer("a")}
+		}
+
+		if err := svc.Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const url = "https://github.com/alice/app/issues/1"
+
+	want := []string{
+		"issue_filed " + url + ": " + goldenDiffersOnMain + ": " + differingPages,
+		"issue_closed " + url + ": " + goldenDiffersOnMain + ": " + differingPages,
+	}
+	if got := issueEvents(rec); !slices.Equal(got, want) {
+		t.Errorf("events = %q\nwant %q", got, want)
+	}
+
+	if comment := src.comments[url]; !strings.Contains(comment, "Fixed: devtool v1.0.0 found that `main` renders its golden output at") {
+		t.Errorf("closed with %q", comment)
 	}
 }
