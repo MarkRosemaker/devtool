@@ -1,6 +1,6 @@
 {
-	"coverage": 82,
-	"devtoolVersion": "v0.0.0-20261223005403-6df2c8965cac",
+	"coverage": 82.2,
+	"devtoolVersion": "v0.0.0-20261223173515-741b025660ec",
 	"kind": "cli",
 	"tools": {
 		"golangci-lint": "v2.16.0",
