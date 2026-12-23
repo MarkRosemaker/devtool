@@ -45,10 +45,13 @@ catastrophic for the one somebody is working in.
 
 **`internal/run`** is the list. It pulls the repository holding
 `config.json` before reading it, since the list is not on itself and nothing
-else would, then opens every repository named in it, reads each `go.mod`, and a Hugo
-repository's configured imports, to work out which of them depend on which
-others, orders them with the engine's dependency graph, and maintains them as
-parallel as that order allows. A required repository of an owner in
+else would, then opens every repository named in it, eight at a time since
+opening is mostly waiting on GitHub. Opening pulls each, so the engine does
+not pull it again (`Spec.Pulled`) unless that pull failed. It reads each
+`go.mod`, and a Hugo repository's configured imports, to work out which of
+them depend on which others, orders them with the engine's dependency graph,
+and maintains them as parallel as that order allows. Progress through the
+opening is reported in the list's order, naming the repository waited on. A required repository of an owner in
 `config.json` that is not in it is a gap, reported as an `unmaintained` event
 on every run. It reaches GitHub only through `repoSource`, which opens a
 repository and lists an owner's, so its tests stand in local repositories for
@@ -65,7 +68,8 @@ step's `parts` are timed the same way: updating the tools or the
 dependencies tells apart getting them, tidying, vendoring, generating and
 settling the modules after it (`tasks.go`). The next run sends them on
 `run_start` as `expected`, for patchpal to estimate progress by what each
-repository cost last time.
+repository cost last time. A run over every repository also records how
+long opening them took, as `opening`.
 
 A run that got through a Go repository also records in `last_run.json`
 where it left it (`clean`): the commit, and the Go that `go version`

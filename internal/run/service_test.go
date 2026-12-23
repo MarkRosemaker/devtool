@@ -44,6 +44,7 @@ type fakeSource struct {
 	tasks       map[string]func(r *fakeRepo) []engine.Task
 	opened      map[string]*fakeRepo
 	onPull      map[string]func()
+	pullErr     map[string]error // the first pull's, once
 	ran         []string
 }
 
@@ -69,6 +70,7 @@ func newFakeSource(t *testing.T) *fakeSource {
 		tasks:       map[string]func(r *fakeRepo) []engine.Task{},
 		opened:      map[string]*fakeRepo{},
 		onPull:      map[string]func(){},
+		pullErr:     map[string]error{},
 	}
 }
 
@@ -156,19 +158,26 @@ type fakeRepo struct {
 
 	mu          sync.Mutex
 	pushes      int
+	pulls       int
 	description string
 }
 
 func (r *fakeRepo) Pull(context.Context) error {
+	r.mu.Lock()
+	r.pulls++
+	r.mu.Unlock()
+
 	r.src.mu.Lock()
 	pull := r.src.onPull[r.key]
+	err := r.src.pullErr[r.key]
+	delete(r.src.pullErr, r.key)
 	r.src.mu.Unlock()
 
 	if pull != nil {
 		pull()
 	}
 
-	return nil
+	return err
 }
 
 func (r *fakeRepo) Push(context.Context) error {
@@ -523,6 +532,13 @@ func TestRunMaintainsThePortfolio(t *testing.T) {
 
 	if want := []string{"alice/app", "alice/lib", "acme/tool"}; !slices.Equal(opening, want) {
 		t.Errorf("opened %v, want %v", opening, want)
+	}
+
+	// Opening pulled each, so maintaining it does not pull again.
+	for _, key := range []string{"alice/app", "alice/lib", "acme/tool"} {
+		if n := src.repo(key).pulls; n != 1 {
+			t.Errorf("%s pulled %d times, want once", key, n)
+		}
 	}
 
 	if gaps := rec.of(event.Unmaintained); len(gaps) != 1 ||
@@ -927,4 +943,31 @@ func (r *recorder) timedBefore(run int) []event.StepTime {
 	}
 
 	return steps
+}
+
+// A repository opening could not pull is pulled when it is maintained, and
+// last_run.json records how long opening them all took.
+func TestRunPullsWhatOpeningCouldNot(t *testing.T) {
+	svc, src, _ := portfolio(t, `{"alice": {"repositories": {"app": {}}}}`)
+	src.add("alice", "app", map[string]string{"go.mod": goMod("github.com/alice/app")})
+
+	src.pullErr["alice/app"] = errors.New("connection reset")
+	src.onPull["alice/app"] = func() { time.Sleep(200 * time.Millisecond) }
+
+	if err := svc.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if n := src.repo("alice/app").pulls; n != 2 {
+		t.Errorf("pulled %d times, want again after the failed one", n)
+	}
+
+	state, err := config.LoadState(svc.cfg.StatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if state.Opening < 0.2 {
+		t.Errorf("opening took %g seconds, want at least the pull's 0.2", state.Opening)
+	}
 }

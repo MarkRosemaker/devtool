@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
+	"math"
 	"time"
 
 	"github.com/MarkRosemaker/devtool-engine/event"
@@ -23,6 +24,10 @@ type State struct {
 	// that also succeeded is not.
 	HadError bool `json:"hadError,omitzero"`
 
+	// Opening is how many seconds the last run over every repository took to
+	// open them all, before it could start maintaining any.
+	Opening float64 `json:"opening,omitzero"`
+
 	// Steps is how long each repository's steps took the last time a run got
 	// through it, by "owner/name", for the next run to estimate progress by.
 	Steps map[string][]event.StepTime `json:"steps,omitempty"`
@@ -41,10 +46,12 @@ type Clean struct {
 }
 
 // Outcome is what a run learned of the repositories it maintained: how long
-// their steps took, and where each was left clean, nil for one that was not.
+// opening them took, how long their steps took, and where each was left
+// clean, nil for one that was not.
 type Outcome struct {
-	Steps map[string][]event.StepTime
-	Clean map[string]*Clean
+	Opening time.Duration
+	Steps   map[string][]event.StepTime
+	Clean   map[string]*Clean
 }
 
 // LoadState reads the last run's outcome.
@@ -71,6 +78,7 @@ func SaveState(path string, previous *State, results []event.Result, out Outcome
 	return jsonutil.WriteFile(path, State{
 		Time:     time.Now(),
 		HadError: anyFailed(results),
+		Opening:  math.Round(out.Opening.Seconds()*10) / 10,
 		Steps:    previous.withSteps(out.Steps),
 		Clean:    previous.withClean(out.Clean),
 	})

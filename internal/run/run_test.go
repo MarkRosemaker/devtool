@@ -1,9 +1,12 @@
 package run
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -223,16 +226,15 @@ func TestDependReportsWhatTheRunLeavesOut(t *testing.T) {
 
 	s := &Service{events: event.EmitterFunc(func(ev event.Event) { got = append(got, ev) })}
 
-	u := &unit{owner: "MarkRosemaker", name: "app"}
 	deps := map[string][]string{}
-	requires := []*modfile.Require{
+	u := &unit{owner: "MarkRosemaker", name: "app", requires: []*modfile.Require{
 		{Mod: module.Version{Path: "github.com/MarkRosemaker/lib"}},
 		{Mod: module.Version{Path: "github.com/MarkRosemaker/gone/v2"}},
 		{Mod: module.Version{Path: "github.com/markrosemaker/app/sub"}},
 		{Mod: module.Version{Path: "github.com/spf13/afero"}},
-	}
+	}}
 
-	s.depend(u, requires, []string{"MarkRosemaker/lib"}, deps)
+	s.depend(u, []string{"MarkRosemaker/lib"}, deps)
 
 	if want := []string{"MarkRosemaker/lib"}; !slices.Equal(deps[u.key()], want) {
 		t.Errorf("deps = %v, want %v", deps[u.key()], want)
@@ -316,5 +318,62 @@ func TestRecordReviewed(t *testing.T) {
 				t.Errorf("recorded %v, want %v", cfg.Reviewed, tc.want)
 			}
 		})
+	}
+}
+
+// gatedSource opens a repository only once as many are being opened as the
+// run opens at once, and fails it then: what it tells is how many it opened
+// together.
+type gatedSource struct {
+	mu      sync.Mutex
+	opening int
+	most    int
+	all     chan struct{}
+}
+
+func (g *gatedSource) open(ctx context.Context, owner, name string) (maintainedRepo, error) {
+	g.mu.Lock()
+	g.opening++
+	g.most = max(g.most, g.opening)
+
+	if g.opening == openers {
+		close(g.all)
+	}
+	g.mu.Unlock()
+
+	select {
+	case <-g.all:
+	case <-time.After(time.Second):
+	}
+
+	g.mu.Lock()
+	g.opening--
+	g.mu.Unlock()
+
+	return nil, errors.New("gone")
+}
+
+func (*gatedSource) prefetch(context.Context, string, bool) error { return nil }
+
+// Repositories are opened several at a time, and each is reported once it is.
+func TestOpeningIsInParallel(t *testing.T) {
+	src := &gatedSource{all: make(chan struct{})}
+	s := &Service{repos: src}
+
+	units := make([]*unit, 3*openers)
+	for i := range units {
+		units[i] = &unit{owner: "alice", name: strconv.Itoa(i)}
+	}
+
+	for i, opened := range s.openAll(t.Context(), units) {
+		<-opened
+
+		if units[i].err == nil {
+			t.Errorf("%s: no failure to open recorded", units[i].key())
+		}
+	}
+
+	if src.most != openers {
+		t.Errorf("opened %d at once, want %d", src.most, openers)
 	}
 }
