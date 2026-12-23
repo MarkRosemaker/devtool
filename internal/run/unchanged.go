@@ -3,6 +3,9 @@ package run
 import (
 	"bytes"
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"maps"
 	"path"
 	"slices"
@@ -50,6 +53,29 @@ func withUnchanged(spec engine.Spec, repo engine.Repo, clean config.Clean) engin
 // same toolchain, and a difference of nothing but [ignorable] files. Anything
 // it cannot tell is a change.
 func unchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) bool {
+	_, err := repo.Fs().Stat("vendor/modules.txt")
+	vendored := err == nil
+
+	return changedOnly(ctx, repo, clean, func(p string) bool {
+		return ignorable(ctx, repo, clean.Commit, p, vendored)
+	})
+}
+
+// lintUnchangedSince reports that nothing since clean could change what the
+// linter finds: the same toolchain, linter pin and configuration, and no
+// hand-written Go code changed. The linter reports nothing in generated code,
+// so a regenerated library, its vendored dependencies and the versions in its
+// go.mod are left to the next change to hand-written code to lint over.
+func lintUnchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) bool {
+	return changedOnly(ctx, repo, clean, func(p string) bool {
+		return lintIgnorable(ctx, repo, clean.Commit, p)
+	})
+}
+
+// changedOnly reports that the toolchain is clean's and that every path changed
+// since clean, committed or not, is one ignore lets pass. Anything it cannot
+// tell is a change.
+func changedOnly(ctx context.Context, repo engine.Repo, clean config.Clean, ignore func(p string) bool) bool {
 	if clean.Commit == "" {
 		return false
 	}
@@ -70,16 +96,56 @@ func unchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) b
 		return false
 	}
 
-	_, err = repo.Fs().Stat("vendor/modules.txt")
-	vendored := err == nil
-
 	for p := range strings.Lines(string(out) + string(untracked)) {
-		if p = strings.TrimSpace(p); p != "" && !ignorable(ctx, repo, clean.Commit, p, vendored) {
+		if p = strings.TrimSpace(p); p != "" && !ignore(p) {
 			return false
 		}
 	}
 
 	return true
+}
+
+// lintIgnorable reports that a change to p since commit cannot change what the
+// linter finds: anything but the linter's configuration and pin, the
+// language go.mod asks for, and Go code by hand outside vendor/.
+func lintIgnorable(ctx context.Context, repo engine.Repo, commit, p string) bool {
+	switch {
+	case p == ".golangci.yaml":
+		return false
+	case p == maintain.DefinitionPath:
+		return compare(ctx, repo, commit, p, samePins)
+	case p == "go.mod":
+		return compare(ctx, repo, commit, p, onlyVersionsMoved)
+	case strings.HasPrefix(p, "vendor/"):
+		return true
+	case path.Ext(p) == ".go":
+		return generated(ctx, repo, commit, p)
+	default:
+		return true
+	}
+}
+
+// generated reports that the Go file p is generated code, as it was at commit
+// and as it is now, wherever it exists.
+func generated(ctx context.Context, repo engine.Repo, commit, p string) bool {
+	var versions [][]byte
+
+	if before, err := repo.ExecCommand(ctx, "git", "show", commit+":"+p); err == nil {
+		versions = append(versions, before)
+	}
+
+	if after, err := afero.ReadFile(repo.Fs(), p); err == nil {
+		versions = append(versions, after)
+	}
+
+	for _, src := range versions {
+		f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.PackageClauseOnly|parser.ParseComments)
+		if err != nil || !ast.IsGenerated(f) {
+			return false
+		}
+	}
+
+	return len(versions) > 0
 }
 
 // ignorable reports that a change to p since commit cannot change what the

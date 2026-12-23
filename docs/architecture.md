@@ -60,9 +60,12 @@ another counted as part of it (`steps.go`), and records them in
 repository it got through: one that failed part of the way keeps the last
 timing. A step's `seconds` are its work: what it spent waiting for the
 linter's lock or a test slot, which the engine reports on `task_done`, is
-recorded apart as `waited`, and a step that did not run as `skipped`. The
-next run sends them on `run_start` as `expected`, for patchpal to estimate
-progress by what each repository cost last time.
+recorded apart as `waited`, and a step that did not run as `skipped`. A
+step's `parts` are timed the same way: updating the tools or the
+dependencies tells apart getting them, tidying, vendoring, generating and
+settling the modules after it (`tasks.go`). The next run sends them on
+`run_start` as `expected`, for patchpal to estimate progress by what each
+repository cost last time.
 
 A run that got through a Go repository also records in `last_run.json`
 where it left it (`clean`): the commit, and the Go that `go version`
@@ -86,6 +89,13 @@ after it runs as usual. What does not matter:
 Anything else does, the linter's configuration included, as does a commit
 git cannot find or another Go. A run that does not get through a
 repository forgets where the last one left it.
+
+The lint fix brings a check of its own (`lintUnchangedSince`), since the
+linter reports nothing in generated code: it is skipped too where only
+generated Go files (those headed "Code generated … DO NOT EDIT"), vendored
+code, versions in go.mod or files that are not Go changed. A regenerated
+library, the most common change in a run, is then not linted over. What its
+new API means for the code by hand is linted the next time that code changes.
 
 What a run starts reads its owners' private modules with the run's token
 (`auth.go`). Once `config.json` is read, the run adds `github.com/<owner>`,

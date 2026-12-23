@@ -3,6 +3,7 @@ package run
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/devtool/internal/config"
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/google/go-github/v80/github"
@@ -156,7 +158,7 @@ func TestUpdateDependenciesGenerates(t *testing.T) {
 		"gen.txt": "package a\n\nconst B = 1\n",
 	})
 
-	if err := repo.updated(engine.Spec{}, repo.UpdateDependencies)(t.Context()); err != nil {
+	if err := repo.updated(engine.Spec{}, part{"update", repo.UpdateDependencies})(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -174,7 +176,7 @@ func TestUpdateToolsGenerates(t *testing.T) {
 		"gen.txt": "package a\n\nconst B = 1\n",
 	})
 
-	if err := repo.updated(engine.Spec{}, repo.UpdateTools)(t.Context()); err != nil {
+	if err := repo.updated(engine.Spec{}, part{"update", repo.UpdateTools})(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -189,8 +191,12 @@ func TestThePureTasks(t *testing.T) {
 
 	var pure []string
 
-	for _, task := range tasks(&engine.Runner{}, repo, engine.Spec{}, "v1.0.0") {
+	for _, task := range tasks(&engine.Runner{}, repo, engine.Spec{}, "v1.0.0", config.Clean{}) {
 		if task.Pure {
+			if task.Name == "golang-ci lint fix" && (task.Unchanged == nil || task.Unchanged(t.Context())) {
+				t.Error("the lint fix brings no check of its own, or skips without a clean run to go by")
+			}
+
 			pure = append(pure, task.Name)
 		}
 	}
@@ -209,11 +215,29 @@ func TestUpdateThatMovedNothingDoesNotGenerate(t *testing.T) {
 	})
 
 	unchanged := engine.Spec{Unchanged: func(context.Context) bool { return true }}
-	if err := repo.updated(unchanged, func(context.Context) error { return nil })(t.Context()); err != nil {
+	if err := repo.updated(unchanged, part{"update", func(context.Context) error { return nil }})(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "b.go")); err == nil {
 		t.Error("the generator ran after an update that changed nothing")
+	}
+}
+
+// Parts run in order, and the first to fail stops the rest.
+func TestRunParts(t *testing.T) {
+	var ran []string
+
+	step := func(name string, err error) part {
+		return part{name, func(context.Context) error { ran = append(ran, name); return err }}
+	}
+
+	broke := errors.New("broke")
+	if err := runParts(t.Context(), step("get", nil), step("tidy", broke), step("vendor", nil)); !errors.Is(err, broke) {
+		t.Errorf("err = %v, want the failing part's", err)
+	}
+
+	if !slices.Equal(ran, []string{"get", "tidy"}) {
+		t.Errorf("ran %v, want get and tidy", ran)
 	}
 }

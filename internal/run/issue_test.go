@@ -131,9 +131,9 @@ func TestATaskThatBreaksTheTestsIsFiledWithItsChange(t *testing.T) {
 
 				return []engine.Task{writeTask(r, "NOTES"), change}
 			}
-			// The suite passes before any change and after the first task, and
-			// fails after the second.
-			src.coverErrs["alice/app"] = []error{nil, nil, testsFail(tc.out)}
+			// The suite passes before any change, fails once both tasks committed,
+			// and passes on the first task's commit, so the second is blamed.
+			src.coverErrs["alice/app"] = []error{nil, testsFail(tc.out), nil}
 
 			if err := svc.Run(t.Context()); err != nil {
 				t.Fatal(err)

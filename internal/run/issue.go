@@ -77,8 +77,7 @@ type testFailure struct {
 	Failing         []string
 	Seed            string
 
-	// Unpushed are the earlier tasks of the run that committed, and were not
-	// pushed because the run stopped.
+	// Unpushed are what the run committed, none of it pushed because the tests failed.
 	Unpushed []string
 
 	Marker string
