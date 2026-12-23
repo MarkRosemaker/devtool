@@ -21,7 +21,8 @@ generated, and it wins over this where they differ.
   by hand. The generated `TestClient_Interactions` replays them through the
   client.
 - `make record`, one command that records every call the library makes, run
-  by whoever holds the credentials.
+  by whoever holds the credentials: until the recordings are made and good,
+  and no longer (see [After recording](#after-recording)).
 - `README/usage.md`: installing, authenticating (the variables `NewClient`
   reads), and one example per operation.
 - `make ready` passing, in one pull request the owner merges.
@@ -125,7 +126,8 @@ func TestRecord(t *testing.T) {
 	// skips unless run by itself, as make record runs it; then wants the key
 	recordings, cli := apitest.Recording(t, "NAME_API_KEY")
 
-	t.Cleanup(func() { maskAccount(t) })
+	// masks the file the run records into, before it takes api/interactions.json's place
+	t.Cleanup(func() { maskAccount(t, recordings) })
 
 	// cli answers a call the file has a recording of, and sends only the others
 	c, err := NewClient(WithRecording, WithDebugFile(recordings), WithHTTPClient(cli))
@@ -182,10 +184,12 @@ func TestRecord(t *testing.T) {
   masking, in a link say, is of no use to anyone who reads it.
 - **Mask in code, not by hand.** cassette masks credentials by key in headers,
   bodies and queries, and a generated client masks a path parameter named as
-  a credential, such as `session_id`. `maskAccount` reads the recordings back
-  and masks, with `cassette.MaskKeys`, whatever names the account: account
-  and owner names, IDs, emails, IP addresses, and links carrying a session or
-  a token.
+  a credential, such as `session_id`. `maskAccount` reads back the file the
+  run recorded into, the one `apitest.Recording` returned, and masks, with
+  `cassette.MaskKeys`, whatever names the account: account and owner names,
+  IDs, emails, IP addresses, and links carrying a session or a token. Not
+  `api/interactions.json`: the run's file takes its place only afterwards,
+  so masking it would leave what was just recorded as it came.
 
 Write `AGENTS/recording.md`: what is recorded and why, the variables read,
 what `maskAccount` masks, and who runs it.
@@ -206,6 +210,25 @@ git add api/interactions.json && git commit -m "make record" && git push
 Say whether a paper or sandbox account is enough, as it was for Alpaca, and
 when to run it: during market hours for live quotes, since a recording after
 the close shows frozen data, as IBKR's did.
+
+### After recording
+
+The recording test is scaffolding. Which state a library is in decides what
+it holds:
+
+- **Not recorded yet.** `docs/roadmap.md` has an entry saying so: which
+  operations to record, with which key, and what to tidy up in the account
+  afterwards. A library whose calls nobody can make yet, for want of an
+  account, has the entry and no test.
+- **Recorded, and the owner is content with it.** `record_test.go` and
+  `AGENTS/recording.md` are deleted, the roadmap entry with them, and devtool
+  drops `make record` from the Makefile. The recordings stay, and
+  `TestClient_Interactions` goes on replaying them. A test that calls the
+  real API serves nothing once its answers are committed, and it is written
+  again, from this guide, the day an operation is added.
+
+Whether the recordings are good is the owner's to say: ask, do not assume it
+from a green run.
 
 ## 5. Read the recording first
 
@@ -359,7 +382,8 @@ zone, a trailing slash.
 What is theirs to decide; ask before settling it.
 
 ## Done means
-- every operation recorded by `make record`, once each, and one that fails;
+- every operation recorded by `make record`, once each, and one that fails,
+  or a roadmap entry for what is not recorded yet;
 - the recording read for anything personal;
 - every response typed from the recordings, `devtool names` listing nothing
   unmeant;
