@@ -21,8 +21,9 @@ and Vet holds the partial and every call to it to that contract. So can a
 shortcode, and Vet holds it to its contract too, with every call to it in
 the module's pages.
 
-It lints them, as Go's linters do Go code: every partial and render hook
-starts with its contract, as every exported Go name has a doc comment.
+It lints them, as Go's linters do Go code: every partial, shortcode and
+render hook starts with its contract, as every exported Go name has a doc
+comment.
 From those contracts it writes a reference, as go doc does from doc
 comments: each partial, shortcode and render hook with what it does, what it
 takes and what it returns.
@@ -101,8 +102,8 @@ problems, err := tmplkit.Vet(
 It reports `{{< spotify/track 7cdy4 dark >}}`, which gives `theme` a string, and
 a `{{< spotify/track >}}` that leaves out `id`.
 
-Lint reports each partial and render hook that does not start with its
-contract:
+Lint reports each partial, shortcode and render hook that does not start
+with its contract:
 
 ```go
 problems, err := tmplkit.Lint(tmplkit.Module{Path: "github.com/faetools/module-images", Layouts: os.DirFS("layouts")})

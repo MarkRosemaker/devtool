@@ -9,9 +9,11 @@ import (
 // Lint reports what in mod's templates breaks the rules tmplkit holds them
 // to, as Go's linters do Go code:
 //
-//   - doc: a partial, or a render hook Hugo calls, that does not start with
-//     its contract, a comment whose first word is its name, as img/alt for
-//     partials/img/alt.html or render-link for _markup/render-link.html.
+//   - doc: a partial, a shortcode, or a render hook Hugo calls, that does
+//     not start with its contract, a comment whose first word is its name,
+//     as img/alt for partials/img/alt.html, spotify/track for
+//     shortcodes/spotify/track.html or render-link for
+//     _markup/render-link.html.
 //
 // Lint does not read the contracts: [Vet] reports one that declares what it
 // cannot read. A template that does not parse is an error.
@@ -19,9 +21,8 @@ func Lint(mod Module) ([]Problem, error) {
 	var problems []Problem
 
 	err := walkTemplates(mod, func(name string, src []byte, trees map[string]*parse.Tree) {
-		// Shortcodes need contracts once the portfolio's have them.
 		s, ok := subjectOf(name)
-		if !ok || s.kind == "shortcode" {
+		if !ok {
 			return
 		}
 

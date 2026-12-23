@@ -3,17 +3,17 @@ module github.com/MarkRosemaker/devtool
 go 1.27.0
 
 require (
-	github.com/MarkRosemaker/devtool-engine v0.0.0-20261223173059-f5dc73da55af
+	github.com/MarkRosemaker/devtool-engine v0.0.0-20261223181827-5a855a6ebcd5
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261222230542-4edcb762d84e
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261222230618-13ae19600152
 	github.com/MarkRosemaker/gorepo v0.0.0-20261223000249-e176f82c1d48
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261223171017-ebf546745545
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261223181832-3310ecac26c7
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261222230451-5a37174607c4
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261223153613-1e9f1d69529c
 	github.com/MarkRosemaker/openapi v0.0.0-20261223153836-fe0a72673ea9
 	github.com/MarkRosemaker/ordmap v0.0.0-20261222230633-b151a96bfe5e
-	github.com/MarkRosemaker/tmplkit v0.0.0-20261223155911-eae5f57fa372
-	github.com/go-api-libs/freepublicapis v0.0.0-20261223155332-673a5fe9244a
+	github.com/MarkRosemaker/tmplkit v0.0.0-20261223181202-28d649739ec7
+	github.com/go-api-libs/freepublicapis v0.0.0-20261223182209-a60952955e77
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
