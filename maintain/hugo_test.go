@@ -1,6 +1,7 @@
 package maintain
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"io/fs"
 	"maps"
@@ -42,11 +43,11 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
-// TestAHugoRepositoryGetsItsLicenceMakefileAndReference: the other
-// generators write for Go code, so a Hugo module's update task writes its
-// licence, its Makefile, its template reference and devtool.json, and
-// nothing else.
-func TestAHugoRepositoryGetsItsLicenceMakefileAndReference(t *testing.T) {
+// TestAHugoRepositoryGetsItsGenerators: the other generators write for Go
+// code, so a Hugo module's update task writes its licence, its Makefile, its
+// template reference, a README linking it, and devtool.json, and nothing
+// else.
+func TestAHugoRepositoryGetsItsGenerators(t *testing.T) {
 	repo := &fakeRepo{output: []byte("2025\n")}
 	hugoModule(t, repo.Fs())
 
@@ -68,8 +69,13 @@ func TestAHugoRepositoryGetsItsLicenceMakefileAndReference(t *testing.T) {
 
 	slices.Sort(written)
 
-	if want := []string{licensePath, makefilePath, DefinitionPath, referencePath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
+	if want := []string{licensePath, makefilePath, readmePath, DefinitionPath, referencePath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
 		t.Errorf("the repository holds %v, want %v", written, want)
+	}
+
+	// The reference comes first, so that the README links it in the same run.
+	if readme, _ := afero.ReadFile(repo.Fs(), readmePath); !bytes.Contains(readme, []byte("(docs/reference.md)")) {
+		t.Errorf("README.md does not link the reference:\n%s", readme)
 	}
 
 	if def, _, err := LoadDefinition(repo.Fs()); err != nil || def.Kind != KindHugo {

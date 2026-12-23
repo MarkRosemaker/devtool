@@ -851,9 +851,13 @@ What differs from Go:
   `layouts/`, each with what its contract says, takes and returns, and a
   link to its file, under devtool's marker. A repository with none has no
   reference, and one devtool wrote before is removed. A reference without
-  the marker fails the task rather than being written over. The other
-  generators write for Go code and have no Hugo variants yet, so no README,
-  `AGENTS.md` or workflow.
+  the marker fails the task rather than being written over. A Hugo module or
+  theme gets the README a Go repository does, written after the reference,
+  with a badge and a footer link to the reference where a Go repository
+  links pkg.go.dev, which documents no Hugo module. The link is to a file
+  beside the README, so a private repository has it too. A Fae Site keeps
+  the `ReadMe.md` of its own. The other generators write for Go code and
+  have no Hugo variants yet, so no `AGENTS.md` or workflow.
 - **Makefile.** `ready` is `generate`, `fix`, `fmt`, `lint`, `vet` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of

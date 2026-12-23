@@ -102,7 +102,8 @@ func TestReferenceRefuses(t *testing.T) {
 	}
 }
 
-// TestAFaeSiteHasNoReference: a site's templates are no library for others to call.
+// TestAFaeSiteHasNoReference: a site's templates are no library for others
+// to call, and its ReadMe.md is its own.
 func TestAFaeSiteHasNoReference(t *testing.T) {
 	repo := &fakeRepo{}
 
@@ -111,8 +112,8 @@ func TestAFaeSiteHasNoReference(t *testing.T) {
 		names = append(names, task.Name)
 	}
 
-	if slices.Contains(names, ReferenceTask(repo).Name) {
-		t.Errorf("a Fae Site's generators %v write a template reference", names)
+	if slices.Contains(names, ReferenceTask(repo).Name) || slices.Contains(names, ReadmeTask(repo, 0).Name) {
+		t.Errorf("a Fae Site's generators %v write a template reference or a README", names)
 	}
 
 	if !slices.Contains(names, MinifyTask(repo).Name) {
