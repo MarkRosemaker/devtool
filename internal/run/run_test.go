@@ -329,6 +329,7 @@ type gatedSource struct {
 	opening int
 	most    int
 	all     chan struct{}
+	once    sync.Once
 }
 
 func (g *gatedSource) open(ctx context.Context, owner, name string) (maintainedRepo, error) {
@@ -337,7 +338,7 @@ func (g *gatedSource) open(ctx context.Context, owner, name string) (maintainedR
 	g.most = max(g.most, g.opening)
 
 	if g.opening == openers {
-		close(g.all)
+		g.once.Do(func() { close(g.all) })
 	}
 	g.mu.Unlock()
 
