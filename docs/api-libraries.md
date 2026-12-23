@@ -69,8 +69,11 @@ yahoo-finance.
 
 ## 6. One session per library
 
-Hand each library to its own session, with its own pull request, from this
-handover:
+The `api-library` skill (`.claude/skills/api-library/SKILL.md`) is that
+session: started in a checkout of devtool with a catalog ID, in an
+environment whose network reaches the API, it judges the API, starts the
+library, reviews it and opens its pull request, or says why not. To hand a
+library over by hand instead, use this handover:
 
 ```markdown
 # Handover: go-api-libs/NAME
