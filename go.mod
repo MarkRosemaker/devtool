@@ -12,6 +12,7 @@ require (
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261221050414-7042fbba41ad
 	github.com/MarkRosemaker/openapi v0.0.0-20261221133806-7d55c673e8db
 	github.com/MarkRosemaker/ordmap v0.0.0-20261220170759-6458493e0052
+	github.com/MarkRosemaker/tmplkit v0.0.0-20261223110021-a5550b28842c
 	github.com/go-api-libs/freepublicapis v0.0.0-20261222193839-476676a5dd63
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
@@ -28,7 +29,6 @@ require (
 	cloud.google.com/go v0.123.0 // indirect
 	github.com/MarkRosemaker/cassette v0.0.0-20261221230607-82030d828aa4 // indirect
 	github.com/MarkRosemaker/errpath v0.0.0-20261220170445-235a69f00447 // indirect
-	github.com/MarkRosemaker/tmplkit v0.0.0-20261223004828-01e1362f89f9 // indirect
 	github.com/MarkRosemaker/yaml v0.0.0-20261221124957-971ed8258996 // indirect
 	github.com/MarkRosemaker/yaml2json v0.0.0-20261221122835-f9caa92aa6fc // indirect
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect

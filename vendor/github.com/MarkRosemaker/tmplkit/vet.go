@@ -491,8 +491,8 @@ func (v *vetter) params(s *parse.StringNode, c *contract, ctx parse.Node) {
 		}
 
 		for _, p := range c.params {
-			if !p.optional {
-				v.reportf(s, "params", "partial %q needs parameter %q, %s", s.Text, p.name, p.typ)
+			if !p.Optional {
+				v.reportf(s, "params", "partial %q needs parameter %q, %s", s.Text, p.Name, p.Type)
 			}
 		}
 
@@ -535,8 +535,8 @@ func (v *vetter) params(s *parse.StringNode, c *contract, ctx parse.Node) {
 	}
 
 	for _, p := range c.params {
-		if all && !p.optional && !given[p.name] {
-			v.reportf(s, "params", "partial %q needs parameter %q, %s", s.Text, p.name, p.typ)
+		if all && !p.Optional && !given[p.Name] {
+			v.reportf(s, "params", "partial %q needs parameter %q, %s", s.Text, p.Name, p.Type)
 		}
 	}
 }

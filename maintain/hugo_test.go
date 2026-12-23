@@ -42,10 +42,11 @@ func TestKindOf(t *testing.T) {
 	}
 }
 
-// TestAHugoRepositoryGetsItsLicenceAndMakefile: the other generators write
-// for Go code, so a Hugo repository's update task writes its licence, its
-// Makefile and devtool.json, and nothing else.
-func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
+// TestAHugoRepositoryGetsItsLicenceMakefileAndReference: the other
+// generators write for Go code, so a Hugo module's update task writes its
+// licence, its Makefile, its template reference and devtool.json, and
+// nothing else.
+func TestAHugoRepositoryGetsItsLicenceMakefileAndReference(t *testing.T) {
 	repo := &fakeRepo{output: []byte("2025\n")}
 	hugoModule(t, repo.Fs())
 
@@ -67,7 +68,7 @@ func TestAHugoRepositoryGetsItsLicenceAndMakefile(t *testing.T) {
 
 	slices.Sort(written)
 
-	if want := []string{licensePath, makefilePath, DefinitionPath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
+	if want := []string{licensePath, makefilePath, DefinitionPath, referencePath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
 		t.Errorf("the repository holds %v, want %v", written, want)
 	}
 

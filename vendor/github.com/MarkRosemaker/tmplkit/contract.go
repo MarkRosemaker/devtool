@@ -80,25 +80,22 @@ func (s subject) names(comment string) bool {
 
 // contract is what a partial's leading comment declares it takes and returns.
 type contract struct {
+	// doc is what the contract says before it declares, a slice of lines to a paragraph.
+	doc [][]string
+
 	// dot is the type of the one value the partial takes, where it takes no parameters by name.
 	dot         string
 	dotOptional bool
-	params      []param
+	params      []Param
 	returns     string
 
 	// returnsLine is the line that declares returns.
 	returnsLine int
 }
 
-type param struct {
-	name     string
-	typ      string
-	optional bool
-}
-
 func (c *contract) has(name string) bool {
 	for _, p := range c.params {
-		if p.name == name {
+		if p.Name == name {
 			return true
 		}
 	}
@@ -123,11 +120,10 @@ func readContract(s subject, root *parse.ListNode, src []byte) (*contract, []con
 
 	text := commentText(comment)
 
-	// The last paragraph, with the line it starts on, and how many there are.
+	// The paragraphs, a slice of lines each, and the line each starts on.
 	var (
-		last       []string
-		start      int
-		paragraphs int
+		paragraphs [][]string
+		starts     []int
 		blank      = true
 	)
 
@@ -141,19 +137,22 @@ func readContract(s subject, root *parse.ListNode, src []byte) (*contract, []con
 		}
 
 		if blank {
-			last, start, blank = nil, first+i, false
-			paragraphs++
+			paragraphs, starts, blank = append(paragraphs, nil), append(starts, first+i), false
 		}
 
-		last = append(last, line)
+		paragraphs[len(paragraphs)-1] = append(paragraphs[len(paragraphs)-1], line)
 	}
 
-	c := &contract{}
+	c := &contract{doc: paragraphs}
 
-	var problems []contractProblem
+	var (
+		problems []contractProblem
+		last     []string
+		start    int
+	)
 
-	if paragraphs < 2 {
-		last = nil
+	if n := len(paragraphs); n > 1 {
+		c.doc, last, start = paragraphs[:n-1], paragraphs[n-1], starts[n-1]
 	}
 
 	declared := map[string]bool{}
@@ -180,7 +179,7 @@ func readContract(s subject, root *parse.ListNode, src []byte) (*contract, []con
 		case name == ".":
 			c.dot, c.dotOptional = typ, optional
 		default:
-			c.params = append(c.params, param{name: name, typ: typ, optional: optional})
+			c.params = append(c.params, Param{Name: name, Type: typ, Optional: optional})
 		}
 
 		declared[name] = true

@@ -232,10 +232,13 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //     regardless.
 //
 // A Hugo repository gets its licence, its Makefile and its example site's
-// minify setting: the others write for Go code, and have no Hugo variants yet.
+// minify setting, and a Hugo module or theme its template reference too: the
+// others write for Go code, and have no Hugo variants yet.
 func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 	license := LicenseTask(repo, opts.Holder, opts.AdvanceYear)
-	if kind.Hugo() {
+	if kind == KindHugo {
+		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo), ReferenceTask(repo)}
+	} else if kind.Hugo() {
 		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo)}
 	}
 

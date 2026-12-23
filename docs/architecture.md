@@ -845,9 +845,15 @@ What differs from Go:
   the indentation `fmt` gives the templates stays out of the built pages, and
   the served ones stay readable. Hugo merges the file over the site's own
   settings, so it wins over a site's `minifyOutput` and keeps the minifier
-  options a site sets in `config/_default/minify.yaml`. The other generators
-  write for Go code and have no Hugo variants yet, so no README, `AGENTS.md`
-  or workflow.
+  options a site sets in `config/_default/minify.yaml`. A Hugo module or
+  theme, not a Fae Site, whose templates no one else calls, also gets
+  `docs/reference.md`: tmplkit's `Doc` of the partials and render hooks in
+  `layouts/`, each with what its contract says, takes and returns, and a
+  link to its file, under devtool's marker. A repository with none has no
+  reference, and one devtool wrote before is removed. A reference without
+  the marker fails the task rather than being written over. The other
+  generators write for Go code and have no Hugo variants yet, so no README,
+  `AGENTS.md` or workflow.
 - **Makefile.** `ready` is `generate`, `fix`, `fmt`, `lint`, `vet` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of
