@@ -123,7 +123,7 @@ func (s *Service) Run(ctx context.Context) error {
 	// repository, so where a run begins and ends is the caller's to say — and
 	// saying it here rather than once there is a plan is the difference
 	// between a reader seeing the run immediately and seeing nothing for the
-	// three minutes it takes to open thirty-six repositories — which plan
+	// minutes it takes to open every repository — which plan
 	// then reports its way through. The list is the configuration's own
 	// order, which is the order planning would have produced and the order
 	// the results come back in.
@@ -193,7 +193,8 @@ func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 	}
 
 	u := &unit{owner: owner, name: name, cfg: repoCfg}
-	s.open(ctx, u, config.Keys(cfg), map[string][]string{})
+	s.open(ctx, u)
+	s.depend(u, config.Keys(cfg), map[string][]string{})
 
 	graph, err := depgraph.New([]string{u.key()}, nil)
 	if err != nil {
@@ -288,6 +289,11 @@ type unit struct {
 	repo maintainedRepo
 	err  error
 
+	// pulled is whether opening it pulled it, which the maintenance pass then
+	// need not do again; requires is what its go.mod requires, nil without one.
+	pulled   bool
+	requires []*modfile.Require
+
 	// clean is where the run left the repository, nil where it did not get
 	// through all of it.
 	clean *config.Clean
@@ -298,14 +304,20 @@ func (u *unit) key() string { return event.Key(u.owner, u.name) }
 
 // plan is the work a run has decided to do, and the order it has to respect.
 type plan struct {
-	keys  []string            // every repository, in configuration order
-	units map[string]*unit    // key → unit
-	deps  map[string][]string // key → the keys it depends on
+	keys    []string            // every repository, in configuration order
+	units   map[string]*unit    // key → unit
+	deps    map[string][]string // key → the keys it depends on
+	opening time.Duration       // how long opening them all took
 }
 
 // openingPhase names the run-level phase plan reports as, for a reader with no
 // other way to know what a run is doing before its first repository event.
 const openingPhase = "opening"
+
+// openers is how many repositories are opened at once. Opening is mostly
+// waiting on GitHub, so several at a time cost about what one does, and a few
+// stay well within what GitHub lets one client do at once.
+const openers = 8
 
 // plan opens every configured repository and works out which of them depend on
 // which others.
@@ -321,6 +333,8 @@ func (s *Service) plan(ctx context.Context, cfg config.Config) (*plan, error) {
 		deps:  make(map[string][]string, count),
 	}
 
+	units := make([]*unit, 0, count)
+
 	for ownerName, owner := range cfg.ByIndex() {
 		if err := s.repos.prefetch(ctx, ownerName, owner.Organization); err != nil {
 			return nil, err
@@ -329,35 +343,73 @@ func (s *Service) plan(ctx context.Context, cfg config.Config) (*plan, error) {
 		for name, repoCfg := range owner.Repositories.ByIndex() {
 			u := &unit{owner: ownerName, name: name, cfg: repoCfg}
 
+			units = append(units, u)
 			p.keys = append(p.keys, u.key())
 			p.units[u.key()] = u
-
-			// Announced before the open rather than after, so the name on
-			// screen is the repository being waited on. A first run clones,
-			// and a clone is the slowest thing here by far.
-			event.Emit(s.events, event.Event{
-				Kind:      event.RunProgress,
-				Task:      openingPhase,
-				Repo:      u.key(),
-				TaskIndex: len(p.keys),
-				TaskCount: count,
-			})
-
-			s.open(ctx, u, config.Keys(cfg), p.deps)
 		}
 	}
+
+	start := time.Now()
+	opened := s.openAll(ctx, units)
+
+	for i, u := range units {
+		// Announced before waiting on it rather than after, so the name on
+		// screen is the repository being waited on. A first run clones, and a
+		// clone is the slowest thing here by far.
+		event.Emit(s.events, event.Event{
+			Kind:      event.RunProgress,
+			Task:      openingPhase,
+			Repo:      u.key(),
+			TaskIndex: i + 1,
+			TaskCount: count,
+		})
+
+		<-opened[i]
+
+		s.depend(u, p.keys, p.deps)
+	}
+
+	p.opening = time.Since(start)
+
+	slog.InfoContext(ctx, "opened every repository", "repos", count, "seconds", tenths(p.opening.Seconds()))
 
 	return p, nil
 }
 
-// open clones or locates the unit's repository and reads its dependencies:
-// those among keys, the repositories of the run, and an event for each one of
-// their owners' that the run leaves out.
+// openAll opens units, [openers] at a time and in their order, and closes each
+// one's channel once it is open.
+func (s *Service) openAll(ctx context.Context, units []*unit) []chan struct{} {
+	opened := make([]chan struct{}, len(units))
+	for i := range opened {
+		opened[i] = make(chan struct{})
+	}
+
+	next := make(chan int, len(units))
+	for i := range units {
+		next <- i
+	}
+
+	close(next)
+
+	for range min(openers, len(units)) {
+		go func() {
+			for i := range next {
+				s.open(ctx, units[i])
+				close(opened[i])
+			}
+		}()
+	}
+
+	return opened
+}
+
+// open clones or locates the unit's repository, pulls it and reads what it
+// requires.
 //
 // Failure to open is recorded on the unit rather than returned: one unreachable
 // repository should be reported as such, not stop the rest of the portfolio from
 // being maintained.
-func (s *Service) open(ctx context.Context, u *unit, keys []string, deps map[string][]string) {
+func (s *Service) open(ctx context.Context, u *unit) {
 	repo, err := s.repos.open(ctx, u.owner, u.name)
 	if err != nil {
 		u.err = fmt.Errorf("opening repository: %w", err)
@@ -375,6 +427,8 @@ func (s *Service) open(ctx context.Context, u *unit, keys []string, deps map[str
 	if err := u.repo.Pull(ctx); err != nil {
 		slog.WarnContext(ctx, "could not pull before reading dependencies",
 			"repo", u.key(), "error", err)
+	} else {
+		u.pulled = true
 	}
 
 	requires, err := u.repo.Dependencies()
@@ -386,13 +440,14 @@ func (s *Service) open(ctx context.Context, u *unit, keys []string, deps map[str
 		return
 	}
 
-	s.depend(u, requires, keys, deps)
+	u.requires = requires
 }
 
-// depend records which of keys the unit requires, and reports each repository
-// of their owners it requires that keys leaves out.
-func (s *Service) depend(u *unit, requires []*modfile.Require, keys []string, deps map[string][]string) {
-	maintained, unmaintained := engine.RepoDeps(requires, keys)
+// depend records which of keys, the repositories of the run, the unit
+// requires, and reports each repository of their owners it requires that keys
+// leaves out.
+func (s *Service) depend(u *unit, keys []string, deps map[string][]string) {
+	maintained, unmaintained := engine.RepoDeps(u.requires, keys)
 	deps[u.key()] = maintained
 
 	for _, dep := range unmaintained {
@@ -443,7 +498,7 @@ func (s *Service) execute(
 	// the reader expects, rather than the order they happened to finish in.
 	results := board.Results()
 
-	return results, config.Outcome{Steps: timer.timed(results), Clean: left(p)}
+	return results, config.Outcome{Opening: p.opening, Steps: timer.timed(results), Clean: left(p)}
 }
 
 // left is where the run left each repository it opened clean, nil for one it
@@ -475,6 +530,7 @@ func (s *Service) maintain(
 	}
 
 	spec := withUnchanged(s.spec(ctx, u), u.repo, clean)
+	spec.Pulled = u.pulled
 
 	res := s.runner.Update(ctx, u.repo, spec, u.repo.sequence(s.version, clean), events)
 	u.clean = cleanAfter(ctx, u, res)

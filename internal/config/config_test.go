@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/MarkRosemaker/devtool-engine/event"
 	"github.com/MarkRosemaker/devtool/internal/config"
@@ -179,7 +180,7 @@ func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := config.SaveState(path, previous, nil, config.Outcome{Steps: map[string][]event.StepTime{"a/two": steps(2)}}); err != nil {
+	if err := config.SaveState(path, previous, nil, config.Outcome{Opening: 83456 * time.Millisecond, Steps: map[string][]event.StepTime{"a/two": steps(2)}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -194,5 +195,9 @@ func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
 
 	if !reflect.DeepEqual(state.Steps["a/one"], steps(3)) || !reflect.DeepEqual(state.Steps["a/two"], steps(2)) || state.Time.IsZero() {
 		t.Errorf("state = %+v", state)
+	}
+
+	if state.Opening != 83.5 {
+		t.Errorf("opening = %g seconds, want the full run's 83.5", state.Opening)
 	}
 }
