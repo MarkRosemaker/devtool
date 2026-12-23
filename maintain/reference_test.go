@@ -103,7 +103,7 @@ func TestReferenceRefuses(t *testing.T) {
 }
 
 // TestAFaeSiteHasNoReference: a site's templates are no library for others
-// to call, and its ReadMe.md is its own.
+// to call, and its README.md is faesite's.
 func TestAFaeSiteHasNoReference(t *testing.T) {
 	repo := &fakeRepo{}
 

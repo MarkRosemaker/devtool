@@ -867,9 +867,15 @@ What differs from Go:
   theme gets the README a Go repository does, written after the reference,
   with a badge and a footer link to the reference where a Go repository
   links pkg.go.dev, which documents no Hugo module. The link is to a file
-  beside the README, so a private repository has it too. A Fae Site keeps
-  the `ReadMe.md` of its own. The other generators write for Go code and
-  have no Hugo variants yet, so no `AGENTS.md` or workflow.
+  beside the README, so a private repository has it too. A README named in
+  another case, as a module's `ReadMe.md`, is adopted as a hand-written
+  `README.md` is and goes: Go cannot zip a module holding both, and every
+  site and module that imports it fails to update. Where adopting it would
+  lose what one of them says, beside a hand-written `README.md` or the
+  fragments in `README/`, the task fails instead. So every README is
+  `README.md`: a Fae Site's too, which faesite writes, or renames where the
+  site is migrated and its README its own. The other generators write for
+  Go code and have no Hugo variants yet, so no `AGENTS.md` or workflow.
 - **Makefile.** `ready` is `generate`, `fix`, `fmt`, `lint`, `vet` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of
