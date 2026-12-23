@@ -19,8 +19,9 @@ func Lint(mod Module) ([]Problem, error) {
 	var problems []Problem
 
 	err := walkTemplates(mod, func(name string, src []byte, trees map[string]*parse.Tree) {
+		// Shortcodes need contracts once the portfolio's have them.
 		s, ok := subjectOf(name)
-		if !ok {
+		if !ok || s.kind == "shortcode" {
 			return
 		}
 

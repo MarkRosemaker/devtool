@@ -14,23 +14,23 @@ import (
 	"unicode"
 )
 
-// Reference documents a module's partials and render hooks by their
-// contracts, as go doc documents a package by its doc comments.
+// Reference documents a module's partials, shortcodes and render hooks by
+// their contracts, as go doc documents a package by its doc comments.
 type Reference struct {
 	// Module is the module's path.
 	Module    string
 	Templates []Template
 }
 
-// Template is a partial or render hook, as its contract documents it.
+// Template is a partial, shortcode or render hook, as its contract documents it.
 type Template struct {
 	// File is the template's path in the module's layouts.
 	File string
 
-	// Kind is "partial" or "render hook".
+	// Kind is "partial", "shortcode" or "render hook".
 	Kind string
 
-	// Name is what the contract's first word must be, as img/alt or render-link.
+	// Name is what the contract's first word must be, as img/alt, spotify/track or render-link.
 	Name string
 
 	// Doc is what the contract says before it declares, its paragraphs
@@ -47,19 +47,28 @@ type Template struct {
 
 	// Returns is the type the template returns, where it returns.
 	Returns string
+
+	// Inner is the type of what a shortcode takes between its tags, where it takes anything.
+	Inner         string
+	InnerOptional bool
 }
 
-// Param is a parameter a partial takes by name, in a dict.
+// Param is a parameter a partial takes by name, in a dict, or a shortcode
+// takes by name, or by position too where ByPosition.
 type Param struct {
 	Name     string
 	Type     string
 	Optional bool
+
+	// Position counts from 0, as .Get 0 does.
+	ByPosition bool
+	Position   int
 }
 
-// Doc reads the contract of each of mod's partials and render hooks:
-// partials by name, then render hooks by name. It reads what a contract
-// declares as [Vet] does, leaving out a line Vet reports. A template that
-// does not parse is an error.
+// Doc reads the contract of each of mod's partials, shortcodes and render
+// hooks: partials by name, then shortcodes, then render hooks. It reads what
+// a contract declares as [Vet] does, leaving out a line Vet reports. A
+// template that does not parse is an error.
 func Doc(mod Module) (Reference, error) {
 	ref := Reference{Module: mod.Path}
 
@@ -79,6 +88,7 @@ func Doc(mod Module) (Reference, error) {
 
 			t.Contract, t.Doc = true, strings.Join(paragraphs, "\n\n")
 			t.Dot, t.DotOptional, t.Params, t.Returns = c.dot, c.dotOptional, c.params, c.returns
+			t.Inner, t.InnerOptional = c.inner, c.innerOptional
 		}
 
 		ref.Templates = append(ref.Templates, t)
@@ -87,27 +97,36 @@ func Doc(mod Module) (Reference, error) {
 		return Reference{}, err
 	}
 
+	order := func(kind string) int {
+		return slices.IndexFunc(sections, func(s section) bool { return s.kind == kind })
+	}
+
 	slices.SortStableFunc(ref.Templates, func(a, b Template) int {
-		return cmp.Or(strings.Compare(a.Kind, b.Kind), strings.Compare(a.Name, b.Name), strings.Compare(a.File, b.File))
+		return cmp.Or(cmp.Compare(order(a.Kind), order(b.Kind)), strings.Compare(a.Name, b.Name), strings.Compare(a.File, b.File))
 	})
 
 	return ref, nil
 }
 
-// sections are the kinds of template a reference has a section for, in order.
-var sections = []struct{ kind, title string }{
+// section is a kind of template a reference has a section for, and its heading.
+type section struct{ kind, title string }
+
+// sections are in the order the reference has them.
+var sections = []section{
 	{"partial", "Partials"},
+	{"shortcode", "Shortcodes"},
 	{"render hook", "Render hooks"},
 }
 
 // Markdown is r as Markdown, for a file in dir, a folder of the module such
-// as docs: for partials and then render hooks, an index, then each one with
-// what its contract says and declares and a link to its file in the
-// module's layouts folder. Its anchors are those GitHub gives its headings.
+// as docs: for partials, shortcodes and then render hooks, an index, then
+// each one with what its contract says and declares and a link to its file
+// in the module's layouts folder. Its anchors are those GitHub gives its
+// headings.
 func (r Reference) Markdown(dir string) []byte {
 	var b bytes.Buffer
 
-	fmt.Fprintf(&b, "# Reference\n\nThe partials and render hooks of `%s`, as their contracts document them.\n", r.Module)
+	fmt.Fprintf(&b, "# Reference\n\nThe partials, shortcodes and render hooks of `%s`, as their contracts document them.\n", r.Module)
 
 	if len(r.Templates) == 0 {
 		b.WriteString("\nIt has none.\n")
@@ -209,22 +228,51 @@ func declares(t *Template) string {
 	case t.Dot != "":
 		fmt.Fprintf(&b, "\nTakes `%s` as its dot.\n", t.Dot)
 	case len(t.Params) > 0:
-		b.WriteString("\n| Parameter | Type |\n| --- | --- |\n")
-
-		for _, p := range t.Params {
-			optional := ""
-			if p.Optional {
-				optional = ", optional"
-			}
-
-			fmt.Fprintf(&b, "| `%s` | `%s`%s |\n", p.Name, p.Type, optional)
-		}
-	default:
+		b.WriteString(params(t.Params))
+	case t.Inner == "":
 		b.WriteString("\nTakes nothing.\n")
+	}
+
+	switch {
+	case t.Inner != "" && t.InnerOptional:
+		fmt.Fprintf(&b, "\nTakes `%s` between its tags, or nothing.\n", t.Inner)
+	case t.Inner != "":
+		fmt.Fprintf(&b, "\nTakes `%s` between its tags.\n", t.Inner)
 	}
 
 	if t.Returns != "" {
 		fmt.Fprintf(&b, "\nReturns `%s`.\n", t.Returns)
+	}
+
+	return b.String()
+}
+
+// params is a table of ps, with a column for their positions where any has one.
+func params(ps []Param) string {
+	positions := slices.ContainsFunc(ps, func(p Param) bool { return p.ByPosition })
+
+	var b strings.Builder
+
+	if positions {
+		b.WriteString("\n| Parameter | Position | Type |\n| --- | --- | --- |\n")
+	} else {
+		b.WriteString("\n| Parameter | Type |\n| --- | --- |\n")
+	}
+
+	for _, p := range ps {
+		typ := "`" + p.Type + "`"
+		if p.Optional {
+			typ += ", optional"
+		}
+
+		switch {
+		case p.ByPosition:
+			fmt.Fprintf(&b, "| `%s` | %d | %s |\n", p.Name, p.Position, typ)
+		case positions:
+			fmt.Fprintf(&b, "| `%s` | | %s |\n", p.Name, typ)
+		default:
+			fmt.Fprintf(&b, "| `%s` | %s |\n", p.Name, typ)
+		}
 	}
 
 	return b.String()
