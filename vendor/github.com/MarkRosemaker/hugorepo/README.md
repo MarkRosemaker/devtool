@@ -23,6 +23,7 @@ deps, err := repo.Dependencies()         // go.mod's requires and the config's i
 err = repo.Fix()                         // rewrite what Hugo deprecated in the templates
 err = repo.Format(ctx)                   // gotmplfmt the templates, rendering what they did
 problems, err := repo.Vet(ctx)           // tmplkit's vet, with the modules Hugo resolves
+problems, err = repo.Lint(ctx)           // tmplkit's lint: each partial and render hook starts with its contract
 err = repo.MigrateSass(ctx)              // rewrite what Dart Sass deprecated in the stylesheets
 err = repo.UpdateDependencies(ctx)       // hugo mod get -u ./..., tidy, vendor, npm locks
 coverage, err := repo.BuildCover(ctx)    // strict build of exampleSite, template coverage

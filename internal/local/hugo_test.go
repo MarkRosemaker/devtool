@@ -175,6 +175,10 @@ func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
 	if err := HugoVet(t.Context(), dir, &fakeHugo{}); err == nil {
 		t.Error("hugo vet ran on a Go library")
 	}
+
+	if err := HugoLint(t.Context(), dir, &fakeHugo{}); err == nil {
+		t.Error("hugo lint ran on a Go library")
+	}
 }
 
 // TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, then
@@ -294,5 +298,39 @@ func TestHugoVet(t *testing.T) {
 
 	if err := HugoVet(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "exampleSite/layouts/home.html:1:") {
 		t.Errorf("err = %v, want one naming exampleSite/layouts/home.html:1", err)
+	}
+}
+
+// TestHugoLint: make lint lints the templates of the repository and its
+// example site through hugorepo, installing the tools first, and fails naming
+// each problem's file and line.
+func TestHugoLint(t *testing.T) {
+	mountsOnPath(t)
+	dir := hugoDir(t, true)
+
+	ops := &fakeHugo{}
+	if err := HugoLint(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "layouts/partials/x.html:1: partial x has no contract") {
+		t.Errorf("err = %v, want one naming layouts/partials/x.html:1", err)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+
+	write(t, dir, "layouts/partials/x.html", "{{/* x says x. */}}x")
+
+	if err := HugoLint(t.Context(), dir, ops); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.MkdirAll(filepath.Join(dir, "exampleSite/layouts/partials"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	write(t, dir, "exampleSite/go.mod", "module example.com/module-x/exampleSite\n")
+	write(t, dir, "exampleSite/layouts/partials/site.html", "site")
+
+	if err := HugoLint(t.Context(), dir, ops); err == nil || !strings.Contains(err.Error(), "exampleSite/layouts/partials/site.html:1:") {
+		t.Errorf("err = %v, want one naming exampleSite/layouts/partials/site.html:1", err)
 	}
 }

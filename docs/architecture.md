@@ -848,16 +848,18 @@ What differs from Go:
   options a site sets in `config/_default/minify.yaml`. The other generators
   write for Go code and have no Hugo variants yet, so no README, `AGENTS.md`
   or workflow.
-- **Makefile.** `ready` is `generate`, `fix`, `fmt`, `vet` and `test`, `ci` adds
+- **Makefile.** `ready` is `generate`, `fix`, `fmt`, `lint`, `vet` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of
   the stylesheets. `fmt` runs `devtool hugo fmt`, hugorepo's `Format`:
   gotmplfmt through tmplkit, which keeps what each template renders and, in
   HTML and XML, removes trailing whitespace, runs of blank lines and blank
-  lines right inside a block. `vet` runs `devtool hugo vet`, hugorepo's
-  `Vet`, which fails on any problem tmplkit's vet finds in the templates of
-  the repository and its example site, with the modules Hugo resolves for
-  each. `test` runs `devtool hugo test`, the maintained
+  lines right inside a block. `lint` runs `devtool hugo lint`, hugorepo's
+  `Lint`, which fails on each partial or render hook of the repository and
+  its example site that does not start with its contract. `vet` runs
+  `devtool hugo vet`, hugorepo's `Vet`, which fails on any problem tmplkit's
+  vet finds in the templates of the repository and its example site, with
+  the modules Hugo resolves for each. `test` runs `devtool hugo test`, the maintained
   run's build of a copy, which records nothing: the example sites commit the
   `hugo_stats.json` a build in place would rewrite. `deps` runs
   `devtool hugo deps`, hugorepo's update, which keeps a local replacement's
@@ -865,7 +867,8 @@ What differs from Go:
   `tools` installs Hugo, gotmplfmt and devtool. There is no `clean`: nothing
   writes into the repository.
 - **Sequence.** `hugo fix`, then `migrate sass`, then `format templates`, then
-  `devtool update`, then `update dependencies`, then `vet templates`.
+  `devtool update`, then `update dependencies`, then `lint templates`, then
+  `vet templates`.
   `update dependencies` is hugorepo's `hugo mod get -u ./...`, then `hugo mod
   tidy`, `hugo mod vendor` where a project vendors, and `npm update
   --package-lock-only` where one has a lock. `migrate sass` is hugorepo's
@@ -874,13 +877,14 @@ What differs from Go:
   after the rewrites so that it formats what they wrote. A template it cannot
   format without changing what it renders fails the run, naming its file and
   line, and nothing of that run is pushed until the template is rewritten.
-  `vet templates` is hugorepo's `Vet`, last so that it reads the modules as
-  the run updated them, with the Hugo the run pins installed first. Any
-  problem fails the run, each named by its file and line, and nothing of
-  that run is pushed until it is fixed.
-  No go vet, lint, tool update or go generate. All but `format templates`,
-  `vet templates` and `devtool update` are the engine's repairs: where a new Hugo or Dart
-  Sass breaks the build going in, they run before it is tested again, since a
+  `lint templates` is hugorepo's `Lint`, and `vet templates` its `Vet`,
+  last so that it reads the modules as the run updated them; each installs
+  the Hugo the run pins first. Any problem either finds fails the run, each
+  named by its file and line, and nothing of that run is pushed until it is
+  fixed.
+  No go vet, golangci-lint, tool update or go generate. All but `format
+  templates`, `lint templates`, `vet templates` and `devtool update` are the
+  engine's repairs: where a new Hugo or Dart Sass breaks the build going in, they run before it is tested again, since a
   deprecated template, a deprecated stylesheet and a stale npm lock each stop
   the build alone, and what they changed is committed only if it then passes.
 - **Test.** `engine.Spec.Test` stands in for the Go tests with hugorepo's

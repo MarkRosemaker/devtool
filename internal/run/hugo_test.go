@@ -111,18 +111,18 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	}
 
 	module := sequence("module")
-	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies", "vet templates"}; !slices.Equal(got, want) {
+	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies", "lint templates", "vet templates"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
 	}
 
 	for _, task := range module {
-		if want := !slices.Contains([]string{"devtool update", "format templates", "vet templates"}, task.Name); task.Repair != want {
+		if want := !slices.Contains([]string{"devtool update", "format templates", "lint templates", "vet templates"}, task.Name); task.Repair != want {
 			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
 		}
 	}
 
 	// faesite writes the configuration that imports the modules.
-	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "vet templates"}; !slices.Equal(got, want) {
+	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "lint templates", "vet templates"}; !slices.Equal(got, want) {
 		t.Errorf("the Fae Site's sequence is %q, want %q", got, want)
 	}
 
@@ -176,10 +176,11 @@ func TestMigrateSassRunsInTheRepository(t *testing.T) {
 	}
 }
 
-// TestVetFailsOnAProblem: the last task of a Hugo repository's sequence vets
-// the templates of the clone it runs in, installing Hugo first, and fails
-// naming each problem.
-func TestVetFailsOnAProblem(t *testing.T) {
+// checkedSequence is the sequence of a Hugo module whose partial x.html is
+// partial, with a hugo that mounts its layouts, and the tools it installs.
+func checkedSequence(t *testing.T, partial string) ([]engine.Task, *fakeHugo) {
+	t.Helper()
+
 	ops := &fakeHugo{}
 	withTools(t, ops)
 
@@ -194,10 +195,33 @@ echo '{"path":"project","dir":"'"$(pwd -P)"'","mounts":[{"source":"layouts","tar
 
 	src := newFakeSource(t)
 	files := hugoModule("module")
-	files["layouts/partials/x.html"] = "{{ partial \"gone.html\" . }}"
+	files["layouts/partials/x.html"] = partial
 	src.add("alice", "module", files)
 
-	tasks := opened(t, src, "module").sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{})
+	return opened(t, src, "module").sequence("v1.0.0")(&engine.Runner{}, nil, engine.Spec{}), ops
+}
+
+// TestLintFailsOnAProblem: the task before the last lints the templates of
+// the clone it runs in, installing Hugo first, and fails naming each problem.
+func TestLintFailsOnAProblem(t *testing.T) {
+	tasks, ops := checkedSequence(t, "x")
+	lint := tasks[len(tasks)-2]
+
+	err := lint.Run(t.Context())
+	if want := "layouts/partials/x.html:1: partial x has no contract"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("%s = %v, want an error naming %q", lint.Name, err, want)
+	}
+
+	if len(ops.installs) == 0 {
+		t.Errorf("%s installed no Hugo", lint.Name)
+	}
+}
+
+// TestVetFailsOnAProblem: the last task of a Hugo repository's sequence vets
+// the templates of the clone it runs in, installing Hugo first, and fails
+// naming each problem.
+func TestVetFailsOnAProblem(t *testing.T) {
+	tasks, ops := checkedSequence(t, "{{ partial \"gone.html\" . }}")
 	vet := tasks[len(tasks)-1]
 
 	err := vet.Run(t.Context())

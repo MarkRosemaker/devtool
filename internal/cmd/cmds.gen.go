@@ -53,7 +53,7 @@ var (
 	hugoCmd = &cobra.Command{
 		Use:           "hugo",
 		Short:         "Test or update the Hugo module or theme you are standing in",
-		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, fmt formats its templates, vet reports what in them\nHugo finds only when it renders them, and deps moves its modules.",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, fmt formats its templates, lint reports a partial\nor render hook without its contract, vet reports what in them Hugo finds\nonly when it renders them, and deps moves its modules.",
 		RunE:          runHugoCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -85,6 +85,16 @@ var (
 		Short:         "Format the templates, keeping what they render",
 		Long:          "fmt formats the templates of the repository and of each Hugo project in\nit, such as its example site, as \"gofmt\" does Go code, with gotmplfmt\nand tmplkit, which adds a trim marker wherever gotmplfmt's layout would\nchange what a template renders. In HTML and XML it also removes\ntrailing whitespace, runs of blank lines and blank lines right inside a\nblock. It installs the gotmplfmt devtool.json pins first where the one\non PATH is missing or older. A template that cannot be formatted\nwithout changing what it renders is left as it is, and fmt fails naming\nits file and line, after formatting the others. A maintained run does\nthe same.",
 		RunE:          runHugoFmtCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
+	// hugoLintCmd is the lint command.
+	hugoLintCmd = &cobra.Command{
+		Use:           "lint",
+		Short:         "Report each partial and render hook without its contract",
+		Long:          "lint reports each partial and render hook of the repository and of\neach Hugo project in it, such as its example site, that does not\nstart with its contract, as Go's linters report an exported name\nwithout a doc comment: a comment whose first word is its name, such\nas img/alt for layouts/partials/img/alt.html. It lints each\nproject's own templates, not those of the modules it imports. It\ninstalls the Hugo devtool.json pins first where the one on PATH is\nmissing or older, and fails naming each problem's file and line. A\nmaintained run does the same.",
+		RunE:          runHugoLintCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
@@ -210,6 +220,7 @@ func init() {
 	hugoCmd.AddCommand(hugoDepsCmd)
 	hugoCmd.AddCommand(hugoFixCmd)
 	hugoCmd.AddCommand(hugoFmtCmd)
+	hugoCmd.AddCommand(hugoLintCmd)
 	hugoCmd.AddCommand(hugoTestCmd)
 	hugoCmd.AddCommand(hugoVetCmd)
 	devtoolCmd.AddCommand(namesCmd)
