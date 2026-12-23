@@ -7,7 +7,7 @@ require (
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261223185041-b57e78836a80
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261223185036-862ea84827ed
 	github.com/MarkRosemaker/gorepo v0.0.0-20261223185131-49fd9de76b09
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261223185131-473e27bc3a63
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261223192226-27da4d1bf34c
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261223185035-b70de8d93a09
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261223185035-1d6e21960f44
 	github.com/MarkRosemaker/openapi v0.0.0-20261223185055-95abb3d0bced
@@ -67,4 +67,5 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
+	golang.org/x/tools v0.54.0 // indirect
 )

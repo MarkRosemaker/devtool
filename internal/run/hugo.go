@@ -3,8 +3,10 @@ package run
 import (
 	"context"
 
+	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/hugorepo"
+	"github.com/spf13/afero"
 	"golang.org/x/mod/modfile"
 )
 
@@ -60,4 +62,40 @@ func (repo *repository) test() (func(context.Context) (float64, error), error) {
 
 		return hugo.BuildCover(ctx)
 	}, nil
+}
+
+// goldenTask writes the golden output of a Hugo repository that has none:
+// an example site with no golden/ folder, and no golden tests. It is last,
+// so the output is what the updated modules render, and the test after the
+// run compares the build with it. Golden output already there is never
+// written: a change to it fails the test, for a person to review and write
+// with make golden.
+func goldenTask(repo *repository, hugo *hugorepo.Repository) engine.Task {
+	return engine.Task{Name: "write golden output", Short: "golden", Run: func(ctx context.Context) error {
+		if ok, err := firstGolden(repo.Fs()); err != nil || !ok {
+			return err
+		}
+
+		if err := maintain.EnsureHugo(ctx, tools, repo.Fs()); err != nil {
+			return err
+		}
+
+		return hugo.WriteGolden(ctx)
+	}}
+}
+
+// firstGolden reports whether fs holds an example site and no golden output
+// yet, neither the example site's nor a golden test's.
+func firstGolden(fs afero.Fs) (bool, error) {
+	if ok, err := afero.DirExists(fs, hugorepo.ExampleSite); err != nil || !ok {
+		return false, err
+	}
+
+	if ok, err := afero.DirExists(fs, hugorepo.GoldenDir); err != nil || ok {
+		return false, err
+	}
+
+	tests, err := afero.Glob(fs, hugorepo.TestData+"/*.txtar")
+
+	return len(tests) == 0, err
 }

@@ -32,46 +32,30 @@ var reUnused = regexp.MustCompile(`(?m)^WARN\s+Template \S+ is unused, source(?:
 // same path. Where a build fails, the [ghrepo.ExecError]'s output holds only
 // its warnings and errors.
 //
+// Then the example site and each golden test in [TestData] build once more,
+// and what they render is compared with their golden output, which
+// [Repository.WriteGolden] writes. Where it differs, BuildCover fails with
+// a [GoldenError]. An example site with no [GoldenDir] has none to compare.
+//
 // The builds run on a copy of the repository with its example site's npm
 // packages installed, so neither a build nor the install changes a file of
 // the repository's own. They build the module from the repository, also
 // where the example site has vendored a copy of it.
 func (r Repository) BuildCover(ctx context.Context) (float64, error) {
-	if ok, err := afero.DirExists(r, ExampleSite); err != nil || !ok {
+	ws, err := r.workspace(ctx)
+	if err != nil || ws == nil {
 		return 0, err
 	}
-
-	tmp, err := os.MkdirTemp("", "hugorepo-")
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = os.RemoveAll(tmp) }()
-
-	// Hugo names files by their real path, which can differ, as under /var on macOS.
-	if tmp, err = filepath.EvalSymlinks(tmp); err != nil {
-		return 0, err
-	}
-
-	root := filepath.Join(tmp, "repo")
-	if err := copyTree(r, root); err != nil {
-		return 0, err
-	}
-
-	site := filepath.Join(root, ExampleSite)
-	if err := r.npmInstall(ctx, site); err != nil {
-		return 0, err
-	}
+	defer ws.remove()
 
 	build := []string{
-		"--source", site, "--destination", filepath.Join(tmp, "public"),
+		"--source", ws.site, "--destination", filepath.Join(ws.tmp, "public"),
 		"--gc", "--minify", "--noBuildLock",
 	}
 
 	// An example site that vendors the module it shows would build that copy.
-	if module, err := modulePath(r); err != nil {
-		return 0, err
-	} else if module != "" {
-		build = append(build, "--ignoreVendorPaths", module)
+	if ws.module != "" {
+		build = append(build, "--ignoreVendorPaths", ws.module)
 	}
 
 	out, err := r.hugo(ctx, append(build, "--logLevel", "warn", "--printUnusedTemplates")...)
@@ -84,8 +68,69 @@ func (r Repository) BuildCover(ctx context.Context) (float64, error) {
 		return 0, warnings(err)
 	}
 
-	return templateCover(filepath.Join(root, "layouts"), out)
+	cov, err := templateCover(filepath.Join(ws.root, "layouts"), out)
+	if err != nil {
+		return 0, err
+	}
+
+	return cov, r.checkGolden(ctx, ws)
 }
+
+// workspace is a copy of the repository to build in, with its example
+// site's npm packages installed.
+type workspace struct {
+	tmp  string // the folder that holds the copy and what is built from it
+	root string // the copy
+	site string // the copy's example site
+
+	// module is the module path of the repository, if it has a go.mod.
+	module string
+}
+
+// workspace copies the repository to a new folder and installs its example
+// site's npm packages there. It returns nil where the repository has no
+// example site.
+func (r Repository) workspace(ctx context.Context) (*workspace, error) {
+	if ok, err := afero.DirExists(r, ExampleSite); err != nil || !ok {
+		return nil, err
+	}
+
+	tmp, err := os.MkdirTemp("", "hugorepo-")
+	if err != nil {
+		return nil, err
+	}
+
+	ws := &workspace{tmp: tmp}
+
+	// Hugo names files by their real path, which can differ, as under /var on macOS.
+	if ws.tmp, err = filepath.EvalSymlinks(tmp); err != nil {
+		ws.remove()
+		return nil, err
+	}
+
+	ws.root = filepath.Join(ws.tmp, "repo")
+	ws.site = filepath.Join(ws.root, ExampleSite)
+
+	if ws.module, err = modulePath(r); err != nil {
+		ws.remove()
+		return nil, err
+	}
+
+	if err := copyTree(r, ws.root); err != nil {
+		ws.remove()
+		return nil, err
+	}
+
+	if err := r.npmInstall(ctx, ws.site); err != nil {
+		ws.remove()
+		return nil, err
+	}
+
+	return ws, nil
+}
+
+// remove deletes the workspace.
+func (ws *workspace) remove() { _ = os.RemoveAll(ws.tmp) }
 
 // npmInstall installs the npm packages a Hugo project at dir lists, such as
 // PostCSS and its plugins, exactly as its package-lock.json has them where

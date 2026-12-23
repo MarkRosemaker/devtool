@@ -180,6 +180,64 @@ func TestHugoCommandsRefuseAGoRepository(t *testing.T) {
 	if err := HugoLint(t.Context(), dir, &fakeHugo{}); err == nil {
 		t.Error("hugo lint ran on a Go library")
 	}
+
+	if err := HugoGolden(t.Context(), dir, &fakeHugo{}); err == nil {
+		t.Error("hugo golden ran on a Go library")
+	}
+}
+
+// goldenHugoOnPath puts a hugo first on PATH that writes a page holding page
+// into the destination it builds to, as the golden build reads it.
+func goldenHugoOnPath(t *testing.T, page string) {
+	t.Helper()
+
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hugo"), []byte(`#!/bin/sh
+while [ $# -gt 0 ]; do
+	if [ "$1" = --destination ]; then mkdir -p "$2" && echo '`+page+`' > "$2/index.html"; fi
+	shift
+done
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// TestHugoGolden: make golden writes what the example site renders as its
+// golden output, with the Hugo it pins, installing one where there is none.
+func TestHugoGolden(t *testing.T) {
+	goldenHugoOnPath(t, "<p>rendered</p>")
+
+	dir := hugoDir(t, true)
+	ops := &fakeHugo{}
+
+	if err := HugoGolden(t.Context(), dir, ops); err != nil {
+		t.Fatal(err)
+	}
+
+	if b, err := os.ReadFile(filepath.Join(dir, "exampleSite", "golden", "index.html")); err != nil || string(b) != "<p>rendered</p>\n" {
+		t.Errorf("exampleSite/golden/index.html = %q, %v; want the page the build wrote", b, err)
+	}
+
+	if want := []string{"hugo@latest"}; !slices.Equal(ops.installs, want) {
+		t.Errorf("installs = %v, want %v", ops.installs, want)
+	}
+}
+
+// TestHugoGoldenWithoutAnExampleSite: there is nothing to write, which the
+// command reports and passes on, as hugo test does.
+func TestHugoGoldenWithoutAnExampleSite(t *testing.T) {
+	goldenHugoOnPath(t, "<p>rendered</p>")
+
+	ops := &fakeHugo{}
+	if err := HugoGolden(t.Context(), hugoDir(t, false), ops); !errors.Is(err, ErrNoExampleSite) {
+		t.Errorf("err = %v, want %v", err, ErrNoExampleSite)
+	}
+
+	if len(ops.installs) > 0 {
+		t.Errorf("installed %v with nothing to build", ops.installs)
+	}
 }
 
 // TestHugoFix: make fix rewrites what Hugo deprecated through hugorepo, then

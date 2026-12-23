@@ -37,6 +37,30 @@ func HugoTest(ctx context.Context, dir string, tools maintain.ToolOps) (float64,
 	return hugo.BuildCover(ctx)
 }
 
+// HugoGolden writes the golden output of the Hugo repository at dir, as
+// after a change meant to change what it renders: the pages its example site
+// renders into exampleSite/golden, and each golden test's into its
+// testdata/*.txtar archive. The Hugo its definition pins is installed first,
+// as for HugoTest.
+func HugoGolden(ctx context.Context, dir string, tools maintain.ToolOps) error {
+	r, hugo, err := openHugo(ctx, dir)
+	if err != nil {
+		return err
+	}
+
+	if ok, err := afero.DirExists(r.fs, hugorepo.ExampleSite); err != nil {
+		return err
+	} else if !ok {
+		return ErrNoExampleSite
+	}
+
+	if err := maintain.EnsureHugo(ctx, tools, r.fs); err != nil {
+		return err
+	}
+
+	return hugo.WriteGolden(ctx)
+}
+
 // HugoDeps moves the modules of the Hugo repository at dir to their latest
 // versions, with the Hugo its definition pins, as a maintained run does.
 func HugoDeps(ctx context.Context, dir string, tools maintain.ToolOps) error {

@@ -153,10 +153,11 @@ devtool:
       short: Test or update the Hugo module or theme you are standing in
       long: |-
         hugo works on a Hugo module or theme, as the Makefile devtool writes for
-        one calls it: test builds its example site, fix rewrites what Hugo and
-        Dart Sass deprecated, fmt formats its templates, lint reports a partial
-        or render hook without its contract, vet reports what in them Hugo finds
-        only when it renders them, and deps moves its modules.
+        one calls it: test builds its example site and compares what it renders
+        with the golden output, golden writes that output, fix rewrites what
+        Hugo and Dart Sass deprecated, fmt formats its templates, lint reports a
+        partial or render hook without its contract, vet reports what in them
+        Hugo finds only when it renders them, and deps moves its modules.
       commands:
         fix:
           short: Rewrite what Hugo and Dart Sass deprecated
@@ -210,12 +211,26 @@ devtool:
         test:
           short: Build the example site strictly and report the share of the templates it used
           long: |-
-            test builds the example site twice, as the maintained run tests a Hugo
-            repository: first to list the templates no page used, then strictly,
-            failing at the first warning. It builds a copy, so nothing in the
-            repository changes, and installs the Hugo, Dart Sass, Sass migrator and
-            gotmplfmt devtool.json pins first where the one on PATH is missing or older. Unlike "devtool test" it
-            records nothing.
+            test builds the example site three times, as the maintained run tests a
+            Hugo repository: first to list the templates no page used, then
+            strictly, failing at the first warning, then unminified, to compare
+            each page with its golden output in exampleSite/golden, failing on any
+            difference. It builds each golden test in testdata/*.txtar the same
+            way. It builds a copy, so nothing in the repository changes, and
+            installs the Hugo, Dart Sass, Sass migrator and gotmplfmt devtool.json
+            pins first where the one on PATH is missing or older. Unlike "devtool
+            test" it records nothing.
+        golden:
+          short: Write the golden output the test compares the pages with
+          long: |-
+            golden builds the example site as test does, and writes the pages it
+            renders as its golden output, in exampleSite/golden, and those of each
+            golden test in testdata/*.txtar into that archive's golden/ files.
+            Run it after a change meant to change what they render, and review
+            the difference before committing it. A maintained run writes the
+            golden output of a repository that has none, and fails on any
+            difference from golden output already there. It installs the tools
+            devtool.json pins first, as test does.
         deps:
           short: Move every module to its latest version
           long: |-

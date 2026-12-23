@@ -381,7 +381,8 @@ func noGoTargets() []makeTarget {
 // one as a maintained run does: a build of a copy, since the example site
 // commits the hugo_stats.json a build in place would rewrite, and an update
 // that keeps a local replacement's version, which hugo mod get alone moves to
-// the last commit pushed.
+// the last commit pushed. golden is in no bundle: it writes what test
+// compares with, so only a person decides to run it.
 func hugoTargets(tools []Tool) []makeTarget {
 	installs := "Hugo, gotmplfmt"
 	if slices.Contains(tools, faesiteTool) {
@@ -398,13 +399,18 @@ func hugoTargets(tools []Tool) []makeTarget {
 		},
 		{
 			Name:    "test",
-			Comment: "Builds the example site, failing at the first warning.",
+			Comment: "Builds the example site, failing at the first warning or a page that differs from its golden output.",
 			Recipe:  []string{"devtool hugo test"},
 		},
 		{Name: "fix", Comment: "Rewrites what Hugo deprecated in the templates.", Recipe: []string{"devtool hugo fix"}},
 		{Name: "fmt", Comment: "Formats the templates, keeping what they render.", Recipe: []string{"devtool hugo fmt"}},
 		{Name: "lint", Comment: "Reports each partial and render hook without its contract.", Recipe: []string{"devtool hugo lint"}},
 		{Name: "vet", Comment: "Reports what in the templates Hugo finds only when it renders them.", Recipe: []string{"devtool hugo vet"}},
+		{
+			Name:    "golden",
+			Comment: "After a change meant to change what the example site or a golden test renders: review the difference.",
+			Recipe:  []string{"devtool hugo golden"},
+		},
 		{Name: "deps", Comment: "Moves every module to its latest version.", Recipe: []string{"devtool hugo deps"}},
 		{Name: "generate", Comment: "The files devtool owns.", Recipe: []string{"devtool update"}},
 		{
