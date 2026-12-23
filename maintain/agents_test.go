@@ -689,6 +689,8 @@ func TestGenerateAgentsCallingAnAPI(t *testing.T) {
 			for _, want := range []string{
 				"[go-api-libs](https://github.com/go-api-libs)",
 				"Never hand-roll a call.",
+				"Google's APIs are the one exception",
+				"`google.golang.org/api` and `cloud.google.com/go`",
 				`always create its
   client with ` + "`NewClient(WithDebugFile(\"debug/<library>.json\"))`",
 				"key passed in.",
