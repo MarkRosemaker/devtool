@@ -825,6 +825,11 @@ func TestRunOne(t *testing.T) {
 				t.Fatalf("err = %v, want failure %v", err, tc.wantFailure)
 			}
 
+			// The repository's own failure, which the stream reports, and no other.
+			if _, ok := errors.AsType[*RepoFailed](err); ok != tc.wantFailure {
+				t.Errorf("err = %#v, want a RepoFailed: %v", err, tc.wantFailure)
+			}
+
 			if want := []string{map[bool]string{true: "org:", false: "user:"}[tc.wantOrg] + tc.owner}; !slices.Equal(src.prefetched, want) {
 				t.Errorf("prefetched %v, want %v", src.prefetched, want)
 			}
