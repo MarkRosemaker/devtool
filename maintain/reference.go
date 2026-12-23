@@ -12,14 +12,14 @@ import (
 	"github.com/spf13/afero"
 )
 
-// referencePath is where a Hugo module or theme documents its partials and render hooks.
+// referencePath is where a Hugo module or theme documents its templates.
 var referencePath = path.Join("docs", "reference.md")
 
 const referenceHeader = "<!-- " + generatedBy + " from each template's contract — edit those instead. -->\n"
 
 // ReferenceTask returns a task that documents a Hugo module's or theme's
-// partials and render hooks by their contracts, as tmplkit's Doc does, in
-// docs/reference.md.
+// partials, shortcodes and render hooks by their contracts, as tmplkit's
+// Doc does, in docs/reference.md.
 func ReferenceTask(repo engine.Repo) engine.Task {
 	return engine.Task{
 		Name:  "generate template reference",

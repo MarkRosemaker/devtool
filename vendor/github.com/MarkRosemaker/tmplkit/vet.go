@@ -18,15 +18,20 @@ type Module struct {
 
 	// Layouts holds the templates, as the layouts folder does.
 	Layouts fs.FS
+
+	// Content holds the pages, as the content folder does, where Vet is to
+	// check the shortcode calls in them.
+	Content fs.FS
 }
 
-// Problem is something [Vet] found in a template.
+// Problem is something [Vet] found in a template, or in a page.
 type Problem struct {
-	// File is the template's path in the module's layouts.
-	File string
-	Line int
+	// File is the template's path in the module's layouts, or the page's in its content where Content.
+	File    string
+	Line    int
+	Content bool
 
-	// Check names the check that found it: partial, exists, func, args, contract or params.
+	// Check names the check that found it: partial, exists, func, args, contract, params or shortcode.
 	Check   string
 	Message string
 }
@@ -34,7 +39,8 @@ type Problem struct {
 func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Line, p.Message) }
 
 // Vet reports what in mod's templates Hugo finds only when it renders them,
-// when it parses them, or never:
+// when it parses them, or never, and what in mod's pages breaks a
+// shortcode's contract, where mod holds its content folder:
 //
 //   - partial: a partial called by name that neither mod, the modules it
 //     imports nor Hugo defines, unless a templates.Exists asks for it first;
@@ -42,19 +48,27 @@ func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Lin
 //     for has no extension;
 //   - func: a function or namespace member Hugo does not have;
 //   - args: a call with the wrong number of arguments;
-//   - contract: a contract that declares what Vet cannot read, a partial
-//     reading a parameter its contract does not declare, and a partial or
-//     render hook that returns where its contract says it does not, or the
-//     other way round;
+//   - contract: a contract that declares what Vet cannot read, a partial or
+//     shortcode reading a parameter its contract does not declare, a partial
+//     or render hook that returns where its contract says it does not, or
+//     the other way round, and a shortcode that reads .Inner where its
+//     contract declares no inner, or the other way round, or reads a
+//     parameter with a position only one of the two ways;
 //   - params: a call that passes a partial a parameter its contract does not
-//     declare, or leaves out one it needs.
+//     declare, or leaves out one it needs, and a shortcode call in a page
+//     that does the same, gives a value of the wrong type, or is closed
+//     where the contract declares no inner, or the other way round;
+//   - shortcode: a shortcode tag in a page that Hugo cannot read.
 //
 // A partial's contract is the comment it starts with, where the comment's
 // first word is the partial's name. Its last paragraph, where it has more
 // than one, declares a parameter on each line, as "size int" or "size int
 // optional", or the one value it takes as ". page.Page", and what it returns
 // as "returns template.HTML". A render hook's contract declares only the dot
-// Hugo gives it, as ". hooks.LinkContext" for _markup/render-link.html.
+// Hugo gives it, as ". hooks.LinkContext" for _markup/render-link.html. A
+// shortcode's declares the parameters a call gives it by name, as "theme
+// string", or by position too, as "0 id string", and what a call takes
+// between its tags, as "inner template.HTML".
 //
 // imports are the modules mod imports, directly or not. A template that does
 // not parse is an error.
@@ -66,6 +80,9 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 
 	// The contract of each partial a module's file defines, nil where it has none or one Vet cannot read.
 	contracts := map[string]*contract{}
+
+	// The same for each shortcode, by the name a call gives it.
+	shortcodes := map[string]*contract{}
 
 	var files []*vetter
 
@@ -85,13 +102,21 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 				v.contract, v.contractProblems = readContract(s, trees[name].Root, src)
 			}
 
+			var (
+				by  map[string]*contract
+				key string
+			)
+
 			if p, ok := cutPartials(name); ok {
-				key := partialKey(p)
-				if _, ok := contracts[key]; !ok {
-					contracts[key] = v.contract
-					if len(v.contractProblems) > 0 {
-						contracts[key] = nil
-					}
+				by, key = contracts, partialKey(p)
+			} else if p, ok := cutShortcodes(name); ok {
+				by, key = shortcodes, shortcodeKey(p)
+			}
+
+			if _, ok := by[key]; !ok && by != nil {
+				by[key] = v.contract
+				if len(v.contractProblems) > 0 {
+					by[key] = nil
 				}
 			}
 
@@ -117,11 +142,52 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 		problems = append(problems, v.problems...)
 	}
 
+	if mod.Content != nil {
+		err := fs.WalkDir(mod.Content, ".", func(name string, d fs.DirEntry, err error) error {
+			switch {
+			case err != nil:
+				return err
+			case strings.HasPrefix(d.Name(), ".") && name != ".":
+				if d.IsDir() {
+					return fs.SkipDir
+				}
+
+				return nil
+			case d.IsDir() || !contentExts[strings.ToLower(path.Ext(name))]:
+				return nil
+			}
+
+			src, err := fs.ReadFile(mod.Content, name)
+			if err != nil {
+				return err
+			}
+
+			problems = append(problems, calls(name, src, shortcodes)...)
+
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	slices.SortFunc(problems, func(a, b Problem) int {
-		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Message, b.Message))
+		return cmp.Or(compareBool(a.Content, b.Content), cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Message, b.Message))
 	})
 
 	return problems, nil
+}
+
+// compareBool puts false before true.
+func compareBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case b:
+		return -1
+	}
+
+	return 1
 }
 
 // walkTemplates calls fn with each template of m, parsed with its comments.
@@ -155,6 +221,15 @@ func walkTemplates(m Module, fn func(name string, src []byte, trees map[string]*
 
 		return nil
 	})
+}
+
+// cutShortcodes is the name of the shortcode a template defines, where it is one.
+func cutShortcodes(tmpl string) (string, bool) {
+	if p, ok := strings.CutPrefix(tmpl, "_shortcodes/"); ok {
+		return p, true
+	}
+
+	return strings.CutPrefix(tmpl, "shortcodes/")
 }
 
 // cutPartials is the name of the partial a template defines, where it is one.
@@ -554,6 +629,11 @@ func (v *vetter) body() {
 	}
 
 	if len(v.contractProblems) > 0 {
+		return
+	}
+
+	if v.kind == "shortcode" {
+		v.shortcodeBody()
 		return
 	}
 

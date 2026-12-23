@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/MarkRosemaker/tmplkit"
@@ -20,10 +21,12 @@ import (
 
 // Vet reports what in the templates of the repository and of the Hugo
 // projects in it, such as its example site, Hugo finds only when it renders
-// them, or never, as [tmplkit.Vet] does. Each project is vetted with every
-// module it imports, directly or not, which Hugo finds as it does to build
-// the project: in _vendor, in the module cache or over the network. A
-// problem's File is the template's path in the repository.
+// them, or never, as [tmplkit.Vet] does, and each shortcode call in a
+// project's pages that breaks the shortcode's contract. Each project is
+// vetted with every module it imports, directly or not, which Hugo finds as
+// it does to build the project: in _vendor, in the module cache or over the
+// network. A problem's File is the template's or the page's path in the
+// repository.
 func (r Repository) Vet(ctx context.Context) ([]tmplkit.Problem, error) {
 	return r.checkProjects(ctx, func(mods []tmplkit.Module) ([]tmplkit.Problem, error) {
 		return tmplkit.Vet(mods[0], mods[1:]...)
@@ -99,8 +102,10 @@ func (r Repository) checkProject(ctx context.Context, dir, self string, check fu
 	}
 
 	var (
-		mods  []tmplkit.Module
-		files map[string]string
+		mods []tmplkit.Module
+
+		// files are the repository paths of the project's templates and pages.
+		files, pages map[string]string
 	)
 
 	// The project comes first, then the modules it imports.
@@ -117,18 +122,19 @@ func (r Repository) checkProject(ctx context.Context, dir, self string, check fu
 			return nil, err
 		}
 
-		if mods == nil {
-			files = map[string]string{}
-			for name, src := range sources {
-				if !path.IsAbs(src) {
-					src = path.Join(dir, src)
-				}
+		mod := tmplkit.Module{Path: m.Path, Layouts: layouts}
 
-				files[name] = src
+		if mods == nil {
+			content, contentSources, err := m.pages()
+			if err != nil {
+				return nil, err
 			}
+
+			mod.Content = content
+			files, pages = inRepository(dir, sources), inRepository(dir, contentSources)
 		}
 
-		mods = append(mods, tmplkit.Module{Path: m.Path, Layouts: layouts})
+		mods = append(mods, mod)
 	}
 
 	if mods == nil {
@@ -136,11 +142,31 @@ func (r Repository) checkProject(ctx context.Context, dir, self string, check fu
 	}
 
 	problems, err := check(mods)
-	for i := range problems {
-		problems[i].File = files[problems[i].File]
+	for i, p := range problems {
+		if p.Content {
+			problems[i].File = pages[p.File]
+		} else {
+			problems[i].File = files[p.File]
+		}
 	}
 
 	return problems, err
+}
+
+// inRepository maps each name to its source's path in the repository, where
+// sources are paths in the project's folder dir, or absolute.
+func inRepository(dir string, sources map[string]string) map[string]string {
+	files := map[string]string{}
+
+	for name, src := range sources {
+		if !path.IsAbs(src) {
+			src = path.Join(dir, src)
+		}
+
+		files[name] = src
+	}
+
+	return files
 }
 
 // layouts returns the module's templates as Hugo mounts them in layouts, and
@@ -150,8 +176,48 @@ func (m hugoModule) layouts() (fs.FS, map[string]string, error) {
 	mem := afero.NewMemMapFs()
 	sources := map[string]string{}
 
-	for _, mount := range m.Mounts {
-		if mount.Target != "layouts" && !strings.HasPrefix(mount.Target, "layouts/") {
+	err := m.walk("layouts", func(_ int, source, target, name, rel string) error {
+		dest := strings.TrimPrefix(path.Join(strings.TrimPrefix(target, "layouts"), rel), "/")
+		sources[dest] = path.Join(source, rel)
+
+		return readInto(mem, dest, name)
+	})
+
+	return afero.NewIOFS(mem), sources, err
+}
+
+// pages returns the files the module mounts in content, each once, and the
+// file each came from, as layouts does. A file two mounts reach, as
+// content/no where content is mounted too, is the first one's. Two
+// languages may mount different files at the same path, so each mount's
+// files are in a folder of their own, named by its place in the list.
+func (m hugoModule) pages() (fs.FS, map[string]string, error) {
+	mem := afero.NewMemMapFs()
+	sources := map[string]string{}
+	seen := map[string]bool{}
+
+	err := m.walk("content", func(i int, source, _, name, rel string) error {
+		if seen[name] {
+			return nil
+		}
+
+		seen[name] = true
+		dest := path.Join(strconv.Itoa(i), rel)
+		sources[dest] = path.Join(source, rel)
+
+		return readInto(mem, dest, name)
+	})
+
+	return afero.NewIOFS(mem), sources, err
+}
+
+// walk calls fn with each file the module mounts in component, such as
+// layouts: the mount's place in the list, its source and target, the file's
+// name on the machine, and its path in the source, which is "" where the
+// source is the file itself and starts with a slash otherwise.
+func (m hugoModule) walk(component string, fn func(i int, source, target, name, rel string) error) error {
+	for i, mount := range m.Mounts {
+		if mount.Target != component && !strings.HasPrefix(mount.Target, component+"/") {
 			continue
 		}
 
@@ -170,20 +236,21 @@ func (m hugoModule) layouts() (fs.FS, map[string]string, error) {
 				return err
 			}
 
-			data, err := os.ReadFile(name)
-			if err != nil {
-				return err
-			}
-
-			rel := filepath.ToSlash(strings.TrimPrefix(name, src))
-			dest := strings.TrimPrefix(path.Join(strings.TrimPrefix(mount.Target, "layouts"), rel), "/")
-			sources[dest] = path.Join(filepath.ToSlash(mount.Source), rel)
-
-			return afero.WriteFile(mem, dest, data, 0o644)
+			return fn(i, filepath.ToSlash(mount.Source), mount.Target, name, filepath.ToSlash(strings.TrimPrefix(name, src)))
 		}); err != nil {
-			return nil, nil, err
+			return err
 		}
 	}
 
-	return afero.NewIOFS(mem), sources, nil
+	return nil
+}
+
+// readInto writes the file name on the machine into mem at dest.
+func readInto(mem afero.Fs, dest, name string) error {
+	data, err := os.ReadFile(name)
+	if err != nil {
+		return err
+	}
+
+	return afero.WriteFile(mem, dest, data, 0o644)
 }

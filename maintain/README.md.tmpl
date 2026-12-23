@@ -90,7 +90,7 @@
 - [**Go Reference**](https://pkg.go.dev/github.com/{{ .Owner }}/{{ .Name }}): API documentation.
 {{ end -}}
 {{ with .Reference -}}
-- [**Template Reference**]({{ . }}): the partials and render hooks, as their contracts document them.
+- [**Template Reference**]({{ . }}): the partials, shortcodes and render hooks, as their contracts document them.
 {{ end -}}
 {{ range .Docs -}}
 - [**{{ .Title }}**]({{ .Path }}): {{ .Summary }}.

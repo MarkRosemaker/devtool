@@ -8,13 +8,14 @@ import (
 	"github.com/spf13/afero"
 )
 
-// TestReferenceDocumentsTheTemplates: the reference holds each partial's
-// contract under devtool's marker, linking the template from docs/, and a
-// stale one is written over.
+// TestReferenceDocumentsTheTemplates: the reference holds each partial's and
+// shortcode's contract under devtool's marker, linking the template from
+// docs/, and a stale one is written over.
 func TestReferenceDocumentsTheTemplates(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	writeFile(t, fs, "go.mod", "module github.com/faetools/module-x\n\ngo 1.27\n")
 	writeFile(t, fs, "layouts/partials/card.html", "{{/*\ncard shows a page.\n\n. page.Page\n*/}}")
+	writeFile(t, fs, "layouts/shortcodes/note.html", "{{/* note notes, in a box.\n\ninner template.HTML */}}")
 	writeFile(t, fs, referencePath, referenceHeader+"stale")
 
 	if err := generateReference(fs); err != nil {
@@ -32,6 +33,8 @@ func TestReferenceDocumentsTheTemplates(t *testing.T) {
 		"- [card](#card) shows a page.\n",
 		"Takes `page.Page` as its dot.\n",
 		"[`layouts/partials/card.html`](../layouts/partials/card.html)",
+		"## Shortcodes\n",
+		"- [note](#note) notes, in a box.\n",
 	} {
 		if !strings.Contains(string(got), want) {
 			t.Errorf("the reference lacks %q:\n%s", want, got)
@@ -43,14 +46,14 @@ func TestReferenceDocumentsTheTemplates(t *testing.T) {
 	}
 }
 
-// TestReferenceOfNothing: a repository with no partial or render hook has no
-// reference, and one devtool wrote before goes. Without layouts/, it needs
-// no go.mod.
+// TestReferenceOfNothing: a repository with no partial, shortcode or render
+// hook, as one of page layouts alone, has no reference, and one devtool
+// wrote before goes. Without layouts/, it needs no go.mod.
 func TestReferenceOfNothing(t *testing.T) {
 	for name, files := range map[string]map[string]string{
 		"no layouts":   {},
-		"no partial":   {"go.mod": "module m\n", "layouts/shortcodes/note.html": "note"},
-		"stale":        {"go.mod": "module m\n", "layouts/shortcodes/note.html": "note", referencePath: referenceHeader + "# Reference\n"},
+		"page layouts": {"go.mod": "module m\n", "layouts/_default/single.html": "page"},
+		"stale":        {"go.mod": "module m\n", "layouts/_default/single.html": "page", referencePath: referenceHeader + "# Reference\n"},
 		"stale, empty": {referencePath: referenceHeader},
 	} {
 		t.Run(name, func(t *testing.T) {
