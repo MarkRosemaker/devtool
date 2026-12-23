@@ -393,6 +393,10 @@ func generateReadme(fs afero.Fs, owner, name string, private bool, coverage floa
 		return err
 	}
 
+	if err := readmeInAnotherCase(fs, data.hasContent()); err != nil {
+		return err
+	}
+
 	if !data.hasContent() {
 		split, err := adoptExistingReadme(fs, name)
 		if err != nil {
