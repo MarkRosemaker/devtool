@@ -138,7 +138,12 @@ resolve it, for an agent to pick up. GitHub refuses a body over 65,536
 characters, so a test run that said more is cut to fit (`issue_body.go`):
 each failing test's block, every `FAIL`, `panic:` and `# package` line, and as
 much of the end as there is room for, with a note of how many lines were left
-out. Any other failure, such as a Hugo build's, is filed from
+out. A Hugo repository's example site failing its strict build is filed as
+a build failure of its own, from `issue_site.md.tmpl`: the repository's
+files and the calls Hugo deprecated that its `WARN` and `ERROR` lines name,
+the lines themselves, what the repairs left where the run tried them, and
+`devtool hugo test` to build it again. Its marker leaves out the directory
+the run copied the repository to, which differs every run. Any other failure is filed from
 `issue_failure.md.tmpl` with the whole error, shortened the same way. A run stops at its first failure, so a repository
 has one such issue at most, refreshed with whatever failed last. Every such issue carries the label
 `devtool`, and one of `coverage`, `failing on main`, `dependency update breaks

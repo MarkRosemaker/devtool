@@ -250,6 +250,15 @@ func hugoFails(dir, more string) error {
 	}
 }
 
+// npmFails is the install of an example site's npm packages failing, as a build of it begins.
+func npmFails(dir, more string) error {
+	return ghrepo.ExecError{
+		Cmd: "npm ci --prefix /tmp/hugorepo-" + dir + "/repo/exampleSite --no-audit --no-fund",
+		Out: more + "npm ERR! code E403",
+		Err: errors.New("exit status 1"),
+	}
+}
+
 // Every other failure is filed too, as one issue however it varies, and
 // closed once a run succeeds.
 func TestEveryOtherFailureIsFiled(t *testing.T) {
@@ -257,7 +266,7 @@ func TestEveryOtherFailureIsFiled(t *testing.T) {
 		errors.New("pushing: rejected"),
 		fmt.Errorf("testing before any changes: %w", errors.New("no go.mod")),
 		ghrepo.ExecError{Cmd: "go mod tidy", Err: errors.New("exit status 1")},
-		fmt.Errorf("testing before any changes: %w", hugoFails("2019592697", "")),
+		fmt.Errorf("testing before any changes: %w", npmFails("2019592697", "")),
 	} {
 		r, ok, _ := reportOf(event.Result{Err: err}, engine.Spec{}, facts{})
 		if !ok {
@@ -272,8 +281,8 @@ func TestEveryOtherFailureIsFiled(t *testing.T) {
 
 	svc, src, rec := appWithEvents(t, "")
 
-	for i, more := range []string{"", "hugo: collected modules in 721 ms\n"} {
-		src.coverErrs["alice/app"] = []error{hugoFails(strconv.Itoa(483267741+i), more)}
+	for i, more := range []string{"", "npm http fetch GET 403 in 721ms\n"} {
+		src.coverErrs["alice/app"] = []error{npmFails(strconv.Itoa(483267741+i), more)}
 
 		if err := svc.Run(t.Context()); err != nil {
 			t.Fatal(err)
@@ -296,11 +305,11 @@ func TestEveryOtherFailureIsFiled(t *testing.T) {
 		t.Errorf("labels = %v, want %v", got, want)
 	}
 
-	if title := issue.GetTitle(); title != "Maintained run fails: testing before any changes: hugo fails" {
+	if title := issue.GetTitle(); title != "Maintained run fails: testing before any changes: npm fails" {
 		t.Errorf("title = %q", title)
 	}
 
-	if !strings.Contains(issue.GetBody(), "collected modules") {
+	if !strings.Contains(issue.GetBody(), "http fetch") {
 		t.Errorf("the issue lacks the error:\n%s", issue.GetBody())
 	}
 
@@ -513,5 +522,111 @@ func TestAnUnrelatedFailureClosesNothing(t *testing.T) {
 
 	if state := src.issues["alice/app"][0].GetState(); state != "open" {
 		t.Errorf("the issue is %s after a run that failed otherwise, want open", state)
+	}
+}
+
+// siteFails is a strict build of an example site failing over a template and
+// a call Hugo has deprecated, in the copy under dir.
+func siteFails(dir string) error {
+	return ghrepo.ExecError{
+		Cmd: "hugo --source /tmp/hugorepo-" + dir + "/repo/exampleSite --gc --minify --panicOnWarning",
+		Out: `WARN  deprecated: .Site.Data was deprecated in Hugo v0.156.0 and will be removed in a future release. Use hugo.Data instead.` + "\n" +
+			`ERROR render of "/" failed: "/tmp/hugorepo-` + dir + `/repo/layouts/partials/x.html:5:3": execute of template failed` + "\n" +
+			`ERROR render of "/about/" failed: "/tmp/hugorepo-` + dir + `/repo/layouts/partials/x.html:5:3": execute of template failed`,
+		Err: errors.New("exit status 1"),
+	}
+}
+
+// A failing build of a Hugo repository's example site is filed as a build
+// failure of its own: what its warnings and errors name, the lines themselves,
+// what the repairs left where the run tried them, and how to build it again.
+func TestAFailingSiteBuildIsFiledWithItsWarnings(t *testing.T) {
+	const names = "layouts/partials/x.html, .Site.Data"
+
+	for _, tc := range []struct {
+		name         string
+		err          error
+		label        label
+		title        string
+		want, unwant []string
+	}{
+		{
+			name: "on main, unrepaired",
+			err: fmt.Errorf("testing before any changes: %w\n\n%w",
+				siteFails("1"), fmt.Errorf("after hugo fix, still failing: %w", siteFails("2"))),
+			label: failingOnMain,
+			title: buildFailsOnMain + ": " + names,
+			want: []string{
+				"example site failing to\nbuild on `main`", "- `layouts/partials/x.html`\n- `.Site.Data`\n",
+				"Use hugo.Data instead.", "## What the repairs left", "after hugo fix, still failing",
+				"`devtool hugo test`", "on the first run that finds `main` building",
+			},
+			unwant: []string{"make test-race", "-shuffle", "## The change that broke it"},
+		},
+		{
+			name:   "on main, with nothing to repair",
+			err:    fmt.Errorf("testing before any changes: %w", siteFails("1")),
+			label:  failingOnMain,
+			title:  buildFailsOnMain + ": " + names,
+			unwant: []string{"## What the repairs left"},
+		},
+		{
+			name:   "after a dependency update",
+			err:    fmt.Errorf("%s%schanged: go.mod\n%w", updateDependencies, failedAfterChanges, siteFails("1")),
+			label:  depsBreakBuild,
+			title:  `Build fails after "update dependencies": ` + names,
+			want:   []string{"## The change that broke it", "changed: go.mod", "with the build passing"},
+			unwant: []string{"## What the repairs left"},
+		},
+		{
+			name:  "naming nothing",
+			err:   fmt.Errorf("testing before any changes: %w", hugoFails("1", "")),
+			label: failingOnMain,
+			title: buildFailsOnMain + ": the example site",
+			want:  []string{"Authentication failed"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, ok, err := reportOf(event.Result{Err: tc.err}, engine.Spec{}, facts{Owner: "alice", Name: "site"})
+			if err != nil || !ok {
+				t.Fatalf("reportOf = %v, %v", ok, err)
+			}
+
+			if r.label != tc.label || r.title != tc.title {
+				t.Errorf("filed %q as %q, want %q as %q", r.title, r.label.name, tc.title, tc.label.name)
+			}
+
+			for _, want := range tc.want {
+				if !strings.Contains(r.body, want) {
+					t.Errorf("the issue lacks %q:\n%s", want, r.body)
+				}
+			}
+
+			for _, unwant := range tc.unwant {
+				if strings.Contains(r.body, unwant) {
+					t.Errorf("the issue has %q:\n%s", unwant, r.body)
+				}
+			}
+		})
+	}
+}
+
+// The same failing build is the same issue, wherever the run copied the repository to.
+func TestASiteBuildsMarkerIgnoresWhereItWasBuilt(t *testing.T) {
+	for _, fails := range []func(string) error{siteFails, func(dir string) error { return hugoFails(dir, "") }} {
+		var markers []string
+
+		for _, dir := range []string{"1234", "98765"} {
+			f, ok := parseTestFailure(fmt.Errorf("testing before any changes: %w", fails(dir)))
+			if !ok {
+				t.Fatal("a failing site build was not read as one")
+			}
+
+			markers = append(markers, f.marker())
+		}
+
+		if markers[0] != markers[1] {
+			t.Errorf("markers = %v, want one", markers)
+		}
 	}
 }

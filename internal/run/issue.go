@@ -62,9 +62,13 @@ type facts struct {
 // ShortCommit is the commit as GitHub abbreviates it.
 func (f facts) ShortCommit() string { return f.Commit[:min(len(f.Commit), 12)] }
 
-// testFailure is a repository's tests failing in a maintained run.
+// testFailure is a repository's tests failing in a maintained run: its Go
+// tests, or the build of a Hugo repository's example site.
 type testFailure struct {
 	facts
+
+	// Site marks a failing build of a Hugo repository's example site.
+	Site bool
 
 	// Task is the task whose change broke the tests, and Changes what it
 	// changed. Task is empty where the tests failed on main, before any change.
@@ -80,6 +84,10 @@ type testFailure struct {
 	// Unpushed are what the run committed, none of it pushed because the tests failed.
 	Unpushed []string
 
+	// Unrepaired is why the repairs the run tried on main did not cure it,
+	// empty where it tried none.
+	Unrepaired string
+
 	Marker string
 }
 
@@ -94,13 +102,24 @@ const (
 // false for any other failure.
 func parseTestFailure(err error) (testFailure, bool) {
 	exec, ok := errors.AsType[ghrepo.ExecError](err)
-	if !ok || !strings.HasPrefix(exec.Cmd, "go test") {
+	if !ok {
 		return testFailure{}, false
 	}
 
 	f := testFailure{Command: exec.Cmd, Output: strings.TrimSpace(exec.Out)}
 
-	if msg := err.Error(); !strings.HasPrefix(msg, failedBeforeChanges) {
+	switch {
+	case strings.HasPrefix(exec.Cmd, "go test"):
+	case strings.HasPrefix(exec.Cmd, "hugo "):
+		f.Site = true
+	default:
+		return testFailure{}, false
+	}
+
+	if msg := err.Error(); strings.HasPrefix(msg, failedBeforeChanges) {
+		// The engine adds why the repairs it tried did not cure it.
+		_, f.Unrepaired, _ = strings.Cut(msg, exec.Error()+"\n\n")
+	} else {
 		before, after, ok := strings.Cut(msg, failedAfterChanges)
 		if !ok {
 			return testFailure{}, false
@@ -108,6 +127,12 @@ func parseTestFailure(err error) (testFailure, bool) {
 
 		f.Task = before
 		f.Changes, _, _ = strings.Cut(after, "\n"+exec.Error())
+	}
+
+	if f.Site {
+		f.Failing = failingInSite(f.Output)
+
+		return f, true
 	}
 
 	f.Failing = failingTests(f.Output)
@@ -149,8 +174,33 @@ func failingTests(out string) []string {
 	return nil
 }
 
-// Build reports whether a package failed to build, rather than its tests.
-func (f testFailure) Build() bool { return failedBuild.MatchString(f.Output) }
+var (
+	// siteFile is a file of the repository a Hugo build names, in the copy
+	// it builds, whose directory differs every run.
+	siteFile = regexp.MustCompile(`/repo/([^"\s:]+):\d+`)
+	// deprecated is a call Hugo has deprecated.
+	deprecated = regexp.MustCompile(`deprecated: (\S+) was deprecated`)
+)
+
+// failingInSite names what a Hugo build failed over: the repository's files
+// its warnings and errors name, then the deprecated calls they name.
+func failingInSite(out string) []string {
+	var names []string
+
+	for _, re := range []*regexp.Regexp{siteFile, deprecated} {
+		for _, m := range re.FindAllStringSubmatch(out, -1) {
+			if !slices.Contains(names, m[1]) {
+				names = append(names, m[1])
+			}
+		}
+	}
+
+	return names
+}
+
+// Build reports whether a package or the site failed to build, rather than
+// the tests.
+func (f testFailure) Build() bool { return f.Site || failedBuild.MatchString(f.Output) }
 
 // label is what the failure is about: main itself, or the task that broke
 // the build or the tests.
@@ -203,7 +253,11 @@ func (f testFailure) title() string {
 		names += fmt.Sprintf(" and %d more", more)
 	}
 
-	if names == "" {
+	switch {
+	case names != "":
+	case f.Site:
+		names = "the example site"
+	default:
 		names = "the suite"
 	}
 
@@ -305,12 +359,15 @@ func (f runFailure) title() string {
 var (
 	//go:embed issue_tests.md.tmpl
 	testsIssueText string
+	//go:embed issue_site.md.tmpl
+	siteIssueText string
 	//go:embed issue_coverage.md.tmpl
 	coverageIssueText string
 	//go:embed issue_failure.md.tmpl
 	failureIssueText string
 
 	testsIssue    = template.Must(template.New("tests").Parse(testsIssueText))
+	siteIssue     = template.Must(template.New("site").Parse(siteIssueText))
 	coverageIssue = template.Must(template.New("coverage").Parse(coverageIssueText))
 	failureIssue  = template.Must(template.New("failure").Parse(failureIssueText))
 )
@@ -333,6 +390,10 @@ func reportOf(res event.Result, spec engine.Spec, run facts) (report, bool, erro
 		f.facts, f.Unpushed = run, res.Commits
 		f.Marker = f.marker()
 		r, tmpl, data = report{label: f.label(), marker: f.Marker, title: f.title()}, testsIssue, f
+
+		if f.Site {
+			tmpl = siteIssue
+		}
 	} else if c, ok := parseCoverageSlip(res.Err, spec, res); ok {
 		c.facts = run
 		c.Marker = c.marker()

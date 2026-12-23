@@ -1,0 +1,75 @@
+<!-- {{ .Marker }} -->
+A maintained run of devtool found this repository's example site failing to
+build
+{{- if .Task }} after its task **{{ .Task }}** changed the repository. The
+change was not committed, and the run discarded it: `main` is as it was, and
+the work is to make it take the change.
+{{- else }} on `main`, before the run changed anything: `main` itself is broken.
+{{- end }}
+
+## What failed
+
+{{ range .Failing }}- `{{ . }}`
+{{ end }}
+The build is strict: it fails at the first warning, such as a call Hugo has
+deprecated. These are the warnings and errors it gave:
+
+```text
+{{ .Output }}
+```
+{{- if .Unrepaired }}
+
+## What the repairs left
+
+The run tried its repairs first, `hugo fix` and the Sass migration, which
+cure what a new Hugo or Dart Sass breaks. They did not cure this, so it
+discarded them:
+
+```text
+{{ .Unrepaired }}
+```
+{{- end }}
+
+## Reproducing it
+
+- **Commit:** [`{{ .ShortCommit }}`](https://github.com/{{ .Owner }}/{{ .Name }}/commit/{{ .Commit }}), `main` as the run found it.
+- **Command**, run at the repository root: `devtool hugo test`. It builds the
+  example site as the run did, with the Hugo devtool.json pins, on a copy, so
+  nothing in the repository changes. `make test` runs it too.
+- `devtool hugo fix` makes the changes the repairs would.
+{{- if .Task }}
+
+## The change that broke it
+
+The task **{{ .Task }}** made this change, which the run tested before
+committing it:
+
+```text
+{{ .Changes }}
+```
+
+Making the same change on a branch brings the failure back.
+{{- end }}
+{{- if .Unpushed }}
+
+The run committed {{ range $i, $c := .Unpushed }}{{ if $i }}, {{ end }}**{{ $c }}**{{ end }}, but pushed
+nothing, because the build failed. The next run makes those commits again.
+{{- end }}
+
+## Resolving it
+
+- `AGENTS.md`, at the repository root, says how to work here. `make ready`
+  passes before every commit.
+- Fix the cause. Do not loosen the build to make it pass.
+- Open a pull request that says `Fixes` and this issue's number, so that
+  merging it closes this issue. Otherwise devtool closes it, with a comment,
+{{- if .Task }}
+  on the first run whose change goes in with the build passing.
+{{- else }}
+  on the first run that finds `main` building.
+{{- end }}
+- devtool files no second issue for this failure while this one is open: it
+  finds this one by the comment at the top, and brings it up to date each
+  time the failure comes back. Leave that comment as it is.
+
+Last seen by devtool {{ .Version }} at {{ .Time }}.
