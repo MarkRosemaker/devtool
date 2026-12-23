@@ -166,7 +166,19 @@ func update(ctx context.Context, positional []string, o updateOptions) error {
 		return errors.New(`with --config, name what to maintain: "all", or one "owner/name"`)
 	}
 
-	return maintained(ctx, o.cfgPath, target, o.commit, o.verbose, events)
+	return reported(o.asJSON, maintained(ctx, o.cfgPath, target, o.commit, o.verbose, events))
+}
+
+// reported is err, except for a repository's own failure where the run streams
+// events: the reader has it there, on its repo_done and in the issue filed,
+// and a second copy as the exit status would only repeat it, buried in logs.
+// At a terminal it stays the exit status, for whoever is waiting on that.
+func reported(asJSON bool, err error) error {
+	if _, ok := errors.AsType[*run.RepoFailed](err); ok && asJSON {
+		return nil
+	}
+
+	return err
 }
 
 // requireLatest hands the run to the latest published build where this is not

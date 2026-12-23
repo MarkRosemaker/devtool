@@ -161,9 +161,10 @@ func (s *Service) Run(ctx context.Context) error {
 // Past that, it goes through the same execute path as Run, so a
 // single-repository update reports exactly like one row of a full run would.
 //
-// Unlike Run, a failure in the repository itself is returned as an error, not
-// only carried in the event stream — this is most often run by a person at a
-// terminal watching for the exit code, not unattended.
+// Unlike Run, a failure in the repository itself is returned as well as carried
+// in the event stream, as a [RepoFailed]: a person at a terminal watches for the
+// exit code. A reader of the stream has it already, and "update --json" exits
+// cleanly on it.
 func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 	cfg, err := s.loadConfig(ctx)
 	if err != nil {
@@ -220,8 +221,19 @@ func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 		return err
 	}
 
-	return res.Err
+	if res.Err != nil {
+		return &RepoFailed{Err: res.Err}
+	}
+
+	return nil
 }
+
+// RepoFailed is a repository's own failure, which the run has reported on its
+// repo_done already, as it would for any repository of a full run.
+type RepoFailed struct{ Err error }
+
+func (e *RepoFailed) Error() string { return e.Err.Error() }
+func (e *RepoFailed) Unwrap() error { return e.Err }
 
 // lookupRepo finds a repository's configuration by owner and name, and
 // reports whether the owner is a GitHub organisation.

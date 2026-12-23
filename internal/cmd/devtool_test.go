@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -333,6 +335,27 @@ func TestAListedRunNeedsAToken(t *testing.T) {
 		err := maintained(t.Context(), filepath.Join(dir, "config.json"), target, true, false, nil)
 		if err == nil || !strings.Contains(err.Error(), run.TokenEnv) {
 			t.Errorf("%s: err = %v, want the missing token named", target, err)
+		}
+	}
+}
+
+// A repository's own failure is the exit status at a terminal, and left to the events where they stream.
+func TestReported(t *testing.T) {
+	failed := fmt.Errorf("maintaining: %w", &run.RepoFailed{Err: errors.New("coverage fell")})
+	other := errors.New("no token")
+
+	for _, tc := range []struct {
+		asJSON bool
+		err    error
+		want   error
+	}{
+		{false, failed, failed},
+		{true, failed, nil},
+		{true, other, other},
+		{true, nil, nil},
+	} {
+		if got := reported(tc.asJSON, tc.err); !errors.Is(got, tc.want) {
+			t.Errorf("reported(%t, %v) = %v, want %v", tc.asJSON, tc.err, got, tc.want)
 		}
 	}
 }
