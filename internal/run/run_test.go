@@ -201,7 +201,7 @@ func TestAFailureIsReportedOnce(t *testing.T) {
 	results, _ := s.execute(t.Context(), graph, &plan{
 		keys:  []string{u.key()},
 		units: map[string]*unit{u.key(): u},
-	})
+	}, nil)
 
 	if len(done) != 1 {
 		t.Fatalf("reported %d times, want once: %+v", len(done), done)

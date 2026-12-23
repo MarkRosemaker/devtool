@@ -21,6 +21,7 @@ import (
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/google/go-github/v80/github"
+	"github.com/spf13/afero"
 )
 
 // fakeSource opens real git repositories under a temporary directory, and
@@ -365,6 +366,21 @@ func gitRun(t *testing.T, dir string, args ...string) string {
 	}
 
 	return strings.TrimSpace(string(out))
+}
+
+// landCode commits a change to the repository's code, as a pull bringing one in would, once however often it pulls.
+func landCode(t *testing.T, repo *fakeRepo, n int) {
+	t.Helper()
+
+	if err := afero.WriteFile(repo.Fs(), "landed.go", fmt.Appendf(nil, "package a\n\nconst Landed = %d\n", n), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, args := range [][]string{{"add", "landed.go"}, {"commit", "-q", "--allow-empty", "-m", "land code"}} {
+		if out, err := repo.ExecCommand(t.Context(), "git", args...); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
 }
 
 func writeFile(t *testing.T, path, content string) {

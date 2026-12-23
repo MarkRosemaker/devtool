@@ -3,7 +3,7 @@ module github.com/MarkRosemaker/devtool
 go 1.27.0
 
 require (
-	github.com/MarkRosemaker/devtool-engine v0.0.0-20261220170557-edbded6e953c
+	github.com/MarkRosemaker/devtool-engine v0.0.0-20261223002758-f5dbce8bf4dd
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261220170634-cbc63f3de2a2
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261221050935-5e1de03ce94e
 	github.com/MarkRosemaker/gorepo v0.0.0-20261221051457-ce4469d75bf7

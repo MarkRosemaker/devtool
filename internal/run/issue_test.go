@@ -466,8 +466,10 @@ func TestABrokenChangeIsClosedOnceItGoesIn(t *testing.T) {
 func TestCoverageIsClosedOnlyOnceBackAtTheFloor(t *testing.T) {
 	svc, src := app(t, `"coverage": 85`)
 
-	for _, cov := range []float64{70, 75, 82} {
+	for i, cov := range []float64{70, 75, 82} {
 		src.coverage["alice/app"] = cov
+		// Coverage moves with the code, which a run as the last left it does not test again.
+		src.onPull["alice/app"] = func() { landCode(t, src.repo("alice/app"), i) }
 
 		if err := svc.Run(t.Context()); err != nil {
 			t.Fatal(err)

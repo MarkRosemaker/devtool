@@ -1,13 +1,16 @@
 package run
 
 import (
+	"context"
 	"encoding/json"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
+	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/google/go-github/v80/github"
@@ -153,7 +156,7 @@ func TestUpdateDependenciesGenerates(t *testing.T) {
 		"gen.txt": "package a\n\nconst B = 1\n",
 	})
 
-	if err := repo.updateDependencies(t.Context()); err != nil {
+	if err := repo.updated(engine.Spec{}, repo.UpdateDependencies)(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -171,11 +174,46 @@ func TestUpdateToolsGenerates(t *testing.T) {
 		"gen.txt": "package a\n\nconst B = 1\n",
 	})
 
-	if err := repo.updateTools(t.Context()); err != nil {
+	if err := repo.updated(engine.Spec{}, repo.UpdateTools)(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "b.go")); err != nil {
 		t.Errorf("the generator did not run: %v", err)
+	}
+}
+
+// Vetting, fixing, linting and generating are what a repository nothing has changed in skips.
+func TestThePureTasks(t *testing.T) {
+	repo, _ := newGoRepository(t, map[string]string{"go.mod": "module example.com/test\n\ngo 1.26\n"})
+
+	var pure []string
+
+	for _, task := range tasks(&engine.Runner{}, repo, engine.Spec{}, "v1.0.0") {
+		if task.Pure {
+			pure = append(pure, task.Name)
+		}
+	}
+
+	if want := []string{"go fix", "go vet", "golang-ci lint fix", "go generate"}; !slices.Equal(pure, want) {
+		t.Errorf("pure = %v, want %v", pure, want)
+	}
+}
+
+// An update that left the repository as its last clean run did has nothing new to generate.
+func TestUpdateThatMovedNothingDoesNotGenerate(t *testing.T) {
+	repo, dir := newGoRepository(t, map[string]string{
+		"go.mod":  "module example.com/test\n\ngo 1.26\n",
+		"gen.go":  "package a\n\n//go:generate cp gen.txt b.go\n",
+		"gen.txt": "package a\n\nconst B = 1\n",
+	})
+
+	unchanged := engine.Spec{Unchanged: func(context.Context) bool { return true }}
+	if err := repo.updated(unchanged, func(context.Context) error { return nil })(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "b.go")); err == nil {
+		t.Error("the generator ran after an update that changed nothing")
 	}
 }
