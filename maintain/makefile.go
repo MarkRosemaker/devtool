@@ -137,10 +137,14 @@ type repoShape struct {
 	// LoggoTemplate is true when the repo has a loggo.template
 	LoggoTemplate bool
 
-	// FollowLog is true where the binary is a web app's, which logs to a file
-	// under logs/ as well as to stdout (MarkRosemaker/webapp), so run can have
-	// loggo follow that file (see follow in Makefile.tmpl).
+	// FollowLog is true where the binary is a web app's that runs locally. It
+	// logs to a file under logs/ as well as to stdout (MarkRosemaker/webapp),
+	// so run can have loggo follow that file (see follow in Makefile.tmpl).
 	FollowLog bool
+
+	// Cloud is true where the binary is a web app's that runs in the cloud,
+	// as one with auth does: run starts it by itself, without loggo.
+	Cloud bool
 
 	// Tools are what the tools target installs: sqlc joins the house
 	// tools where the repository declares a database.
@@ -214,9 +218,12 @@ func houseTargets(shape repoShape) []makeTarget {
 
 		// Quoted, because cmd.exe runs a path with a slash in it only quoted.
 		runRecipe := `"$(BINARY)" $(ARGS) | loggo stream` + loggoArgs
-		// Silent, as make would otherwise echo all of follow's script.
-		if shape.FollowLog {
+		switch {
+		case shape.FollowLog:
+			// Silent, as make would otherwise echo all of follow's script.
 			runRecipe = "@$(call follow," + strings.TrimSpace(loggoArgs) + ")"
+		case shape.Cloud:
+			runRecipe = `"$(BINARY)" $(ARGS)`
 		}
 
 		ready.Prereqs = append(ready.Prereqs, "build")
@@ -662,7 +669,8 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 			return repoShape{}, err
 		} else if isMain {
 			shape.Binary, shape.Pkg = name, "./"
-			shape.FollowLog = true
+			shape.Cloud = def.Webapp != nil && def.Webapp.Auth
+			shape.FollowLog = !shape.Cloud
 		}
 	}
 
