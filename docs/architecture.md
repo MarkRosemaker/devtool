@@ -71,7 +71,7 @@ settling the modules after it (`tasks.go`). The next run sends them on
 repository cost last time. A run over every repository also records how
 long opening them took, as `opening`.
 
-A run that got through a Go repository also records in `last_run.json`
+A run that got through a repository also records in `last_run.json`
 where it left it (`clean`): the commit, and the Go that `go version`
 reports. The next run then skips what nothing since could change
 (`unchanged.go`): the test going in, whose recorded coverage stands, and
@@ -100,6 +100,15 @@ generated Go files (those headed "Code generated … DO NOT EDIT"), vendored
 code, versions in go.mod or files that are not Go changed. A regenerated
 library, the most common change in a run, is then not linted over. What its
 new API means for the code by hand is linted the next time that code changes.
+
+A Hugo site is skipped the same way, by its own rule (`hugoUnchangedSince`).
+Its test going in is the build of its example site, and its pure tasks are
+formatting, linting and vetting the templates. Fixing them and migrating
+the Sass are repairs, and faesite's maintain reads Notion, so those always
+run. What builds a site is Hugo and the tools devtool.json pins, so another Go
+is no change to it. Only go.sum, devtool.json with the same pins, and what
+`maintain.Inert` names do not matter. Hugo modules are not vendored, so a
+moved module version in go.mod matters, as do package.json and its lock.
 
 What a run starts reads its owners' private modules with the run's token
 (`auth.go`). Once `config.json` is read, the run adds `github.com/<owner>`,

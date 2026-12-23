@@ -10,15 +10,19 @@ import (
 	"github.com/MarkRosemaker/devtool/internal/config"
 )
 
-// Only Go code is skipped while unchanged: a repository with its own test is left to it.
+// Go code and a Hugo site are each skipped by their own rule: only Go code by Go's version.
 func TestWithUnchanged(t *testing.T) {
-	if withUnchanged(engine.Spec{}, nil, config.Clean{}).Unchanged == nil {
-		t.Error("Go code is never skipped")
+	repo, dir := newGoRepository(t, map[string]string{"go.mod": vendMod})
+	clean := commitClean(t, repo, dir)
+	clean.Go = "go1.1"
+
+	if withUnchanged(engine.Spec{}, repo, clean).Unchanged(t.Context()) {
+		t.Error("Go code is skipped under another Go")
 	}
 
 	own := engine.Spec{Test: func(context.Context) (float64, error) { return 0, nil }}
-	if withUnchanged(own, nil, config.Clean{}).Unchanged != nil {
-		t.Error("a repository with its own test is skipped")
+	if !withUnchanged(own, repo, clean).Unchanged(t.Context()) {
+		t.Error("a Hugo site is not skipped under another Go, which does not build it")
 	}
 }
 
@@ -192,5 +196,58 @@ func TestLintUnchangedSince(t *testing.T) {
 	repo, dir := newGoRepository(t, map[string]string{"go.mod": vendMod})
 	if clean := commitClean(t, repo, dir); lintUnchangedSince(t.Context(), repo, config.Clean{Commit: clean.Commit, Go: "go1.1"}) {
 		t.Error("another Go is no change to the linter")
+	}
+}
+
+// TestHugoUnchangedSince: what a Hugo site can change since its last clean run
+// and still be skipped, and what it cannot.
+func TestHugoUnchangedSince(t *testing.T) {
+	const mod = "module github.com/alice/site\n\ngo 1.26\n\nrequire github.com/alice/theme v1.0.0\n"
+
+	for _, tc := range []struct {
+		name   string
+		change map[string]string
+		remove []string
+		want   bool
+	}{
+		{name: "nothing", want: true},
+		{name: "its documentation", change: map[string]string{"README.md": "# new\n", "AGENTS/x.md": "x"}, want: true},
+		{name: "the checksums", change: map[string]string{"go.sum": "x"}, want: true},
+		{name: "a definition with the same pins", change: map[string]string{"devtool.json": `{"description":"new","tools":{"hugo":"v0.150.0"}}`}, want: true},
+		{name: "Hugo's pin", change: map[string]string{"devtool.json": `{"tools":{"hugo":"v0.151.0"}}`}},
+		{name: "a module's version", change: map[string]string{"go.mod": "module github.com/alice/site\n\ngo 1.26\n\nrequire github.com/alice/theme v1.1.0\n"}},
+		{name: "a template", change: map[string]string{"layouts/partials/x.html": "y"}},
+		{name: "a template gone", remove: []string{"layouts/partials/x.html"}},
+		{name: "a new stylesheet", change: map[string]string{"assets/main.scss": "a {}\n"}},
+		{name: "the configuration", change: map[string]string{"config/_default/module.yaml": "imports: []\n"}},
+		{name: "the node packages", change: map[string]string{"package.json": `{"devDependencies":{}}`}},
+		{name: "their lock", change: map[string]string{"package-lock.json": "{}"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo, dir := newGoRepository(t, map[string]string{
+				"go.mod": mod, "devtool.json": `{"tools":{"hugo":"v0.150.0"}}`,
+				"config/_default/module.yaml": "imports:\n", "layouts/partials/x.html": "x",
+			})
+			clean := commitClean(t, repo, dir)
+
+			for path, content := range tc.change {
+				writeFile(t, filepath.Join(dir, path), content)
+			}
+
+			for _, path := range tc.remove {
+				if err := os.Remove(filepath.Join(dir, path)); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if got := hugoUnchangedSince(t.Context(), repo, clean); got != tc.want {
+				t.Errorf("unchanged = %t, want %t", got, tc.want)
+			}
+		})
+	}
+
+	repo, dir := newGoRepository(t, map[string]string{"go.mod": mod})
+	if clean := commitClean(t, repo, dir); hugoUnchangedSince(t.Context(), repo, config.Clean{Go: clean.Go}) {
+		t.Error("a site with no clean run to go by is skipped")
 	}
 }

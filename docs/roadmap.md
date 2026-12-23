@@ -120,21 +120,6 @@ The Windows package of Dart Sass runs through `sass.bat`, and the migrator
 is a script Windows does not run by its first line, so a symlink in GOBIN
 cannot stand in for either: each needs a shim of its own.
 
-## Skipping what nothing changed, for Hugo
-
-A Go repository that nothing has changed in since its last clean run skips
-its test going in and its pure tasks (`internal/run/unchanged.go`). A Hugo
-repository brings its own test, so it is left out, and runs everything every
-time. What carrying it over takes:
-
-- The site build going in is the test to skip. Hugo's pin in devtool.json
-  already counts as a change, as do `package.json` and its lock.
-- Formatting and vetting the templates are the pure tasks. Hugo fix and the
-  Sass migration are repairs, and faesite's maintain reads Notion, so neither
-  is pure.
-- Hugo modules are rarely vendored, so a moved version in go.mod is a change
-  there, and the gain is mostly on runs where nothing moved.
-- The toolchain that matters is Hugo, at its pin, rather than `go version`.
 
 ## Hugo in local runs
 
