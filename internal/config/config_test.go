@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -191,7 +192,7 @@ func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(state.Steps["a/one"], steps(3)) || !slices.Equal(state.Steps["a/two"], steps(2)) || state.Time.IsZero() {
+	if !reflect.DeepEqual(state.Steps["a/one"], steps(3)) || !reflect.DeepEqual(state.Steps["a/two"], steps(2)) || state.Time.IsZero() {
 		t.Errorf("state = %+v", state)
 	}
 }

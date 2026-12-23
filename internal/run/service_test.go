@@ -314,7 +314,7 @@ func (r *fakeRepo) GoTestCover(context.Context) (float64, error) {
 	return r.src.coverage[r.key], nil
 }
 
-func (r *fakeRepo) sequence(string) engine.Sequence {
+func (r *fakeRepo) sequence(string, config.Clean) engine.Sequence {
 	return func(*engine.Runner, engine.Repo, engine.Spec) []engine.Task {
 		r.src.mu.Lock()
 		build := r.src.tasks[r.key]

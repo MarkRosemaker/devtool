@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/devtool/internal/config"
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/go-git/go-git/v6"
 	"github.com/go-git/go-git/v6/plumbing/client"
@@ -72,7 +73,7 @@ type maintainedRepo interface {
 	engine.Repo
 	Dependencies() ([]*modfile.Require, error)
 	Commit(paths []string, message string) error
-	sequence(version string) engine.Sequence
+	sequence(version string, clean config.Clean) engine.Sequence
 	test() (func(context.Context) (float64, error), error)
 
 	// The issues a run files about the repository, and their labels.

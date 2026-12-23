@@ -4,6 +4,7 @@ import (
 	"context"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/devtool/internal/config"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/hugorepo"
 )
@@ -44,23 +45,35 @@ const licenseHolder = "Marco Rösler (MarkRosemaker)"
 // Vetting, fixing, linting and generating are pure: on a repository as its last
 // clean run left it, with the same Go and tool pins, they find what they found
 // then, so they are skipped, as is the generating after an update that moved
-// nothing that matters.
+// nothing that matters. Linting is skipped too where only generated code,
+// vendored code or versions moved, which the linter reports nothing in.
+//
+// Updating tells its parts apart, the generating included, for a run's
+// timings to say which of them the time goes to.
 //
 // A maintained run moves every tool pin to the latest release, which it
 // has the network to ask about.
 func tasks(
-	r *engine.Runner, repo *repository, spec engine.Spec, version string,
+	r *engine.Runner, repo *repository, spec engine.Spec, version string, clean config.Clean,
 ) []engine.Task {
 	return []engine.Task{
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		maintain.GoDirectiveTask(repo, maintain.GoFloor()),
-		{Name: "update tools", Short: "tools", Run: repo.updated(spec, repo.UpdateTools)},
-		{Name: "update dependencies", Short: "deps", Run: repo.updated(spec, repo.UpdateDependencies)},
+		{Name: "update tools", Short: "tools", Run: repo.updated(spec,
+			part{"get", repo.GoGetTools}, part{"tidy", repo.GoModTidy}, part{"vendor", repo.GoModVendor})},
+		{Name: "update dependencies", Short: "deps", Run: repo.updated(spec,
+			part{"get", repo.GoGetAll}, part{"tidy", repo.GoModTidy}, part{"vendor", repo.GoModVendor})},
 		{Name: "go fix", Short: "fix", Run: repo.GoFix, Pure: true},
 		{Name: "go vet", Short: "vet", Run: repo.GoVet, Pure: true},
-		{Name: "golang-ci lint fix", Short: "lintfix", Pure: true, Run: func(ctx context.Context) error {
-			return r.Serialise(repo.GolangCILintFix)(ctx)
-		}},
+		{
+			Name: "golang-ci lint fix", Short: "lintfix", Pure: true,
+			Unchanged: func(ctx context.Context) bool {
+				return lintUnchangedSince(ctx, repo, clean)
+			},
+			Run: func(ctx context.Context) error {
+				return r.Serialise(repo.GolangCILintFix)(ctx)
+			},
+		},
 		{Name: "go generate", Short: "generate", Run: repo.generate, Pure: true},
 	}
 }
@@ -121,12 +134,13 @@ func faesiteTask(hugo *hugorepo.Repository) engine.Task {
 	}}
 }
 
-// updated runs update, then generates with the new versions, so the generated
-// code changes in the same commit as what changed it. An update that left the
-// repository as its last clean run did has nothing new to generate.
-func (repo *repository) updated(spec engine.Spec, update func(context.Context) error) func(context.Context) error {
+// updated runs the parts of an update, then generates with the new versions,
+// so the generated code changes in the same commit as what changed it. An
+// update that left the repository as its last clean run did has nothing new
+// to generate.
+func (repo *repository) updated(spec engine.Spec, update ...part) func(context.Context) error {
 	return func(ctx context.Context) error {
-		if err := update(ctx); err != nil {
+		if err := runParts(ctx, update...); err != nil {
 			return err
 		}
 
@@ -138,16 +152,34 @@ func (repo *repository) updated(spec engine.Spec, update func(context.Context) e
 	}
 }
 
+// part is one command of a task, timed apart from the rest.
+type part struct {
+	name string
+	run  func(context.Context) error
+}
+
+// runParts runs parts in order, announcing each, and stops at the first to fail.
+func runParts(ctx context.Context, parts ...part) error {
+	for _, p := range parts {
+		done := engine.Part(ctx, p.name)
+		err := p.run(ctx)
+
+		done()
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 // generate runs the generators and settles the module files after them:
 // generated code can import a package go.mod does not require or vendor/
 // does not hold yet, as a generated test did on sec-edgar, and the tests
 // after the task would fail over it.
 func (repo *repository) generate(ctx context.Context) error {
-	if err := repo.GoGenerate(ctx); err != nil {
-		return err
-	}
-
-	return repo.SettleModules(ctx)
+	return runParts(ctx, part{"generate", repo.GoGenerate}, part{"settle", repo.SettleModules})
 }
 
 // sequence is the [engine.Sequence] the engine calls for this repository,
@@ -157,7 +189,7 @@ func (repo *repository) generate(ctx context.Context) error {
 // repository already: [tasks] reaches for gorepo operations that
 // engine.Repo deliberately does not name. A sequence cannot fail, so a kind
 // that cannot be read becomes a task that fails with the reason.
-func (repo *repository) sequence(version string) engine.Sequence {
+func (repo *repository) sequence(version string, clean config.Clean) engine.Sequence {
 	return func(r *engine.Runner, _ engine.Repo, spec engine.Spec) []engine.Task {
 		hugo, kind, err := repo.hugoKind()
 		switch {
@@ -168,7 +200,7 @@ func (repo *repository) sequence(version string) engine.Sequence {
 		case hugo != nil:
 			return hugoTasks(repo, hugo, kind, spec, version)
 		default:
-			return tasks(r, repo, spec, version)
+			return tasks(r, repo, spec, version, clean)
 		}
 	}
 }

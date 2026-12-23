@@ -476,7 +476,7 @@ func (s *Service) maintain(
 
 	spec := withUnchanged(s.spec(ctx, u), u.repo, clean)
 
-	res := s.runner.Update(ctx, u.repo, spec, u.repo.sequence(s.version), events)
+	res := s.runner.Update(ctx, u.repo, spec, u.repo.sequence(s.version, clean), events)
 	u.clean = cleanAfter(ctx, u, res)
 
 	s.reportIssues(ctx, u, spec, res, events)

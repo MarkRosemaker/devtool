@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
+	"github.com/MarkRosemaker/devtool/internal/config"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/gorepo"
 )
@@ -23,7 +24,7 @@ func TestTheMaintainedSequenceWritesTheDefinition(t *testing.T) {
 	// so a zero repository is enough.
 	repo := &repository{Repository: &gorepo.Repository{}}
 
-	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843")
+	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843", config.Clean{})
 
 	want := maintain.UpdateTask(nil, maintain.UpdateOptions{}).Name
 
@@ -44,7 +45,7 @@ func TestTheMaintainedSequenceWritesTheDefinition(t *testing.T) {
 func TestToolsAreUpdatedBeforeTheyGenerate(t *testing.T) {
 	repo := &repository{Repository: &gorepo.Repository{}}
 
-	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843")
+	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843", config.Clean{})
 
 	index := func(name string) int {
 		return slices.IndexFunc(seq, func(task engine.Task) bool { return task.Name == name })
@@ -116,7 +117,7 @@ func TestAMaintainedRunMovesWhatOnlyItMoves(t *testing.T) {
 // code the new version allows.
 func TestTheGoLineIsRaisedBeforeTheDependencies(t *testing.T) {
 	repo := &repository{Repository: &gorepo.Repository{}}
-	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843")
+	seq := tasks(&engine.Runner{}, repo, engine.Spec{}, "v0.0.0-20260917155344-c047bdcfd843", config.Clean{})
 
 	names := make([]string, len(seq))
 	for i, task := range seq {

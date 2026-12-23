@@ -3,6 +3,7 @@ package run
 import (
 	"errors"
 	"math"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,22 +13,37 @@ import (
 )
 
 // stepTimer times each repository's steps from the events a run emits. A
-// step that runs inside another is timed as part of it.
+// step that runs inside another is timed as part of it, and as one of its
+// parts.
 type stepTimer struct {
 	mu    sync.Mutex
-	open  map[string]openStep
+	open  map[string]*openStep
 	steps map[string][]event.StepTime
 }
 
-// openStep is a repository's step under way.
+// openStep is a repository's step under way, and the part of it under way.
 type openStep struct {
 	task  string
 	index int
 	start time.Time
+
+	part      string
+	partStart time.Time
+	parts     []event.StepTime
 }
 
 func newStepTimer() *stepTimer {
-	return &stepTimer{open: map[string]openStep{}, steps: map[string][]event.StepTime{}}
+	return &stepTimer{open: map[string]*openStep{}, steps: map[string][]event.StepTime{}}
+}
+
+// timed is the step or part that began at start and ended with ev, its wait left out.
+func timed(task string, start time.Time, ev event.Event) event.StepTime {
+	return event.StepTime{
+		Task:    task,
+		Seconds: tenths(ev.Time.Sub(start).Seconds() - ev.Waited),
+		Waited:  tenths(ev.Waited),
+		Skipped: ev.Skipped,
+	}
 }
 
 func (t *stepTimer) observe(ev event.Event) {
@@ -36,27 +52,36 @@ func (t *stepTimer) observe(ev event.Event) {
 
 	switch ev.Kind {
 	case event.TaskStart:
-		// A step inside the one under way carries its index.
+		// A step inside the one under way carries its index, and is a part of it.
 		if o, ok := t.open[ev.Repo]; ok && o.index == ev.TaskIndex {
+			o.part, o.partStart = ev.Task, ev.Time
+
 			return
 		}
 
-		t.open[ev.Repo] = openStep{task: ev.Task, index: ev.TaskIndex, start: ev.Time}
+		t.open[ev.Repo] = &openStep{task: ev.Task, index: ev.TaskIndex, start: ev.Time}
 	case event.TaskDone:
 		o, ok := t.open[ev.Repo]
-		if !ok || o.task != ev.Task || o.index != ev.TaskIndex {
+		if !ok || o.index != ev.TaskIndex {
+			return
+		}
+
+		if o.part != "" && ev.Task == o.part {
+			o.parts = append(o.parts, timed(strings.TrimPrefix(o.part, o.task+" → "), o.partStart, ev))
+
+			return
+		}
+
+		if o.task != ev.Task {
 			return
 		}
 
 		delete(t.open, ev.Repo)
 
 		// The time it waited its turn is the run's contention, not its work.
-		t.steps[ev.Repo] = append(t.steps[ev.Repo], event.StepTime{
-			Task:    o.task,
-			Seconds: tenths(ev.Time.Sub(o.start).Seconds() - ev.Waited),
-			Waited:  tenths(ev.Waited),
-			Skipped: ev.Skipped,
-		})
+		step := timed(o.task, o.start, ev)
+		step.Parts = o.parts
+		t.steps[ev.Repo] = append(t.steps[ev.Repo], step)
 	case event.RunStart, event.RunDone, event.RunProgress, event.RepoStart, event.RepoDone,
 		event.RepoPushed, event.Unmaintained, event.IssueFiled, event.IssueClosed:
 	}
