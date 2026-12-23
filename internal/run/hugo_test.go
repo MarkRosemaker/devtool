@@ -331,3 +331,23 @@ func TestRunMaintainsHugoRepositories(t *testing.T) {
 		t.Errorf("installs = %v, want %v", ops.installs, want)
 	}
 }
+
+// Formatting, linting and vetting the templates are what a site nothing has
+// changed in skips: fixing them and migrating its Sass are repairs, and
+// faesite's maintain reads Notion.
+func TestTheHugoPureTasks(t *testing.T) {
+	src := newFakeSource(t)
+	src.add("alice", "module", hugoModule("module"))
+
+	var pure []string
+
+	for _, task := range opened(t, src, "module").sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{}) {
+		if task.Pure {
+			pure = append(pure, task.Name)
+		}
+	}
+
+	if want := []string{"format templates", "lint templates", "vet templates"}; !slices.Equal(pure, want) {
+		t.Errorf("pure = %v, want %v", pure, want)
+	}
+}

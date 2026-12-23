@@ -97,7 +97,7 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 	tasks := []engine.Task{
 		{Name: "hugo fix", Short: "fix", Run: func(context.Context) error { return hugo.Fix() }, Repair: true},
 		{Name: "migrate sass", Short: "sass", Run: hugo.MigrateSass, Repair: true},
-		{Name: "format templates", Short: "fmt", Run: hugo.Format},
+		{Name: "format templates", Short: "fmt", Run: hugo.Format, Pure: true},
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 	}
 
@@ -118,8 +118,8 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 
 	return append(tasks,
 		engine.Task{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
-		engine.Task{Name: "lint templates", Short: "lint", Run: withHugo(maintain.LintHugo)},
-		engine.Task{Name: "vet templates", Short: "vet", Run: withHugo(maintain.VetHugo)},
+		engine.Task{Name: "lint templates", Short: "lint", Run: withHugo(maintain.LintHugo), Pure: true},
+		engine.Task{Name: "vet templates", Short: "vet", Run: withHugo(maintain.VetHugo), Pure: true},
 	)
 }
 

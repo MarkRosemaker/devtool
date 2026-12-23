@@ -38,10 +38,12 @@ func cleanState(ctx context.Context, repo engine.Repo) (config.Clean, error) {
 	}, nil
 }
 
-// withUnchanged has spec skip what nothing since clean changed, for Go code.
-// A repository that brings its own test, such as a Hugo site, is left to it.
+// withUnchanged has spec skip what nothing since clean changed: by the rules
+// for Go code, or for a Hugo site where the repository brings its own test.
 func withUnchanged(spec engine.Spec, repo engine.Repo, clean config.Clean) engine.Spec {
-	if spec.Test == nil {
+	if spec.Test != nil {
+		spec.Unchanged = func(ctx context.Context) bool { return hugoUnchangedSince(ctx, repo, clean) }
+	} else {
 		spec.Unchanged = func(ctx context.Context) bool { return unchangedSince(ctx, repo, clean) }
 	}
 
@@ -56,9 +58,34 @@ func unchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) b
 	_, err := repo.Fs().Stat("vendor/modules.txt")
 	vendored := err == nil
 
-	return changedOnly(ctx, repo, clean, func(p string) bool {
+	return changedOnly(ctx, repo, clean, true, func(p string) bool {
 		return ignorable(ctx, repo, clean.Commit, p, vendored)
 	})
+}
+
+// hugoUnchangedSince reports that nothing since clean could change what a Hugo
+// site's build or a pure task on its templates finds. What builds it is Hugo
+// and the tools devtool.json pins, not the Go installed, so only the files
+// count: a module version moved in go.mod is a change, since Hugo modules are
+// not vendored, and so are package.json and its lock.
+func hugoUnchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) bool {
+	return changedOnly(ctx, repo, clean, false, func(p string) bool {
+		return hugoIgnorable(ctx, repo, clean.Commit, p)
+	})
+}
+
+// hugoIgnorable reports that a change to p since commit cannot change what a
+// Hugo site's build or its template checks find: go.sum, which only checks the
+// modules, devtool.json where its pins have not moved, and what is inert.
+func hugoIgnorable(ctx context.Context, repo engine.Repo, commit, p string) bool {
+	switch p {
+	case "go.sum":
+		return true
+	case maintain.DefinitionPath:
+		return compare(ctx, repo, commit, p, samePins)
+	default:
+		return maintain.Inert(p)
+	}
 }
 
 // lintUnchangedSince reports that nothing since clean could change what the
@@ -67,20 +94,20 @@ func unchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) b
 // so a regenerated library, its vendored dependencies and the versions in its
 // go.mod are left to the next change to hand-written code to lint over.
 func lintUnchangedSince(ctx context.Context, repo engine.Repo, clean config.Clean) bool {
-	return changedOnly(ctx, repo, clean, func(p string) bool {
+	return changedOnly(ctx, repo, clean, true, func(p string) bool {
 		return lintIgnorable(ctx, repo, clean.Commit, p)
 	})
 }
 
-// changedOnly reports that the toolchain is clean's and that every path changed
-// since clean, committed or not, is one ignore lets pass. Anything it cannot
-// tell is a change.
-func changedOnly(ctx context.Context, repo engine.Repo, clean config.Clean, ignore func(p string) bool) bool {
+// changedOnly reports that every path changed since clean, committed or not,
+// is one ignore lets pass, and where sameGo, that Go is clean's too. Anything
+// it cannot tell is a change.
+func changedOnly(ctx context.Context, repo engine.Repo, clean config.Clean, sameGo bool, ignore func(p string) bool) bool {
 	if clean.Commit == "" {
 		return false
 	}
 
-	if now, err := cleanState(ctx, repo); err != nil || now.Go != clean.Go {
+	if now, err := cleanState(ctx, repo); err != nil || sameGo && now.Go != clean.Go {
 		return false
 	}
 
