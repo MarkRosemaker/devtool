@@ -25,6 +25,28 @@ import (
 // the project: in _vendor, in the module cache or over the network. A
 // problem's File is the template's path in the repository.
 func (r Repository) Vet(ctx context.Context) ([]tmplkit.Problem, error) {
+	return r.checkProjects(ctx, func(mods []tmplkit.Module) ([]tmplkit.Problem, error) {
+		return tmplkit.Vet(mods[0], mods[1:]...)
+	})
+}
+
+// Lint reports what in the templates of the repository and of the Hugo
+// projects in it, such as its example site, breaks the rules tmplkit holds
+// them to, as [tmplkit.Lint] does: a partial or render hook that does not
+// start with its contract. It lints each project's own templates, as Hugo
+// mounts them, not those of the modules it imports, which their own
+// repositories lint. A problem's File is the template's path in the
+// repository.
+func (r Repository) Lint(ctx context.Context) ([]tmplkit.Problem, error) {
+	return r.checkProjects(ctx, func(mods []tmplkit.Module) ([]tmplkit.Problem, error) {
+		return tmplkit.Lint(mods[0])
+	})
+}
+
+// checkProjects runs check on the modules of each Hugo project in the
+// repository, the project's own first, and returns what it reports, sorted
+// by file.
+func (r Repository) checkProjects(ctx context.Context, check func([]tmplkit.Module) ([]tmplkit.Problem, error)) ([]tmplkit.Problem, error) {
 	mods, err := goMods(r)
 	if err != nil {
 		return nil, err
@@ -38,7 +60,7 @@ func (r Repository) Vet(ctx context.Context) ([]tmplkit.Problem, error) {
 	var problems []tmplkit.Problem
 
 	for _, mod := range mods {
-		found, err := r.vetProject(ctx, path.Dir(mod), self)
+		found, err := r.checkProject(ctx, path.Dir(mod), self, check)
 		if err != nil {
 			return nil, err
 		}
@@ -62,10 +84,10 @@ type hugoModule struct {
 	} `json:"mounts"`
 }
 
-// vetProject vets the Hugo project in dir with the modules Hugo resolves for
-// it. self is the repository's module, which the project takes from the
-// repository, never from a copy it vendors.
-func (r Repository) vetProject(ctx context.Context, dir, self string) ([]tmplkit.Problem, error) {
+// checkProject runs check on the Hugo project in dir and the modules Hugo
+// resolves for it. self is the repository's module, which the project takes
+// from the repository, never from a copy it vendors.
+func (r Repository) checkProject(ctx context.Context, dir, self string, check func([]tmplkit.Module) ([]tmplkit.Problem, error)) ([]tmplkit.Problem, error) {
 	args := []string{"config", "mounts", "--source", dir, "--quiet", "--logLevel", "error"}
 	if self != "" {
 		args = append(args, "--ignoreVendorPaths", self)
@@ -113,7 +135,7 @@ func (r Repository) vetProject(ctx context.Context, dir, self string) ([]tmplkit
 		return nil, fmt.Errorf("hugo config mounts listed no module for %s", dir)
 	}
 
-	problems, err := tmplkit.Vet(mods[0], mods[1:]...)
+	problems, err := check(mods)
 	for i := range problems {
 		problems[i].File = files[problems[i].File]
 	}

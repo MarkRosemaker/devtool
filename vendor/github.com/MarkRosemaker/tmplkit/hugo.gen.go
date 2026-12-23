@@ -516,3 +516,13 @@ var hugoPartials = []string{
 	"schema.html",
 	"twitter_cards.html",
 }
+
+var hugoHooks = map[string]string{
+	"blockquote":  "hooks.BlockquoteContext",
+	"codeblock":   "hooks.CodeblockContext",
+	"heading":     "hooks.HeadingContext",
+	"image":       "hooks.ImageLinkContext",
+	"link":        "hooks.LinkContext",
+	"passthrough": "hooks.PassthroughContext",
+	"table":       "hooks.TableContext",
+}

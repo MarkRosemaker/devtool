@@ -19,6 +19,9 @@ false. Hugo finds these only when it renders the template, or never. A
 partial can declare what it takes and returns in the comment it starts with,
 and Vet holds the partial and every call to it to that contract.
 
+It lints them, as Go's linters do Go code: every partial and render hook
+starts with its contract, as every exported Go name has a doc comment.
+
 ## Usage
 
 Format runs the gotmplfmt on PATH:
@@ -60,6 +63,16 @@ page    page.Page
 size    int  optional
 returns template.HTML
 */}}
+```
+
+A render hook's contract declares the dot Hugo gives it, as
+`. hooks.LinkContext` for `_markup/render-link.html`, and nothing else.
+
+Lint reports each partial and render hook that does not start with its
+contract:
+
+```go
+problems, err := tmplkit.Lint(tmplkit.Module{Path: "github.com/faetools/module-images", Layouts: os.DirFS("layouts")})
 ```
 
 Vet then reports `{{ partial "card" (dict "sise" 3) }}`, which passes a parameter

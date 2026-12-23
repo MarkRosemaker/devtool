@@ -42,9 +42,9 @@ func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Lin
 //     for has no extension;
 //   - func: a function or namespace member Hugo does not have;
 //   - args: a call with the wrong number of arguments;
-//   - contract: a partial's contract that declares what Vet cannot read, a
-//     partial reading a parameter its contract does not declare, and a
-//     partial that returns where its contract says it does not, or the
+//   - contract: a contract that declares what Vet cannot read, a partial
+//     reading a parameter its contract does not declare, and a partial or
+//     render hook that returns where its contract says it does not, or the
 //     other way round;
 //   - params: a call that passes a partial a parameter its contract does not
 //     declare, or leaves out one it needs.
@@ -53,7 +53,8 @@ func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Lin
 // first word is the partial's name. Its last paragraph, where it has more
 // than one, declares a parameter on each line, as "size int" or "size int
 // optional", or the one value it takes as ". page.Page", and what it returns
-// as "returns template.HTML".
+// as "returns template.HTML". A render hook's contract declares only the dot
+// Hugo gives it, as ". hooks.LinkContext" for _markup/render-link.html.
 //
 // imports are the modules mod imports, directly or not. A template that does
 // not parse is an error.
@@ -69,30 +70,7 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 	var files []*vetter
 
 	for i, m := range append([]Module{mod}, imports...) {
-		err := fs.WalkDir(m.Layouts, ".", func(name string, d fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return err
-			case strings.HasPrefix(d.Name(), ".") && name != ".":
-				if d.IsDir() {
-					return fs.SkipDir
-				}
-
-				return nil
-			case d.IsDir():
-				return nil
-			}
-
-			src, err := fs.ReadFile(m.Layouts, name)
-			if err != nil {
-				return err
-			}
-
-			trees, err := parseTemplate(name, src, parse.ParseComments)
-			if err != nil {
-				return fmt.Errorf("%s: %w", m.Path, err)
-			}
-
+		err := walkTemplates(m, func(name string, src []byte, trees map[string]*parse.Tree) {
 			// A define names a template of its own, as an inline partial.
 			for _, tmpl := range append([]string{name}, slices.Collect(maps.Keys(trees))...) {
 				if p, ok := cutPartials(tmpl); ok {
@@ -102,10 +80,13 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 
 			v := &vetter{name: name, src: src, trees: trees}
 
+			if s, ok := subjectOf(name); ok {
+				v.kind = s.kind
+				v.contract, v.contractProblems = readContract(s, trees[name].Root, src)
+			}
+
 			if p, ok := cutPartials(name); ok {
 				key := partialKey(p)
-
-				v.contract, v.contractProblems = readContract(key, trees[name].Root, src)
 				if _, ok := contracts[key]; !ok {
 					contracts[key] = v.contract
 					if len(v.contractProblems) > 0 {
@@ -117,8 +98,6 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 			if i == 0 {
 				files = append(files, v)
 			}
-
-			return nil
 		})
 		if err != nil {
 			return nil, err
@@ -143,6 +122,39 @@ func Vet(mod Module, imports ...Module) ([]Problem, error) {
 	})
 
 	return problems, nil
+}
+
+// walkTemplates calls fn with each template of m, parsed with its comments.
+// Files and folders whose names start with a dot are skipped.
+func walkTemplates(m Module, fn func(name string, src []byte, trees map[string]*parse.Tree)) error {
+	return fs.WalkDir(m.Layouts, ".", func(name string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case strings.HasPrefix(d.Name(), ".") && name != ".":
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+
+			return nil
+		case d.IsDir():
+			return nil
+		}
+
+		src, err := fs.ReadFile(m.Layouts, name)
+		if err != nil {
+			return err
+		}
+
+		trees, err := parseTemplate(name, src, parse.ParseComments)
+		if err != nil {
+			return fmt.Errorf("%s: %w", m.Path, err)
+		}
+
+		fn(name, src, trees)
+
+		return nil
+	})
 }
 
 // cutPartials is the name of the partial a template defines, where it is one.
@@ -222,7 +234,8 @@ type vetter struct {
 
 	contracts map[string]*contract
 
-	// contract is the file's own, where it is a partial that has one.
+	// kind is "partial" or "render hook" where the file is one, and contract its own, where it has one.
+	kind             string
 	contract         *contract
 	contractProblems []contractProblem
 }
@@ -550,7 +563,7 @@ func (v *vetter) body() {
 
 	read := func(n parse.Node, name string) {
 		if !c.has(name) && c.dot == "" {
-			v.reportf(n, "contract", "the partial reads %q, which its contract does not declare", name)
+			v.reportf(n, "contract", "the %s reads %q, which its contract does not declare", v.kind, name)
 		}
 	}
 
@@ -633,9 +646,9 @@ func (v *vetter) body() {
 
 	switch {
 	case ret != nil && c.returns == "":
-		v.reportf(ret, "contract", "the partial returns a value, which its contract does not declare")
+		v.reportf(ret, "contract", "the %s returns a value, which its contract does not declare", v.kind)
 	case ret == nil && c.returns != "":
-		v.reportLinef(c.returnsLine, "contract", "the contract declares returns %s, but the partial has no return", c.returns)
+		v.reportLinef(c.returnsLine, "contract", "the contract declares returns %s, but the %s has no return", c.returns, v.kind)
 	}
 }
 

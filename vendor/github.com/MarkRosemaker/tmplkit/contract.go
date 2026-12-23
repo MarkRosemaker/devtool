@@ -4,9 +4,79 @@ import (
 	"fmt"
 	"go/ast"
 	"go/parser"
+	"path"
 	"strings"
 	"text/template/parse"
 )
+
+// subject is a template that takes a contract: a partial, or a render hook Hugo calls.
+type subject struct {
+	// kind is "partial" or "render hook".
+	kind string
+
+	// name is what the contract's first word must be, as img/alt or render-link.
+	name string
+
+	// hook is the kind of render hook, as link, which Hugo names after render-.
+	hook string
+}
+
+// subjectOf is the subject the template file is, where it is one.
+func subjectOf(file string) (subject, bool) {
+	if p, ok := cutPartials(file); ok {
+		return subject{kind: "partial", name: contractName(p)}, true
+	}
+
+	dir, base := path.Split(file)
+	if path.Base(dir) != "_markup" {
+		return subject{}, false
+	}
+
+	name := contractName(base)
+
+	hook, ok := strings.CutPrefix(name, "render-")
+	hook, _, _ = strings.Cut(hook, "-")
+
+	if _, known := hugoHooks[hook]; !ok || !known {
+		return subject{}, false
+	}
+
+	return subject{kind: "render hook", name: name, hook: hook}, true
+}
+
+// contractName is p up to the first dot of its file name, as a contract names it.
+func contractName(p string) string {
+	dir, base := path.Split(p)
+	id, _, _ := strings.Cut(base, ".")
+
+	return dir + id
+}
+
+// leadingComment is the comment root starts with, after whitespace, if it starts with one.
+func leadingComment(root *parse.ListNode) *parse.CommentNode {
+	for _, n := range root.Nodes {
+		if text, ok := n.(*parse.TextNode); ok && strings.TrimSpace(string(text.Text)) == "" {
+			continue
+		}
+
+		c, _ := n.(*parse.CommentNode)
+
+		return c
+	}
+
+	return nil
+}
+
+// commentText is a comment without its markers.
+func commentText(c *parse.CommentNode) string {
+	return strings.TrimSuffix(strings.TrimPrefix(c.Text, "/*"), "*/")
+}
+
+// names is whether a comment's first word names s, as a contract's does.
+func (s subject) names(comment string) bool {
+	words := strings.Fields(comment)
+	return len(words) > 0 && strings.EqualFold(contractName(words[0]), s.name)
+}
 
 // contract is what a partial's leading comment declares it takes and returns.
 type contract struct {
@@ -42,30 +112,16 @@ type contractProblem struct {
 	message string
 }
 
-// readContract reads the contract of the partial key from the comment that
-// starts root, parsed from src, if there is one: a comment whose first word
-// names the partial. Its last paragraph, where it has more than one, declares.
-func readContract(key string, root *parse.ListNode, src []byte) (*contract, []contractProblem) {
-	var comment *parse.CommentNode
-
-	for _, n := range root.Nodes {
-		if text, ok := n.(*parse.TextNode); ok && strings.TrimSpace(string(text.Text)) == "" {
-			continue
-		}
-
-		comment, _ = n.(*parse.CommentNode)
-
-		break
-	}
-
-	if comment == nil {
+// readContract reads the contract of s from the comment that starts root,
+// parsed from src, if there is one: a comment whose first word names s. Its
+// last paragraph, where it has more than one, declares.
+func readContract(s subject, root *parse.ListNode, src []byte) (*contract, []contractProblem) {
+	comment := leadingComment(root)
+	if comment == nil || !s.names(commentText(comment)) {
 		return nil, nil
 	}
 
-	text := strings.TrimSuffix(strings.TrimPrefix(comment.Text, "/*"), "*/")
-	if words := strings.Fields(text); len(words) == 0 || partialKey(words[0]) != key {
-		return nil, nil
-	}
+	text := commentText(comment)
 
 	// The last paragraph, with the line it starts on, and how many there are.
 	var (
@@ -93,11 +149,12 @@ func readContract(key string, root *parse.ListNode, src []byte) (*contract, []co
 	}
 
 	c := &contract{}
-	if paragraphs < 2 {
-		return c, nil
-	}
 
 	var problems []contractProblem
+
+	if paragraphs < 2 {
+		last = nil
+	}
 
 	declared := map[string]bool{}
 
@@ -127,6 +184,11 @@ func readContract(key string, root *parse.ListNode, src []byte) (*contract, []co
 		}
 
 		declared[name] = true
+	}
+
+	// Hugo gives a render hook its dot, and takes nothing back.
+	if want := hugoHooks[s.hook]; s.hook != "" && (c.dot != want || c.dotOptional || c.returns != "") {
+		problems = append(problems, contractProblem{first, fmt.Sprintf("%s takes only the dot Hugo gives it: its contract declares . %s and nothing else", s.name, want)})
 	}
 
 	return c, problems

@@ -91,3 +91,43 @@ func TestVetHugo(t *testing.T) {
 		})
 	}
 }
+
+// TestLintHugo: any partial or render hook without its contract fails, each
+// named by its file and line.
+func TestLintHugo(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		templates map[string]string
+		script    string
+		want      string
+	}{
+		{"none", map[string]string{"home.html": "home", "_partials/a.html": "{{/* a says a. */}}a"}, fakeMounts, ""},
+		{
+			"one",
+			map[string]string{"_partials/a.html": "a"},
+			fakeMounts,
+			"lint found 1 problem in the templates:\n" +
+				"layouts/_partials/a.html:1: partial a has no contract: start it with a comment whose first word is a",
+		},
+		{
+			"two",
+			map[string]string{"_partials/a.html": "\n{{/* Says a. */}}a", "_markup/render-link.html": "{{ .Text }}"},
+			fakeMounts,
+			"lint found 2 problems in the templates:\n" +
+				"layouts/_markup/render-link.html:1: render hook render-link has no contract: start it with a comment whose first word is render-link\n" +
+				"layouts/_partials/a.html:2: partial a starts with a comment that is no contract: its first word must be a",
+		},
+		{"Hugo fails", nil, "#!/bin/sh\necho no such module\nexit 1\n", "no such module"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := LintHugo(t.Context(), vetRepo(t, tc.templates, tc.script))
+
+			switch {
+			case tc.want == "" && err != nil:
+				t.Errorf("LintHugo = %v, want nil", err)
+			case tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)):
+				t.Errorf("LintHugo = %v, want an error holding\n%s", err, tc.want)
+			}
+		})
+	}
+}
