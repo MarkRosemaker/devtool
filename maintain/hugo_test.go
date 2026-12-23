@@ -186,7 +186,7 @@ func TestAHugoMakefile(t *testing.T) {
 
 	for _, want := range []string{
 		"\nall: ci\n", "\nci: ready verify\n", "\nready: generate fix fmt lint vet test\n", "\nfix:\n\tdevtool hugo fix\n", "\nfmt:\n\tdevtool hugo fmt\n", "\nlint:\n\tdevtool hugo lint\n", "\nvet:\n\tdevtool hugo vet\n",
-		"\ntest:\n\tdevtool hugo test\n", "\ndeps:\n\tdevtool hugo deps\n", "\ngenerate:\n\tdevtool update\n",
+		"\ntest:\n\tdevtool hugo test\n", "\ngolden:\n\tdevtool hugo golden\n", "\ndeps:\n\tdevtool hugo deps\n", "\ngenerate:\n\tdevtool update\n",
 		"\nverify: generate\n\tgit diff --exit-code\n",
 		"\ntools:\n\tgo install github.com/gohugoio/hugo@latest\n\tgo install github.com/gohugoio/gotmplfmt@latest\n\tgo install " + devtoolModule + "@latest\n",
 	} {

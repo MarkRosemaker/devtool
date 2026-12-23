@@ -26,7 +26,8 @@ problems, err := repo.Vet(ctx)           // tmplkit's vet of templates and pages
 problems, err = repo.Lint(ctx)           // tmplkit's lint: each partial and render hook starts with its contract
 err = repo.MigrateSass(ctx)              // rewrite what Dart Sass deprecated in the stylesheets
 err = repo.UpdateDependencies(ctx)       // hugo mod get -u ./..., tidy, vendor, npm locks
-coverage, err := repo.BuildCover(ctx)    // strict build of exampleSite, template coverage
+coverage, err := repo.BuildCover(ctx)    // strict build of exampleSite, template coverage, golden output
+err = repo.WriteGolden(ctx)              // write the golden output of exampleSite and testdata/*.txtar
 ```
 
 ## Additional Information

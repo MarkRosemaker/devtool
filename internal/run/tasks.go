@@ -80,8 +80,8 @@ func tasks(
 
 // hugoTasks is the sequence applied to a Hugo module or theme: what Hugo
 // deprecated, the templates formatted after that, what devtool owns, then its
-// modules, and last a lint of the templates and a vet of them with the modules
-// as updated. A Fae Site is brought up to date with Notion before its
+// modules, a lint of the templates and a vet of them with the modules as
+// updated, and last the golden output of a repository that has none. A Fae Site is brought up to date with Notion before its
 // modules, since faesite writes the configuration that imports them. Go's
 // fixers, linters and generators have no Go code to work on.
 //
@@ -120,6 +120,7 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 		engine.Task{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
 		engine.Task{Name: "lint templates", Short: "lint", Run: withHugo(maintain.LintHugo), Pure: true},
 		engine.Task{Name: "vet templates", Short: "vet", Run: withHugo(maintain.VetHugo), Pure: true},
+		goldenTask(repo, hugo),
 	)
 }
 

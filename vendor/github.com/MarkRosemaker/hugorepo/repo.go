@@ -35,12 +35,16 @@ type Repository struct {
 
 // hugo runs Hugo in the repository's root.
 func (r Repository) hugo(ctx context.Context, args ...string) ([]byte, error) {
-	bin := r.Hugo
-	if bin == "" {
-		bin = "hugo"
+	return r.run(ctx, r.hugoBin(), args...)
+}
+
+// hugoBin is the hugo binary to run.
+func (r Repository) hugoBin() string {
+	if r.Hugo == "" {
+		return "hugo"
 	}
 
-	return r.run(ctx, bin, args...)
+	return r.Hugo
 }
 
 // run runs a command in the repository's root. It fails with a

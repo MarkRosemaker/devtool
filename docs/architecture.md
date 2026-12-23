@@ -915,11 +915,14 @@ What differs from Go:
   `hugo_stats.json` a build in place would rewrite. `deps` runs
   `devtool hugo deps`, hugorepo's update, which keeps a local replacement's
   version where `hugo mod get` alone moves it to the last commit pushed.
+  `golden` runs `devtool hugo golden`, hugorepo's `WriteGolden`, after a
+  change meant to change what the example site or a golden test renders; it
+  is in no bundle, since it writes what `test` compares with.
   `tools` installs Hugo, gotmplfmt and devtool. There is no `clean`: nothing
   writes into the repository.
 - **Sequence.** `hugo fix`, then `migrate sass`, then `format templates`, then
   `devtool update`, then `update dependencies`, then `lint templates`, then
-  `vet templates`.
+  `vet templates`, then `write golden output`.
   `update dependencies` is hugorepo's `hugo mod get -u ./...`, then `hugo mod
   tidy`, `hugo mod vendor` where a project vendors, and `npm update
   --package-lock-only` where one has a lock. `migrate sass` is hugorepo's
@@ -932,7 +935,13 @@ What differs from Go:
   last so that it reads the modules as the run updated them; each installs
   the Hugo the run pins first. Any problem either finds fails the run, each
   named by its file and line, and nothing of that run is pushed until it is
-  fixed.
+  fixed. `write golden output` is hugorepo's `WriteGolden`, run only where
+  the example site has no `golden/` folder and there is no golden test in
+  `testdata/`: last, so the first golden output is what the updated modules
+  render, and the test after the run compares the build with it. Golden
+  output already there is never written by a run, since a golden test's
+  would take in whatever the update changed; a difference fails the test,
+  for a person to review and write with `make golden`.
   No go vet, golangci-lint, tool update or go generate. All but `format
   templates`, `lint templates`, `vet templates` and `devtool update` are the
   engine's repairs: where a new Hugo or Dart Sass breaks the build going in, they run before it is tested again, since a
@@ -941,7 +950,11 @@ What differs from Go:
 - **Test.** `engine.Spec.Test` stands in for the Go tests with hugorepo's
   `BuildCover`: a strict build of `exampleSite/`, whose figure is the share of
   the repository's own templates the build used. The coverage floors apply
-  to it as they do to Go's.
+  to it as they do to Go's. It also builds the example site unminified and
+  each golden test in `testdata/*.txtar`, and fails, as a
+  `hugorepo.GoldenError` naming each page and its first differing line,
+  where a page differs from its golden output. The run's issue carries that
+  error whole.
 - **Order.** `Dependencies` is go.mod's requires and then the modules the
   configuration imports and go.mod lacks, since Hugo builds with the
   configuration.
@@ -970,10 +983,11 @@ What differs from Go:
   with `go install`, and leaves Dart Sass and the migrator to `devtool hugo
   test`.
 
-`devtool hugo test`, `fix`, `fmt`, `vet` and `deps` (`internal/local/hugo.go`) work on the
+`devtool hugo test`, `golden`, `fix`, `fmt`, `vet` and `deps` (`internal/local/hugo.go`) work on the
 checkout they stand in, through hugorepo's `Checkout` interface, and
 refuse one whose kind is neither `hugo` nor `faesite`. An example site that is not there is
-reported, and passes, as a Go package with no tests does.
+reported, and passes, as a Go package with no tests does: `test` has
+nothing to build and `golden` nothing to write.
 
 `devtool test` and `devtool update --commit` test a Hugo checkout the same
 way, by building its example site where they would run its Go tests, and

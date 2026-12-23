@@ -2,6 +2,8 @@ package run
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -83,6 +85,18 @@ func opened(t *testing.T, src *fakeSource, name string) *repository {
 	return r.(*fakeRepo).repository
 }
 
+// taskNamed is the task of the sequence named name.
+func taskNamed(t *testing.T, tasks []engine.Task, name string) engine.Task {
+	t.Helper()
+
+	i := slices.IndexFunc(tasks, func(task engine.Task) bool { return task.Name == name })
+	if i < 0 {
+		t.Fatalf("no task %q in %q", name, taskNames(tasks))
+	}
+
+	return tasks[i]
+}
+
 func taskNames(tasks []engine.Task) []string {
 	names := make([]string, len(tasks))
 	for i, task := range tasks {
@@ -95,8 +109,9 @@ func taskNames(tasks []engine.Task) []string {
 // TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
 // go vet, the linter or go generate to work on, so its sequence is the fix
 // of what Hugo and Dart Sass deprecated, the templates formatted, what
-// devtool owns, its modules and a vet of the templates, all of them repairs
-// but the formatting, what devtool owns and the vet. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
+// devtool owns, its modules, a lint and a vet of the templates and its first
+// golden output, all of them repairs but the formatting, what devtool owns,
+// the lint, the vet and the golden output. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
@@ -112,18 +127,18 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	}
 
 	module := sequence("module")
-	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies", "lint templates", "vet templates"}; !slices.Equal(got, want) {
+	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies", "lint templates", "vet templates", "write golden output"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
 	}
 
 	for _, task := range module {
-		if want := !slices.Contains([]string{"devtool update", "format templates", "lint templates", "vet templates"}, task.Name); task.Repair != want {
+		if want := !slices.Contains([]string{"devtool update", "format templates", "lint templates", "vet templates", "write golden output"}, task.Name); task.Repair != want {
 			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
 		}
 	}
 
 	// faesite writes the configuration that imports the modules.
-	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "lint templates", "vet templates"}; !slices.Equal(got, want) {
+	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "lint templates", "vet templates", "write golden output"}; !slices.Equal(got, want) {
 		t.Errorf("the Fae Site's sequence is %q, want %q", got, want)
 	}
 
@@ -202,11 +217,11 @@ echo '{"path":"project","dir":"'"$(pwd -P)"'","mounts":[{"source":"layouts","tar
 	return opened(t, src, "module").sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{}), ops
 }
 
-// TestLintFailsOnAProblem: the task before the last lints the templates of
-// the clone it runs in, installing Hugo first, and fails naming each problem.
+// TestLintFailsOnAProblem: lint templates lints the templates of the clone
+// it runs in, installing Hugo first, and fails naming each problem.
 func TestLintFailsOnAProblem(t *testing.T) {
 	tasks, ops := checkedSequence(t, "x")
-	lint := tasks[len(tasks)-2]
+	lint := taskNamed(t, tasks, "lint templates")
 
 	err := lint.Run(t.Context())
 	if want := "layouts/partials/x.html:1: partial x has no contract"; err == nil || !strings.Contains(err.Error(), want) {
@@ -218,12 +233,11 @@ func TestLintFailsOnAProblem(t *testing.T) {
 	}
 }
 
-// TestVetFailsOnAProblem: the last task of a Hugo repository's sequence vets
-// the templates of the clone it runs in, installing Hugo first, and fails
-// naming each problem.
+// TestVetFailsOnAProblem: vet templates vets the templates of the clone it
+// runs in, installing Hugo first, and fails naming each problem.
 func TestVetFailsOnAProblem(t *testing.T) {
 	tasks, ops := checkedSequence(t, "{{ partial \"gone.html\" . }}")
-	vet := tasks[len(tasks)-1]
+	vet := taskNamed(t, tasks, "vet templates")
 
 	err := vet.Run(t.Context())
 	if want := "layouts/partials/x.html:1: partial \"gone.html\" is defined neither here"; err == nil || !strings.Contains(err.Error(), want) {
@@ -349,5 +363,67 @@ func TestTheHugoPureTasks(t *testing.T) {
 
 	if want := []string{"format templates", "lint templates", "vet templates"}; !slices.Equal(pure, want) {
 		t.Errorf("pure = %v, want %v", pure, want)
+	}
+}
+
+// TestTheFirstGoldenOutput: the last task writes the golden output of a
+// Hugo repository with an example site and none yet, installing Hugo first.
+// Golden output already there is the test's to compare with, and a golden
+// test's would take in a change the updated modules made, so where either is
+// there, as where there is no example site, it writes nothing and builds
+// nothing.
+func TestTheFirstGoldenOutput(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hugo"), []byte(`#!/bin/sh
+while [ $# -gt 0 ]; do
+	if [ "$1" = --destination ]; then mkdir -p "$2" && echo '<p>rendered</p>' > "$2/index.html"; fi
+	shift
+done
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	site := map[string]string{"exampleSite/hugo.toml": ""}
+
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		want  string // exampleSite/golden/index.html after the task, empty for none
+	}{
+		{"first", site, "<p>rendered</p>\n"},
+		{"golden output", map[string]string{"exampleSite/hugo.toml": "", "exampleSite/golden/index.html": "<p>reviewed</p>\n"}, "<p>reviewed</p>\n"},
+		{"golden test", map[string]string{"exampleSite/hugo.toml": "", "testdata/x.txtar": "-- hugo.yaml --\n"}, ""},
+		{"no example site", nil, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ops := &fakeHugo{}
+			withTools(t, ops)
+
+			files := hugoModule("module")
+			maps.Copy(files, c.files)
+
+			src := newFakeSource(t)
+			dir := src.add("alice", "module", files)
+
+			golden := taskNamed(t, opened(t, src, "module").sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{}), "write golden output")
+			if err := golden.Run(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := os.ReadFile(filepath.Join(dir, "exampleSite", "golden", "index.html"))
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				t.Fatal(err)
+			}
+
+			if string(got) != c.want {
+				t.Errorf("exampleSite/golden/index.html = %q, want %q", got, c.want)
+			}
+
+			if built := len(ops.installs) > 0; built != (c.name == "first") {
+				t.Errorf("installs = %v, building %t", ops.installs, built)
+			}
+		})
 	}
 }

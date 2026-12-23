@@ -53,7 +53,7 @@ var (
 	hugoCmd = &cobra.Command{
 		Use:           "hugo",
 		Short:         "Test or update the Hugo module or theme you are standing in",
-		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site, fix rewrites what Hugo and\nDart Sass deprecated, fmt formats its templates, lint reports a partial\nor render hook without its contract, vet reports what in them Hugo finds\nonly when it renders them, and deps moves its modules.",
+		Long:          "hugo works on a Hugo module or theme, as the Makefile devtool writes for\none calls it: test builds its example site and compares what it renders\nwith the golden output, golden writes that output, fix rewrites what\nHugo and Dart Sass deprecated, fmt formats its templates, lint reports a\npartial or render hook without its contract, vet reports what in them\nHugo finds only when it renders them, and deps moves its modules.",
 		RunE:          runHugoCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -89,6 +89,16 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// hugoGoldenCmd is the golden command.
+	hugoGoldenCmd = &cobra.Command{
+		Use:           "golden",
+		Short:         "Write the golden output the test compares the pages with",
+		Long:          "golden builds the example site as test does, and writes the pages it\nrenders as its golden output, in exampleSite/golden, and those of each\ngolden test in testdata/*.txtar into that archive's golden/ files.\nRun it after a change meant to change what they render, and review\nthe difference before committing it. A maintained run writes the\ngolden output of a repository that has none, and fails on any\ndifference from golden output already there. It installs the tools\ndevtool.json pins first, as test does.",
+		RunE:          runHugoGoldenCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// hugoLintCmd is the lint command.
 	hugoLintCmd = &cobra.Command{
 		Use:           "lint",
@@ -103,7 +113,7 @@ var (
 	hugoTestCmd = &cobra.Command{
 		Use:           "test",
 		Short:         "Build the example site strictly and report the share of the templates it used",
-		Long:          "test builds the example site twice, as the maintained run tests a Hugo\nrepository: first to list the templates no page used, then strictly,\nfailing at the first warning. It builds a copy, so nothing in the\nrepository changes, and installs the Hugo, Dart Sass, Sass migrator and\ngotmplfmt devtool.json pins first where the one on PATH is missing or older. Unlike \"devtool test\" it\nrecords nothing.",
+		Long:          "test builds the example site three times, as the maintained run tests a\nHugo repository: first to list the templates no page used, then\nstrictly, failing at the first warning, then unminified, to compare\neach page with its golden output in exampleSite/golden, failing on any\ndifference. It builds each golden test in testdata/*.txtar the same\nway. It builds a copy, so nothing in the repository changes, and\ninstalls the Hugo, Dart Sass, Sass migrator and gotmplfmt devtool.json\npins first where the one on PATH is missing or older. Unlike \"devtool\ntest\" it records nothing.",
 		RunE:          runHugoTestCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -220,6 +230,7 @@ func init() {
 	hugoCmd.AddCommand(hugoDepsCmd)
 	hugoCmd.AddCommand(hugoFixCmd)
 	hugoCmd.AddCommand(hugoFmtCmd)
+	hugoCmd.AddCommand(hugoGoldenCmd)
 	hugoCmd.AddCommand(hugoLintCmd)
 	hugoCmd.AddCommand(hugoTestCmd)
 	hugoCmd.AddCommand(hugoVetCmd)
