@@ -143,7 +143,96 @@ func TestRunOneTimesItsSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !state.HadError || len(state.Steps["bob/lib"]) != 1 || len(state.Steps["alice/app"]) < 2 {
+	if !state.HadError || len(state.Steps["bob/lib"]) != 1 || len(state.Steps["alice/app"]) < 2 || state.Clean["alice/app"].Commit == "" {
 		t.Errorf("state = %+v", state)
+	}
+}
+
+// A step's time is its work: what it waited its turn is recorded apart, and a skipped step says so.
+func TestTheTimerLeavesOutTheWait(t *testing.T) {
+	at := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	timer := newStepTimer()
+
+	for _, e := range []event.Event{
+		{Kind: event.TaskStart, Repo: "a/ok", Task: "lintfix", TaskIndex: 1, Time: at},
+		{Kind: event.TaskDone, Repo: "a/ok", Task: "lintfix", TaskIndex: 1, Time: at.Add(50 * time.Second), Waited: 42.04},
+		{Kind: event.TaskStart, Repo: "a/ok", Task: "vet", TaskIndex: 2, Time: at},
+		{Kind: event.TaskDone, Repo: "a/ok", Task: "vet", TaskIndex: 2, Time: at, Skipped: true},
+		{Kind: event.TaskStart, Repo: "a/ok", Task: "test", TaskIndex: 3, Time: at},
+		{Kind: event.TaskDone, Repo: "a/ok", Task: "test", TaskIndex: 3, Time: at.Add(5 * time.Second), Waited: 5.3},
+	} {
+		timer.observe(e)
+	}
+
+	// A wait measured a little longer than the step it was in is no work, not less than none.
+	want := []event.StepTime{{Task: "lintfix", Seconds: 8, Waited: 42}, {Task: "vet", Skipped: true}, {Task: "test", Waited: 5.3}}
+	if got := timer.timed([]event.Result{{Owner: "a", Name: "ok"}})["a/ok"]; !slices.Equal(got, want) {
+		t.Errorf("steps = %+v, want %+v", got, want)
+	}
+}
+
+// A second run over a repository nothing has changed in since does not test it going in, and keeps its coverage.
+func TestARunSkipsWhatNothingChanged(t *testing.T) {
+	svc, src, rec := appWithEvents(t, "")
+	src.coverage["alice/app"] = 90
+
+	for range 2 {
+		if err := svc.Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	state, err := config.LoadState(svc.cfg.StatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if c := state.Clean["alice/app"]; c.Commit == "" || c.Go == "" {
+		t.Fatalf("clean = %+v, want the commit and Go the run left it at", c)
+	}
+
+	var skipped []bool
+
+	for _, ev := range rec.of(event.TaskDone) {
+		if ev.Task == "test" {
+			skipped = append(skipped, ev.Skipped)
+		}
+	}
+
+	if !slices.Equal(skipped, []bool{false, true}) {
+		t.Errorf("test skipped %v, want only the second time", skipped)
+	}
+
+	cfg, err := config.Load(svc.cfg.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if cov := cfg["alice"].V.Repositories["app"].V.Coverage; cov != 90 {
+		t.Errorf("coverage = %v, want 90 kept", cov)
+	}
+}
+
+// A run that does not get through a repository forgets where the last left it clean.
+func TestAFailedRunForgetsTheCleanState(t *testing.T) {
+	svc, src, _ := portfolio(t, `{"alice": {"repositories": {"app": {}, "lib": {}}}}`)
+	src.add("alice", "app", map[string]string{"go.mod": goMod("github.com/alice/app")})
+	writeFile(t, svc.cfg.StatePath, `{"clean": {"alice/app": {"commit": "abc", "go": "go1"}, "alice/lib": {"commit": "def", "go": "go1"}}}`)
+
+	src.coverErrs["alice/app"] = []error{testsFail(failingOutput)}
+	src.openErr["alice/lib"] = errors.New("no such repository")
+
+	if err := svc.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	state, err := config.LoadState(svc.cfg.StatePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// One that could not be opened keeps it: the run learned nothing of it.
+	if _, ok := state.Clean["alice/app"]; ok || state.Clean["alice/lib"].Commit != "def" {
+		t.Errorf("clean = %+v, want alice/app forgotten and alice/lib kept", state.Clean)
 	}
 }

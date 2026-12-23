@@ -144,9 +144,9 @@ func (s *Service) Run(ctx context.Context) error {
 
 	slog.InfoContext(ctx, "dependency graph built", "repos", len(plan.keys))
 
-	results, steps := s.execute(ctx, graph, plan)
+	results, out := s.execute(ctx, graph, plan, previous)
 
-	return s.finish(ctx, cfg, previous, results, steps)
+	return s.finish(ctx, cfg, previous, results, out)
 }
 
 // RunOne maintains a single repository, named "owner/name", instead of the
@@ -199,15 +199,15 @@ func (s *Service) RunOne(ctx context.Context, owner, name string) error {
 		return fmt.Errorf("ordering repositories: %w", err)
 	}
 
-	results, steps := s.execute(ctx, graph, &plan{
+	results, out := s.execute(ctx, graph, &plan{
 		keys:  []string{u.key()},
 		units: map[string]*unit{u.key(): u},
-	})
+	}, previous)
 
 	res := results[0]
 
-	if err := config.SaveSteps(s.cfg.StatePath, steps); err != nil {
-		slog.WarnContext(ctx, "could not record how long the steps took", "error", err)
+	if err := config.SaveOutcome(s.cfg.StatePath, out); err != nil {
+		slog.WarnContext(ctx, "could not record what the run learned of the repository", "error", err)
 	}
 
 	if !known && res.Err == nil {
@@ -275,6 +275,10 @@ type unit struct {
 	// repository's result rather than aborting the whole run.
 	repo maintainedRepo
 	err  error
+
+	// clean is where the run left the repository, nil where it did not get
+	// through all of it.
+	clean *config.Clean
 }
 
 // key returns the unit's canonical identifier.
@@ -396,7 +400,9 @@ func (s *Service) depend(u *unit, requires []*modfile.Require, keys []string, de
 // The run-level pair is the caller's to emit rather than this function's,
 // because by the time there is a plan to execute the slowest part of the run
 // has already happened in silence.
-func (s *Service) execute(ctx context.Context, graph *depgraph.Graph, p *plan) ([]event.Result, map[string][]event.StepTime) {
+func (s *Service) execute(
+	ctx context.Context, graph *depgraph.Graph, p *plan, previous *config.State,
+) ([]event.Result, config.Outcome) {
 	rows := make([]event.Result, len(p.keys))
 	for i, key := range p.keys {
 		u := p.units[key]
@@ -418,19 +424,33 @@ func (s *Service) execute(ctx context.Context, graph *depgraph.Graph, p *plan) (
 
 	depgraph.Run(ctx, graph,
 		func(ctx context.Context, key string) event.Result {
-			return s.maintain(ctx, p.units[key], events)
+			return s.maintain(ctx, p.units[key], previous.CleanOf(key), events)
 		}, nil)
 
 	// The board holds the results in configuration order, which is the order
 	// the reader expects, rather than the order they happened to finish in.
 	results := board.Results()
 
-	return results, timer.timed(results)
+	return results, config.Outcome{Steps: timer.timed(results), Clean: left(p)}
+}
+
+// left is where the run left each repository it opened clean, nil for one it
+// did not: a repository that was not opened keeps what was recorded.
+func left(p *plan) map[string]*config.Clean {
+	clean := map[string]*config.Clean{}
+
+	for key, u := range p.units {
+		if u.err == nil {
+			clean[key] = u.clean
+		}
+	}
+
+	return clean
 }
 
 // maintain brings one repository up to standard and records its new coverage.
 func (s *Service) maintain(
-	ctx context.Context, u *unit, events event.Emitter,
+	ctx context.Context, u *unit, clean config.Clean, events event.Emitter,
 ) event.Result {
 	// A repository that could not be opened never reaches the engine, which
 	// is what reports every other repository, failures included. So its one
@@ -442,9 +462,10 @@ func (s *Service) maintain(
 		return event.Result{Owner: u.owner, Name: u.name, Err: u.err}
 	}
 
-	spec := s.spec(ctx, u)
+	spec := withUnchanged(s.spec(ctx, u), u.repo, clean)
 
 	res := s.runner.Update(ctx, u.repo, spec, u.repo.sequence(s.version), events)
+	u.clean = cleanAfter(ctx, u, res)
 
 	s.reportIssues(ctx, u, spec, res, events)
 
@@ -454,6 +475,22 @@ func (s *Service) maintain(
 	s.pruneOccasionally(ctx, u.repo)
 
 	return res
+}
+
+// cleanAfter is where the run left the repository, if it got through all of
+// it: what the next run can skip what nothing since changed against.
+func cleanAfter(ctx context.Context, u *unit, res event.Result) *config.Clean {
+	if !gotThrough(res) {
+		return nil
+	}
+
+	clean, err := cleanState(ctx, u.repo)
+	if err != nil {
+		slog.WarnContext(ctx, "could not record where the run left the repository", "repo", u.key(), "error", err)
+		return nil
+	}
+
+	return &clean
 }
 
 // recordCoverage writes the measured coverage back so the next run can report
@@ -578,7 +615,7 @@ func (s *Service) finish(
 	cfg config.Config,
 	previous *config.State,
 	results []event.Result,
-	steps map[string][]event.StepTime,
+	out config.Outcome,
 ) error {
 	failed := false
 	notable := s.verbose
@@ -588,7 +625,7 @@ func (s *Service) finish(
 		notable = notable || res.Notable()
 	}
 
-	if err := config.SaveState(s.cfg.StatePath, previous, results, steps); err != nil {
+	if err := config.SaveState(s.cfg.StatePath, previous, results, out); err != nil {
 		slog.WarnContext(ctx, "could not record this run's state", "error", err)
 	}
 

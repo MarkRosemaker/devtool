@@ -140,7 +140,7 @@ func TestStateRemembersAFailure(t *testing.T) {
 		{"one failure", []event.Result{{Name: "a"}, {Name: "b", Err: errors.New("boom")}}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := config.SaveState(path, nil, tc.results, nil); err != nil {
+			if err := config.SaveState(path, nil, tc.results, config.Outcome{}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -169,7 +169,7 @@ func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
 	path := filepath.Join(t.TempDir(), config.StateName)
 	steps := func(secs float64) []event.StepTime { return []event.StepTime{{Task: "test", Seconds: secs}} }
 
-	if err := config.SaveSteps(path, map[string][]event.StepTime{"a/one": steps(1)}); err != nil {
+	if err := config.SaveOutcome(path, config.Outcome{Steps: map[string][]event.StepTime{"a/one": steps(1)}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -178,11 +178,11 @@ func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := config.SaveState(path, previous, nil, map[string][]event.StepTime{"a/two": steps(2)}); err != nil {
+	if err := config.SaveState(path, previous, nil, config.Outcome{Steps: map[string][]event.StepTime{"a/two": steps(2)}}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := config.SaveSteps(path, map[string][]event.StepTime{"a/one": steps(3)}); err != nil {
+	if err := config.SaveOutcome(path, config.Outcome{Steps: map[string][]event.StepTime{"a/one": steps(3)}}); err != nil {
 		t.Fatal(err)
 	}
 

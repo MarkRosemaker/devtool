@@ -41,6 +41,11 @@ const licenseHolder = "Marco Rösler (MarkRosemaker)"
 //   - The single-linter fixes come last, one task each, so every commit carries
 //     exactly one kind of change and is easy to read later.
 //
+// Vetting, fixing, linting and generating are pure: on a repository as its last
+// clean run left it, with the same Go and tool pins, they find what they found
+// then, so they are skipped, as is the generating after an update that moved
+// nothing that matters.
+//
 // A maintained run moves every tool pin to the latest release, which it
 // has the network to ask about.
 func tasks(
@@ -49,14 +54,14 @@ func tasks(
 	return []engine.Task{
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
 		maintain.GoDirectiveTask(repo, maintain.GoFloor()),
-		{Name: "update tools", Short: "tools", Run: repo.updateTools},
-		{Name: "update dependencies", Short: "deps", Run: repo.updateDependencies},
-		{Name: "go fix", Short: "fix", Run: repo.GoFix},
-		{Name: "go vet", Short: "vet", Run: repo.GoVet},
-		{Name: "golang-ci lint fix", Short: "lintfix", Run: func(ctx context.Context) error {
+		{Name: "update tools", Short: "tools", Run: repo.updated(spec, repo.UpdateTools)},
+		{Name: "update dependencies", Short: "deps", Run: repo.updated(spec, repo.UpdateDependencies)},
+		{Name: "go fix", Short: "fix", Run: repo.GoFix, Pure: true},
+		{Name: "go vet", Short: "vet", Run: repo.GoVet, Pure: true},
+		{Name: "golang-ci lint fix", Short: "lintfix", Pure: true, Run: func(ctx context.Context) error {
 			return r.Serialise(repo.GolangCILintFix)(ctx)
 		}},
-		{Name: "go generate", Short: "generate", Run: repo.generate},
+		{Name: "go generate", Short: "generate", Run: repo.generate, Pure: true},
 	}
 }
 
@@ -110,22 +115,21 @@ func faesiteTask(hugo *hugorepo.Repository) engine.Task {
 	}}
 }
 
-// updateDependencies updates the dependencies, then generates with the new
-// versions, so the generated code changes in the same commit as what changed it.
-func (repo *repository) updateTools(ctx context.Context) error {
-	if err := repo.UpdateTools(ctx); err != nil {
-		return err
+// updated runs update, then generates with the new versions, so the generated
+// code changes in the same commit as what changed it. An update that left the
+// repository as its last clean run did has nothing new to generate.
+func (repo *repository) updated(spec engine.Spec, update func(context.Context) error) func(context.Context) error {
+	return func(ctx context.Context) error {
+		if err := update(ctx); err != nil {
+			return err
+		}
+
+		if spec.Unchanged != nil && spec.Unchanged(ctx) {
+			return nil
+		}
+
+		return repo.generate(ctx)
 	}
-
-	return repo.generate(ctx)
-}
-
-func (repo *repository) updateDependencies(ctx context.Context) error {
-	if err := repo.UpdateDependencies(ctx); err != nil {
-		return err
-	}
-
-	return repo.generate(ctx)
 }
 
 // generate runs the generators and settles the module files after them:

@@ -58,8 +58,34 @@ A run times each repository's steps from its own events, a step inside
 another counted as part of it (`steps.go`), and records them in
 `last_run.json` beside `config.json`, which is not committed, for each
 repository it got through: one that failed part of the way keeps the last
-timing. The next run sends them on `run_start` as `expected`, for patchpal to
-estimate progress by what each repository cost last time.
+timing. A step's `seconds` are its work: what it spent waiting for the
+linter's lock or a test slot, which the engine reports on `task_done`, is
+recorded apart as `waited`, and a step that did not run as `skipped`. The
+next run sends them on `run_start` as `expected`, for patchpal to estimate
+progress by what each repository cost last time.
+
+A run that got through a Go repository also records in `last_run.json`
+where it left it (`clean`): the commit, and the Go that `go version`
+reports. The next run then skips what nothing since could change
+(`unchanged.go`): the test going in, whose recorded coverage stands, and
+the pure tasks, vetting, fixing, linting and generating. It asks again
+before each, so once a task changes something that matters, everything
+after it runs as usual. What does not matter:
+
+- what `maintain.Inert` names, such as the README, AGENTS.md and the
+  Makefile;
+- devtool.json, where the tools it pins have not moved;
+- go.sum;
+- in a repository that vendors its dependencies, go.mod where only the
+  versions it requires moved, vendor/modules.txt where only the versions it
+  lists moved, and a dependency's own documents under vendor/: its
+  Markdown, make fragments, devtool.json, LICENSE, Makefile and lint
+  configuration. A dependency update that brings
+  in nothing but those leaves nothing to test.
+
+Anything else does, the linter's configuration included, as does a commit
+git cannot find or another Go. A run that does not get through a
+repository forgets where the last one left it.
 
 What a run starts reads its owners' private modules with the run's token
 (`auth.go`). Once `config.json` is read, the run adds `github.com/<owner>`,

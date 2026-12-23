@@ -50,12 +50,21 @@ func (t *stepTimer) observe(ev event.Event) {
 
 		delete(t.open, ev.Repo)
 
+		// The time it waited its turn is the run's contention, not its work.
 		t.steps[ev.Repo] = append(t.steps[ev.Repo], event.StepTime{
-			Task: o.task, Seconds: math.Round(ev.Time.Sub(o.start).Seconds()*10) / 10,
+			Task:    o.task,
+			Seconds: tenths(ev.Time.Sub(o.start).Seconds() - ev.Waited),
+			Waited:  tenths(ev.Waited),
+			Skipped: ev.Skipped,
 		})
 	case event.RunStart, event.RunDone, event.RunProgress, event.RepoStart, event.RepoDone,
 		event.RepoPushed, event.Unmaintained, event.IssueFiled, event.IssueClosed:
 	}
+}
+
+// tenths is s to a tenth of a second, and none below none.
+func tenths(s float64) float64 {
+	return math.Max(0, math.Round(s*10)/10)
 }
 
 // timed is the steps of the repositories the run got through: a run that

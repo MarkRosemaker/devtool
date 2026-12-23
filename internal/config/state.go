@@ -26,6 +26,25 @@ type State struct {
 	// Steps is how long each repository's steps took the last time a run got
 	// through it, by "owner/name", for the next run to estimate progress by.
 	Steps map[string][]event.StepTime `json:"steps,omitempty"`
+
+	// Clean is where each repository's last run that got through all of it
+	// left it, by "owner/name": what the next run compares against to skip
+	// what nothing since can change.
+	Clean map[string]Clean `json:"clean,omitempty"`
+}
+
+// Clean is the commit a repository's run ended clean at, and the Go toolchain
+// it was built with.
+type Clean struct {
+	Commit string `json:"commit"`
+	Go     string `json:"go"` // as "go version" reports it
+}
+
+// Outcome is what a run learned of the repositories it maintained: how long
+// their steps took, and where each was left clean, nil for one that was not.
+type Outcome struct {
+	Steps map[string][]event.StepTime
+	Clean map[string]*Clean
 }
 
 // LoadState reads the last run's outcome.
@@ -46,19 +65,20 @@ func LoadState(path string) (*State, error) {
 	return &state, nil
 }
 
-// SaveState records the outcome of a run, and the steps it timed in place of
-// those previous runs timed for the same repositories.
-func SaveState(path string, previous *State, results []event.Result, steps map[string][]event.StepTime) error {
+// SaveState records the outcome of a run, and what it learned of each
+// repository in place of what previous runs learned of the same ones.
+func SaveState(path string, previous *State, results []event.Result, out Outcome) error {
 	return jsonutil.WriteFile(path, State{
 		Time:     time.Now(),
 		HadError: anyFailed(results),
-		Steps:    previous.withSteps(steps),
+		Steps:    previous.withSteps(out.Steps),
+		Clean:    previous.withClean(out.Clean),
 	})
 }
 
-// SaveSteps records the steps a run over part of the portfolio timed, leaving
-// the outcome of the last run over all of it as it was.
-func SaveSteps(path string, steps map[string][]event.StepTime) error {
+// SaveOutcome records what a run over part of the portfolio learned of its
+// repositories, leaving the outcome of the last run over all of it as it was.
+func SaveOutcome(path string, out Outcome) error {
 	state, err := LoadState(path)
 	if err != nil {
 		return err
@@ -68,9 +88,43 @@ func SaveSteps(path string, steps map[string][]event.StepTime) error {
 		state = &State{}
 	}
 
-	state.Steps = state.withSteps(steps)
+	state.Steps = state.withSteps(out.Steps)
+	state.Clean = state.withClean(out.Clean)
 
 	return jsonutil.WriteFile(path, state)
+}
+
+// withClean is where s recorded the repositories left clean, with clean in
+// place of theirs, and those clean holds nil for forgotten.
+func (s *State) withClean(clean map[string]*Clean) map[string]Clean {
+	merged := map[string]Clean{}
+	if s != nil {
+		maps.Copy(merged, s.Clean)
+	}
+
+	for key, c := range clean {
+		if c == nil {
+			delete(merged, key)
+		} else {
+			merged[key] = *c
+		}
+	}
+
+	if len(merged) == 0 {
+		return nil
+	}
+
+	return merged
+}
+
+// CleanOf is where the last run left the repository key names clean, empty
+// where it did not.
+func (s *State) CleanOf(key string) Clean {
+	if s == nil {
+		return Clean{}
+	}
+
+	return s.Clean[key]
 }
 
 // withSteps is the steps s recorded, with steps in place of theirs.
