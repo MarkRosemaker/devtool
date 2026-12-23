@@ -233,7 +233,7 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //
 // A Hugo repository gets its licence, its Makefile and its example site's
 // minify setting. A Hugo module or theme gets its template reference too,
-// then its README, which links it; a Fae Site keeps a ReadMe.md of its own.
+// then its README, which links it; a Fae Site's README.md is faesite's.
 // The others write for Go code, and have no Hugo variants yet.
 func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 	license := LicenseTask(repo, opts.Holder, opts.AdvanceYear)
