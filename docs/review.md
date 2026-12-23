@@ -42,12 +42,20 @@ wrong.
 - **`AGENTS/`.** True, worth reading, and no repetition of the generated
   half.
 - **`docs/`.** `architecture.md` describes what is. `roadmap.md` is work not
-  yet done: delete an entry that is done, or no longer wanted.
+  yet done: delete an entry that is built, or that the owner has discarded.
 - **Doc comments.** Every exported name has one that says what it is, and
   the package comment says what the package is for.
 - **Small fixes found on the way.** A wrong comment, a misleading name, a
   dead branch, a missing test for something the docs promise. Keep each one
   to what a reviewer can check at a glance.
+
+**Lose no idea.** An idea or a goal you take out of a document goes into
+`docs/roadmap.md`, unless it is built or the owner has discarded it. That holds
+for `README/`, `TODO.md` and notes as for `docs/`, and for ideas in comments and
+code you delete. A README that claims what the code does not do may be saying
+what it was meant to do: correct the claim, and keep the goal. Whether an idea
+is still wanted is the owner's to say. Before you commit, read every line the
+review removes, with `git diff` against `main`, and find where its idea went.
 
 Anything larger, such as a redesign, a new feature or a dependency to drop,
 goes into `docs/roadmap.md` instead of into the pull request. Ask before a
