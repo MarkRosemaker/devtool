@@ -169,7 +169,7 @@ func TestMigrateSassRunsInTheRepository(t *testing.T) {
 	log := filepath.Join(bin, "log")
 
 	if err := os.WriteFile(filepath.Join(bin, "sass-migrator"),
-		[]byte("#!/bin/sh\necho \"$(pwd): $*\" >> '"+log+"'\n"), 0o755); err != nil {
+		[]byte("#!/bin/sh\necho \"$(pwd -P): $*\" >> '"+log+"'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 

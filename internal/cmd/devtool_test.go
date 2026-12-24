@@ -287,6 +287,10 @@ func TestRequestsKeepTheirCommas(t *testing.T) {
 // separated. The unit tests all did the latter, which is why the parsing bug
 // survived them.
 func TestUpdateAllReachesTheList(t *testing.T) {
+	// With a token, the run pulls the checkout the tests stand in and resets it.
+	t.Setenv(run.TokenEnv, "")
+	t.Setenv("HOME", t.TempDir())
+
 	err := dispatch(t.Context(),
 		[]string{"update", "all", "--config=does-not-exist.json", "--commit", "--json"})
 	if err == nil {
