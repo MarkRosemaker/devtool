@@ -1,6 +1,8 @@
 {
+	"description": "Write a golangci-lint v2 configuration built in Go, its config.Config, as the config file golangci-lint reads, for programs that generate one.",
 	"coverage": 92.1,
-	"devtoolVersion": "v0.0.0-20261224124355-a14b11c03d02",
+	"devtoolVersion": "v0.0.0-20261224221952-8eef931b102f",
+	"reviewed": "2026-12-24T20:10:23Z",
 	"kind": "library",
 	"tools": {
 		"golangci-lint": "v2.16.0",

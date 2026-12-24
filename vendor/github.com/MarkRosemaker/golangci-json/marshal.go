@@ -11,22 +11,13 @@ import (
 	config "github.com/golangci/golangci-lint/v2/pkg/config"
 )
 
-// Marshalers are the custom JSON marshalers this package registers for every
-// type reachable from config.Config's field tree, translating golangci-lint's
-// mapstructure tags to JSON. Exported so a caller wanting something this
-// package's own MarshalJSON/MarshalWriteJSON don't provide — compact rather
-// than indented JSON, or YAML via whichever library they prefer — can compose
-// it themselves instead of this package carrying that dependency for them:
-//
-//	b, err := json.Marshal(cfg, json.WithMarshalers(golangcijson.Marshalers))
-//	node, err := json2yaml.Convert(jsontext.Value(b)) // or any other converter
-//	yaml.NewEncoder(w).Encode(node)
-//
-// See the package README for the full recipe.
+// jsonOpts hold a marshaler for every type reachable from config.Config's
+// field tree, translating golangci-lint's mapstructure tags to JSON, and the
+// indentation.
 //
 // Assigned in init, not as a plain var initializer: several of the
 // registered marshalers (the squash.go ones) themselves call json.Marshal
-// with jsonOpts, built from Marshalers below, and a var initializer
+// with jsonOpts, and a var initializer
 // referencing a function that refers back to that same var is an
 // initialization cycle as far as the compiler's dependency analysis is
 // concerned, even though nothing is actually evaluated until a marshal call
@@ -471,12 +462,15 @@ func marshalDuration(enc *jsontext.Encoder, d time.Duration) error {
 	return enc.WriteToken(jsontext.String(d.String()))
 }
 
-// MarshalWrite encodes cfg as JSON, writing it to w.
+// MarshalWrite encodes cfg as [Marshal] does, writing it to w.
 func MarshalWrite(w io.Writer, cfg config.Config) error {
 	return json.MarshalWrite(w, cfg, jsonOpts)
 }
 
-// Marshal encodes cfg as JSON.
+// Marshal encodes cfg as indented JSON, which golangci-lint reads as its config file.
+//
+// A boolean or a number left at zero is read back as that zero, not as golangci-lint's default, unless every setting of
+// its linter is zero, which leaves them all out. To keep the defaults, start from those of [config.NewDefault].
 func Marshal(cfg config.Config) ([]byte, error) {
 	return json.Marshal(cfg, jsonOpts)
 }
