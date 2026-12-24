@@ -6,6 +6,8 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -374,5 +376,37 @@ func TestAFaeSitePinsFaesite(t *testing.T) {
 		t.Fatal(err)
 	} else if _, ok := pins["faesite"]; ok {
 		t.Errorf("a Hugo module pins faesite: %v", pins)
+	}
+}
+
+// TestInstallTakesANewerGoWhereNeeded: go install runs with this machine's Go
+// as the oldest toolchain, which a tool analysing the module needs, and may
+// switch to a newer one a tool needs, as Hugo v0.173.1 needs Go 1.27 where a
+// runner set up from a Hugo module's go.mod has Go 1.23.2.
+func TestInstallTakesANewerGoWhereNeeded(t *testing.T) {
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(`#!/bin/sh
+if [ "$1" = env ]; then echo go1.23.2; exit 0; fi
+echo "$GOTOOLCHAIN $*" >> '`+log+`'
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	tool := Tool{Name: "hugo", Package: "github.com/gohugoio/hugo", Module: "github.com/gohugoio/hugo"}
+	if err := (SystemTools{}).Install(t.Context(), tool, "v0.173.1"); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if want := "go1.23.2+auto install github.com/gohugoio/hugo@v0.173.1\n"; string(got) != want {
+		t.Errorf("go ran as %q, want %q", got, want)
 	}
 }

@@ -658,14 +658,14 @@ func TestGenerateMakefileDollarEscaping(t *testing.T) {
 // that analyses this module has to be built with a Go at least as new as
 // the module targets, and "go install" alone honours the tool's own pinned
 // toolchain, which can be older. Both golangci-lint and govulncheck then
-// refuse to run at all.
+// refuse to run at all. "+auto" lets one that needs a newer Go have it.
 func TestGenerateMakefileTools(t *testing.T) {
 	got := generateAndRead(t, afero.NewMemMapFs())
 
 	checkOrder(t, got, []string{
 		"TOOL_GO := $(shell go env GOVERSION)",
 		// Exported for the target, since cmd.exe cannot set it before a command.
-		"tools: export GOTOOLCHAIN := $(TOOL_GO)",
+		"tools: export GOTOOLCHAIN := $(TOOL_GO)+auto",
 		"\ntools:",
 		"\tgo install github.com/golangci/golangci-lint",
 		"\tgo install golang.org/x/vuln/cmd/govulncheck",

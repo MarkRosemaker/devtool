@@ -275,9 +275,12 @@ func (SystemTools) Installed(t Tool) string {
 	return info.Main.Version
 }
 
-// Install runs go install with this machine's Go as the toolchain: a tool
-// built with an older Go than the module it analyses targets refuses to run.
-// A tool that is not Go it takes from the npm registry.
+// Install runs go install with this machine's Go as the oldest toolchain: a
+// tool built with an older Go than the module it analyses targets refuses to
+// run. "+auto" lets go switch to a newer one where the tool needs it, as
+// Hugo v0.173.1 needs Go 1.27 where a Hugo module's go.mod says 1.23.2 and a
+// runner set up from it has that. A tool that is not Go it takes from the
+// npm registry.
 func (SystemTools) Install(ctx context.Context, t Tool, version string) error {
 	if b, ok := npmBuilds[t]; ok {
 		return installNPMBuild(ctx, t, b, version)
@@ -290,7 +293,7 @@ func (SystemTools) Install(ctx context.Context, t Tool, version string) error {
 
 	cmd := exec.CommandContext(ctx, "go", "install", t.Package+"@"+version)
 
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN="+goVersion)
+	cmd.Env = append(os.Environ(), "GOTOOLCHAIN="+goVersion+"+auto")
 
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
