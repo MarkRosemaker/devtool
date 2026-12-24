@@ -10,6 +10,7 @@ import (
 	"github.com/MarkRosemaker/ghrepo"
 	golangcijson "github.com/MarkRosemaker/golangci-json"
 	"github.com/golangci/golangci-lint/v2/pkg/config"
+	"github.com/golangci/golangci-lint/v2/pkg/fsutils"
 )
 
 // GolangCILint runs golangci-lint with the repository's own config. A
@@ -25,7 +26,8 @@ func (r Repository) GolangCILintFix(ctx context.Context) error {
 }
 
 // GolangCILintWithLinters runs golangci-lint with these linters only; a setting left at its zero value keeps
-// golangci-lint's default, so a default of true cannot be turned off.
+// golangci-lint's default, so a default of true cannot be turned off. Paths in an exclusion are relative to the
+// repository.
 func (r Repository) GolangCILintWithLinters(ctx context.Context, fix bool, settings config.Linters) error {
 	return r.golangCILint(ctx, fix, &settings)
 }
@@ -71,7 +73,12 @@ func (r Repository) golangCILint(ctx context.Context, fix bool, linters *config.
 func writeConfig(w io.Writer, linters config.Linters) error {
 	withDefaults(reflect.ValueOf(&linters).Elem(), reflect.ValueOf(config.NewDefault().Linters))
 
-	return golangcijson.MarshalWrite(w, config.Config{Version: "2", Linters: linters})
+	return golangcijson.MarshalWrite(w, config.Config{
+		Version: "2",
+		// from the repository, not from the temporary directory that holds the config
+		Run:     config.Run{RelativePathMode: fsutils.RelativePathModeWd},
+		Linters: linters,
+	})
 }
 
 // withDefaults sets each field of v left at its zero value to the one def holds, field by field through structs, so

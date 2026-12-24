@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/go-git/go-git/v6"
+	"github.com/go-git/go-git/v6/config"
 	"github.com/go-git/go-git/v6/plumbing"
 	"github.com/google/go-github/v80/github"
 	"github.com/spf13/afero"
@@ -33,6 +34,7 @@ type Repository struct {
 	s             *Service
 }
 
+// String returns the owner and the name, as in "owner/name".
 func (r *Repository) String() string { return fmt.Sprintf("%s/%s", r.owner, r.name) }
 
 // HasChanges returns true if there are any unstaged, staged, or untracked changes.
@@ -46,7 +48,7 @@ func (r *Repository) HasChanges() (bool, error) {
 	return !status.IsClean(), nil
 }
 
-// GetChangedFiles returns a list of files that were changed.
+// GetChangedFiles returns the files that were changed, sorted by path.
 func (r *Repository) GetChangedFiles() ([]string, error) {
 	s, err := r.worktree.Status()
 	if err != nil {
@@ -60,6 +62,8 @@ func (r *Repository) GetChangedFiles() ([]string, error) {
 		}
 	}
 
+	slices.Sort(changes)
+
 	return changes, nil
 }
 
@@ -71,17 +75,10 @@ func (r *Repository) GitReset(mode git.ResetMode) error {
 	return r.worktree.Reset(&git.ResetOptions{Mode: mode})
 }
 
-// GitClean performs a git clean in the repository.
+// GitClean removes the untracked files and directories, but not the ignored ones.
 func (r *Repository) GitClean() error {
 	return r.worktree.Clean(&git.CleanOptions{Dir: true})
 }
-
-// Checkout checks out the specified branch.
-// func (r *Repository) Checkout(branch string) error {
-// 	return r.worktree.Checkout(&git.CheckoutOptions{
-// 		Branch: plumbing.NewBranchReferenceName(branch),
-// 	})
-// }
 
 // IsDefaultBranch returns true if we are on the default branch.
 func (r *Repository) IsDefaultBranch() (bool, error) {
@@ -100,7 +97,11 @@ func (r *Repository) CheckoutDefault() error {
 	})
 }
 
-// Pull incorporates changes from a remote repository into the current branch.
+// Pull brings the default branch of the remote into the current branch.
+//
+// Where both have commits that the other lacks, the default branch is reset to
+// the remote's: its own commits and all uncommitted changes are lost. Any
+// other branch is left as it is, and the error is [git.ErrNonFastForwardUpdate].
 func (r *Repository) Pull(ctx context.Context) error {
 	if err := r.worktree.PullContext(ctx, &git.PullOptions{
 		ClientOptions: r.s.gitOpts,
@@ -112,6 +113,12 @@ func (r *Repository) Pull(ctx context.Context) error {
 
 	// We got [git.ErrNonFastForwardUpdate].
 	// The error occurs when the local and remote branches have diverged (meaning both have new commits the other doesn't know about). While the Git CLI handles this by performing a merge, go-git simply rejects the operation with a "non-fast-forward update" error.
+
+	if onDefault, err := r.IsDefaultBranch(); err != nil {
+		return err
+	} else if !onDefault {
+		return fmt.Errorf("pulling %s into another branch: %w", r.defaultBranch.Short(), git.ErrNonFastForwardUpdate)
+	}
 
 	if err := r.remote.FetchContext(ctx, &git.FetchOptions{
 		RemoteName:    "origin",
@@ -178,21 +185,9 @@ func refString(ref *plumbing.Reference) string {
 	}
 }
 
-// Add adds the file contents of a file in the worktree to the index.
-// func (r *Repository) Add(path string) error {
-// 	_, err := r.worktree.Add(path)
-// 	return err
-// }
-
-// // Commit stores the current contents of the index in a new commit along with
-// // a log message from the user describing the changes.
-// func (r *Repository) Commit(msg string) error {
-// 	_, err := r.worktree.Commit(msg, &git.CommitOptions{})
-// 	return err
-// }
-
-// Commit commits all files that match a certain pattern,
-// then commits with the given message.
+// Commit adds the files and directories at paths, then commits them, with
+// anything that was staged before, with the given message. Where there is
+// nothing to commit, it does nothing.
 func (r *Repository) Commit(paths []string, message string) error {
 	for _, path := range paths {
 		if _, err := r.worktree.Add(path); err != nil {
@@ -213,10 +208,21 @@ func (r *Repository) CommitAll(msg string) error {
 	return r.Commit([]string{"."}, msg)
 }
 
-// Push pushes to the default remote.
+// Push pushes the current branch to GitHub, and no other.
 func (r *Repository) Push(ctx context.Context) error {
+	h, err := r.gitrepo.Reference(plumbing.HEAD, false)
+	if err != nil {
+		return fmt.Errorf("push failed: %w", err)
+	}
+
+	branch := h.Target()
+	if !branch.IsBranch() {
+		return errors.New("push failed: not on a branch")
+	}
+
 	if err := r.gitrepo.PushContext(ctx, &git.PushOptions{
 		RemoteURL:     r.s.remoteURL(r.owner, r.name),
+		RefSpecs:      []config.RefSpec{config.RefSpec(branch + ":" + branch)},
 		ClientOptions: r.s.gitOpts,
 	}); err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		return fmt.Errorf("push failed: %w", err)
@@ -224,12 +230,6 @@ func (r *Repository) Push(ctx context.Context) error {
 
 	return nil
 }
-
-// func (r *Repository) SetTeamPermission(ctx context.Context, teamSlug, permission string) error {
-// 	_, err := r.s.github.Teams.AddTeamRepoBySlug(ctx, r.owner, teamSlug, r.owner, r.name,
-// 		&github.TeamAddTeamRepoOptions{Permission: permission})
-// 	return err
-// }
 
 // SetTopics sets the repository topics on GitHub.
 func (r *Repository) SetTopics(ctx context.Context, topics []string) error {
@@ -250,7 +250,8 @@ func (r *Repository) SetTopics(ctx context.Context, topics []string) error {
 	return nil
 }
 
-// Edit edits the repository on GitHub.
+// Edit changes the settings on GitHub that update sets, and asks GitHub
+// nothing where all of them are as they should be.
 func (r *Repository) Edit(ctx context.Context, update *github.Repository) error {
 	r.muGithub.Lock()
 	defer r.muGithub.Unlock()
@@ -328,11 +329,7 @@ func (r *Repository) Description() string {
 	r.muGithub.Lock()
 	defer r.muGithub.Unlock()
 
-	if r.github.Description == nil {
-		return ""
-	}
-
-	return *r.github.Description
+	return r.github.GetDescription()
 }
 
 // Topics returns the GitHub topics of the repository.
@@ -348,7 +345,7 @@ func (r *Repository) Archived() bool {
 	r.muGithub.Lock()
 	defer r.muGithub.Unlock()
 
-	return *r.github.Archived
+	return r.github.GetArchived()
 }
 
 // Private reports whether the repository is private on GitHub.

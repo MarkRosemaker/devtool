@@ -31,7 +31,7 @@ func (e ExecError) Error() string {
 func (e ExecError) Unwrap() error { return e.Err }
 
 // ExecCommand runs a command in the repository's root directory.
-// It returns the combined stdout + stderr as a string.
+// It returns the combined stdout + stderr. Where the command fails, those are in the error, an [ExecError].
 // The command name and arguments are passed separately (like exec.Command).
 func (r *Repository) ExecCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)

@@ -16,7 +16,7 @@ func NewService(ctx context.Context, githubToken string, opts ...ghrepo.Option) 
 	return &Service{s: ghrepo.NewService(ctx, githubToken, opts...)}
 }
 
-// NewRepository opens or initializes a repository at the given path.
+// NewRepository opens the repository owner/name as [ghrepo.Service.NewRepository] does, with the same options.
 func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ...ghrepo.Option) (*Repository, error) {
 	repo, err := s.s.NewRepository(ctx, owner, name, opts...)
 	if err != nil {
@@ -26,7 +26,7 @@ func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ..
 	return &Repository{Repository: repo}, nil
 }
 
-// PrefetchUserRepositories fetches all repositories by the given user and caches them.
+// PrefetchUserRepositories fetches the public repositories of the given user and caches them.
 // This is useful to avoid hitting the GitHub API rate limits when creating multiple repositories.
 func (s *Service) PrefetchUserRepositories(ctx context.Context, user string) error {
 	return s.s.PrefetchUserRepositories(ctx, user)

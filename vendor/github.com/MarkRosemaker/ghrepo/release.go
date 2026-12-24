@@ -115,14 +115,20 @@ func (r *Repository) UploadReleaseBinary(ctx context.Context, relID int,
 
 // zipBinary creates a temporary zip file containing a single binary entry.
 // Returns the path to the temporary zip file.
-func (r *Repository) zipBinary(fi io.Reader, info fs.FileInfo, suffix string) (string, error) {
+func (r *Repository) zipBinary(fi io.Reader, info fs.FileInfo, suffix string) (_ string, err error) {
 	name := r.name + ".zip"
 	// Create a temporary file for the zip (pattern ensures unique name).
 	tmp, err := os.CreateTemp("", name)
 	if err != nil {
 		return "", fmt.Errorf("creating temp zip file: %w", err)
 	}
-	defer closeAndLog(tmp, name)
+	defer func() {
+		closeAndLog(tmp, name)
+
+		if err != nil {
+			os.Remove(tmp.Name()) //nolint:errcheck
+		}
+	}()
 
 	// Create a zip header from the original file's metadata.
 	fh, err := zip.FileInfoHeader(info)

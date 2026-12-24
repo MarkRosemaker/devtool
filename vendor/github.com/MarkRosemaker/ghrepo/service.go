@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"github.com/go-git/go-git/v6"
@@ -60,11 +61,13 @@ func NewService(ctx context.Context, githubToken string, opts ...Option) *Servic
 	}
 }
 
-// NewRepository opens or initializes a repository at the given path.
+// NewRepository opens the repository in the directory owner/name under the
+// base directory. Where there is no directory, clone, remote or repository on
+// GitHub, that is an error unless an option says to make it.
 func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ...Option) (*Repository, error) {
 	// Apply the options
 	cfg := &repoConfig{}
-	for _, opt := range append(s.opts, opts...) {
+	for _, opt := range slices.Concat(s.opts, opts) {
 		opt(cfg)
 	}
 
@@ -185,6 +188,8 @@ func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ..
 	ghrepo, _, err = s.github.Repositories.Create(ctx, org, &github.Repository{
 		Name: new(name),
 		// We start out with a private repository until the repository is ready to be published.
+		// GitHub documents visibility for an organization's repositories only, and private for a user's too.
+		Private:    new(true),
 		Visibility: new("private"),
 	})
 	if err != nil {
@@ -196,7 +201,8 @@ func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ..
 	return r, nil
 }
 
-// PrefetchUserRepositories fetches all repositories by the given user and caches them.
+// PrefetchUserRepositories fetches the public repositories of the given user and caches them. GitHub lists no private
+// ones here, so opening one of those still looks it up.
 // This is useful to avoid hitting the GitHub API rate limits when creating multiple repositories.
 func (s *Service) PrefetchUserRepositories(ctx context.Context, user string) error {
 	page := 1

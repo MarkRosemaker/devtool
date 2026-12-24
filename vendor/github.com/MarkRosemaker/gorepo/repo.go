@@ -25,13 +25,14 @@ func (r Repository) IsGoRepo() (bool, error) {
 	}
 }
 
-// GoModInit initializes a go module in the repository.
+// GoModInit initializes a go module in the repository. The go command takes the module's path from where the clone is
+// in GOPATH, and fails outside of it.
 func (r Repository) GoModInit(ctx context.Context) error {
 	_, err := r.ExecCommand(ctx, "go", "mod", "init")
 	return err
 }
 
-// UpdateDependencies updates all dependencies in the repository.
+// UpdateDependencies updates all dependencies in the repository, then tidies and vendors them.
 func (r Repository) UpdateDependencies(ctx context.Context) error {
 	if err := r.GoGetAll(ctx); err != nil {
 		return err
@@ -54,7 +55,7 @@ func (r Repository) GoGetAll(ctx context.Context) error {
 	return err
 }
 
-// UpdateTools updates all go tools in the repository.
+// UpdateTools updates all go tools in the repository, then tidies and vendors the dependencies.
 func (r Repository) UpdateTools(ctx context.Context) error {
 	if err := r.GoGetTools(ctx); err != nil {
 		return err
@@ -130,28 +131,21 @@ func (r Repository) Gofumpt(ctx context.Context) error {
 	return err
 }
 
-// GoFix runs go fix on the repository.
-func (r Repository) GoFix(ctx context.Context) error {
-	if _, err := r.ExecCommand(ctx, "go", "fix", "./..."); err != nil {
-		return err
+// GoFix runs go fix on the repository. A repository with no Go files passes.
+func (r Repository) GoFix(ctx context.Context) error { return r.onPackages(ctx, "fix") }
+
+// GoVet runs go vet on the repository. A repository with no Go files passes.
+func (r Repository) GoVet(ctx context.Context) error { return r.onPackages(ctx, "vet") }
+
+// onPackages runs the go command cmd on all packages, and passes where there are none.
+func (r Repository) onPackages(ctx context.Context, cmd string) error {
+	_, err := r.ExecCommand(ctx, "go", cmd, "./...")
+	if execErr, ok := errors.AsType[ghrepo.ExecError](err); ok &&
+		execErr.Out == "go: warning: \"./...\" matched no packages\nno packages to "+cmd {
+		return nil
 	}
 
-	return nil
-}
-
-// GoVet runs go vet on the repository.
-func (r Repository) GoVet(ctx context.Context) error {
-	if _, err := r.ExecCommand(ctx, "go", "vet", "./..."); err != nil {
-		const noPackagesMsg = "go: warning: \"./...\" matched no packages\nno packages to vet"
-		if execErr := (ghrepo.ExecError{}); errors.As(err, &execErr) &&
-			execErr.Out == noPackagesMsg {
-			return nil
-		}
-
-		return err
-	}
-
-	return nil
+	return err
 }
 
 // GoGenerate runs go generate on the repository.
