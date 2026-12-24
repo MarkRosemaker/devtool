@@ -58,7 +58,10 @@ devtool new go-api-libs/NAME --freepublicapis=ID --request URL --request URL …
 cd NAME && make generate
 ```
 
-NAME is the one `devtool candidates` prints in its START WITH column. With
+NAME is the one `devtool candidates` prints in its START WITH column, unless
+the catalog's title names less than the API, such as one year's file of it.
+Then NAME is the publisher's, as the API's host says, and `"name"` in
+`devtool.json` titles the README in the catalog title's place. With
 `GITHUB_TOKEN` set, `devtool new` creates the repository on GitHub and
 pushes the layout. Without it, or where creating fails, stop: `blocked`,
 saying the repository could not be created. Never `gh repo create`. Once it

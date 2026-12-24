@@ -3,6 +3,7 @@
 package publish
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -108,9 +109,9 @@ func Publish(ctx context.Context, host Host, owner, name string) (Result, error)
 		Spec:      "https://github.com/" + owner + "/" + name + "/blob/main/" + specPath,
 	}
 
-	title, emoji := name, ""
+	title, emoji := cmp.Or(def.Name, name), ""
 	if cataloged {
-		title, emoji, description = api.Title, api.Emoji, api.Description
+		title, emoji, description = cmp.Or(def.Name, api.Title), api.Emoji, api.Description
 	}
 
 	res.Post = post(owner, name, title, emoji, description, res)

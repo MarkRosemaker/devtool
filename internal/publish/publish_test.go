@@ -135,6 +135,22 @@ func TestPublishWhatIsPublic(t *testing.T) {
 	}
 }
 
+// TestPublishNamed: a library devtool.json names is posted under that name,
+// with the catalog's emoji, as its README is titled.
+func TestPublishNamed(t *testing.T) {
+	host := library("90")
+	host.files["devtool.json"] = `{"name": "Free Games", "kind": "apilib", "private": true, "coverage": 90}`
+
+	res, err := Publish(t.Context(), host, "go-api-libs", "gamerpower")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.HasPrefix(res.Post, "🎮 Free Games for Go\n") {
+		t.Errorf("post:\n%s", res.Post)
+	}
+}
+
 // TestPublishWithoutCatalog: a library the catalog does not list is named
 // after its repository and described as GitHub describes it.
 func TestPublishWithoutCatalog(t *testing.T) {
