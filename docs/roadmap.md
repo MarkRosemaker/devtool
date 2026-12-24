@@ -34,6 +34,15 @@ Windows too; what is missing there is stopping the server when the test
 binary ends, which a shell waiting on a pipe does elsewhere (a job object
 would), and running it unprivileged where the test is an administrator.
 
+## A test's temporary directory on macOS
+
+`TestGenerateFails` in `internal/run` fails about every second run on macOS,
+under `go test -race`: removing its temporary directory finds
+`Library/Application Support/go/telemetry` inside it not empty. The `go`
+command the test starts keeps its telemetry there, under the test's base
+directory. A test that starts `go` needs that kept out of the directory it
+removes.
+
 ## A build with no version at all is exempt from the staleness refusal
 
 A build stamped `(devel)` carries nothing to order against the mark — no
