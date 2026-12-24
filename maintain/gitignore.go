@@ -45,6 +45,22 @@ var (
 //go:embed gitignore.rules
 var gitignoreRules string
 
+// hugoGitignoreRules are a Hugo module's or theme's instead: what Hugo and
+// npm write while a site builds, and the same editor droppings, with nothing
+// of Go's, which has no build products here.
+//
+//go:embed gitignore_hugo.rules
+var hugoGitignoreRules string
+
+// gitignoreRulesFor is the house rules of a repository of the kind given.
+func gitignoreRulesFor(kind Kind) string {
+	if kind == KindHugo {
+		return hugoGitignoreRules
+	}
+
+	return gitignoreRules
+}
+
 // GitignoreTask returns a task that writes the house .gitignore rules into
 // the repository, keeping whatever rules of its own it already had.
 //
@@ -73,19 +89,20 @@ var gitignoreRules string
 // any comment left heading nothing, so a repository whose .gitignore was the
 // usual Go boilerplate does not end up holding it twice. After that the tail
 // is the repository's, and a run does not read it again.
-func GitignoreTask(repo engine.Repo) engine.Task {
+func GitignoreTask(repo engine.Repo, kind Kind) engine.Task {
 	return engine.Task{
 		Name:  "generate .gitignore",
 		Short: "gitignore",
 		Run: func(context.Context) error {
-			return generateGitignore(repo.Fs())
+			return generateGitignore(repo.Fs(), gitignoreRulesFor(kind))
 		},
 	}
 }
 
-// generateGitignore is [GitignoreTask]'s work, factored out so it can run
-// against an in-memory filesystem in tests without a real repository.
-func generateGitignore(fs afero.Fs) error {
+// generateGitignore is [GitignoreTask]'s work with the house rules given,
+// factored out so it can run against an in-memory filesystem in tests
+// without a real repository.
+func generateGitignore(fs afero.Fs, rules string) error {
 	existing, err := afero.ReadFile(fs, gitignorePath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("reading existing %s: %w", gitignorePath, err)
@@ -95,7 +112,7 @@ func generateGitignore(fs afero.Fs) error {
 		return fmt.Errorf("%s: not valid UTF-8", gitignorePath)
 	}
 
-	merged, err := mergeGitignore(existing)
+	merged, err := mergeGitignore(existing, rules)
 	if err != nil {
 		return err
 	}
@@ -105,7 +122,7 @@ func generateGitignore(fs afero.Fs) error {
 
 // mergeGitignore returns existing with this task's block brought up to date,
 // leaving the repository's own rules below it as they were.
-func mergeGitignore(existing []byte) ([]byte, error) {
+func mergeGitignore(existing []byte, rules string) ([]byte, error) {
 	lines := gitignoreLines(existing)
 
 	before, after, adopting, err := splitGitignore(lines)
@@ -116,10 +133,10 @@ func mergeGitignore(existing []byte) ([]byte, error) {
 	// Only on the run that takes the file over, so that a rule somebody
 	// writes below the block afterwards is never second-guessed.
 	if adopting {
-		after = dropCoveredRules(after)
+		after = dropCoveredRules(after, rules)
 	}
 
-	block := append([]string{gitignoreOpen}, gitignoreLines([]byte(gitignoreRules))...)
+	block := append([]string{gitignoreOpen}, gitignoreLines([]byte(rules))...)
 	block = append(block, gitignoreClose)
 
 	return joinGitignore(before, block, after), nil
@@ -173,9 +190,9 @@ func indexLine(lines []string, want *regexp.Regexp) int {
 // the house rules were drawn from. Anything else the repository wrote is
 // its own, redundant or not, and deleting a line nobody can point to in the
 // block would be the kind of cleverness that loses somebody's work.
-func dropCoveredRules(lines []string) []string {
+func dropCoveredRules(lines []string, rules string) []string {
 	covered := map[string]bool{}
-	for _, rule := range gitignoreLines([]byte(gitignoreRules)) {
+	for _, rule := range gitignoreLines([]byte(rules)) {
 		if isRule(rule) {
 			covered[rule] = true
 		}

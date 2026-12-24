@@ -184,7 +184,9 @@ asks for. `--jsonl` is an alias for `--json`, and a caller can use either.
 all as a single `engine.Task` named `devtool update` — `devtool.json` first,
 then licence, README, the roadmap's links, Makefile, `.gitignore`, a web
 app's `main.go`, the test workflow (only where the repository vendors, since a
-runner reads no private module), `AGENTS.md` (removing any `CLAUDE.md` link to it), the lint config, and the files that go with any
+runner reads no private module), `AGENTS.md` (removing any `CLAUDE.md` link to it; its
+branch is `main`, or `master` where the clone's remote has that and no
+`main`), the lint config, and the files that go with any
 declared databases and stores last. That one task is the whole of a local rebuild and
 the first task of a maintained run, so the two paths cannot disagree about what
 devtool owns, and a maintained run commits all of it as one commit.
@@ -915,8 +917,16 @@ What differs from Go:
   lose what one of them says, beside a hand-written `README.md` or the
   fragments in `README/`, the task fails instead. So every README is
   `README.md`: a Fae Site's too, which faesite writes, or renames where the
-  site is migrated and its README its own. The other generators write for
-  Go code and have no Hugo variants yet, so no `AGENTS.md`.
+  site is migrated and its README its own. Its coverage badge reads
+  "Template Coverage", the share of its templates the example site used. It
+  also gets a `.gitignore` block of Hugo's own rules (`gitignore_hugo.rules`):
+  what Hugo writes as it builds, `public/`, `resources/_gen/` and
+  `.hugo_build.lock`, what npm installs, and the editor droppings, with none
+  of Go's build products. Its `AGENTS.md` swaps Go's checks for what
+  `make ready` does to templates and a Templates section: contracts, the
+  example site kept small and offline, golden output written with
+  `make golden` only for a change meant, and golden tests. The other
+  generators write for Go code.
 - **Workflow.** `.github/workflows/test.yml` runs `make ci` on every pull
   request, with the devtool `devtool.json` pins, which installs Hugo, Dart
   Sass and the rest at their pins, kept between runs in `~/go/bin` as the Go

@@ -232,14 +232,17 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //     regardless.
 //
 // A Hugo repository gets its licence, its Makefile, its example site's
-// minify setting and its pull request workflow. A Hugo module or theme gets its template reference too,
-// then its README, which links it; a Fae Site's README.md is faesite's.
-// The others write for Go code, and have no Hugo variants yet.
+// minify setting and its pull request workflow. A Hugo module or theme gets
+// its template reference too, then its README, which links it, its
+// .gitignore with Hugo's rules, and AGENTS.md with rules for its templates,
+// last since it says what the others wrote; a Fae Site's README.md is
+// faesite's. The others write for Go code, and have no Hugo variants yet.
 func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 	license := LicenseTask(repo, opts.Holder, opts.AdvanceYear)
 	if kind == KindHugo {
 		return []engine.Task{
-			license, MakefileTask(repo), MinifyTask(repo), ReferenceTask(repo), ReadmeTask(repo, opts.Coverage), WorkflowTask(repo, kind),
+			license, MakefileTask(repo), MinifyTask(repo), ReferenceTask(repo), ReadmeTask(repo, opts.Coverage),
+			WorkflowTask(repo, kind), GitignoreTask(repo, kind), AgentsTask(repo),
 		}
 	} else if kind.Hugo() {
 		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo), WorkflowTask(repo, kind)}
@@ -252,7 +255,7 @@ func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 		RoadmapTask(repo),
 		SmokeTask(repo),
 		MakefileTask(repo),
-		GitignoreTask(repo),
+		GitignoreTask(repo, kind),
 		WebappTask(repo),
 		CommandsTask(repo),
 		WorkflowTask(repo, kind),

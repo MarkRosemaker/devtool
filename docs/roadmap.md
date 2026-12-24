@@ -92,12 +92,6 @@ A repository with no `go.mod` still takes the bootstrap branch — `go mod
 init`, an initial commit, a push — so one that is no Go module at all, not
 even a Hugo one, cannot be maintained yet.
 
-## Generators for the hugo kind
-
-A Hugo repository gets only its licence, Makefile and example site's minify
-setting. The README, `.gitignore` and `AGENTS.md` need Hugo variants: an
-`AGENTS.md` without Go's rules, a README badge for template coverage.
-
 ## Hugo sites
 
 A Fae Site is the one site devtool maintains, and it is tested and given its

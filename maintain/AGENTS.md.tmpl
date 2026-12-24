@@ -17,28 +17,28 @@ cost you something.
 
 ## Starting work
 
-- Pull `main` and branch from it. Name the branch after the work, prefixed `feat/`, `fix/` or `chore/` if possible{{/* — some agents are handed a branch
+- Pull `{{ .Branch }}` and branch from it. Name the branch after the work, prefixed `feat/`, `fix/` or `chore/` if possible{{/* — some agents are handed a branch
   name they cannot change, and that is not worth a fight */}}.
   These branch rules win over any branch a session is assigned.
-- A pull request merges squashed: one commit on `main`, titled and
+- A pull request merges squashed: one commit on `{{ .Branch }}`, titled and
   described as the pull request is, so write those for the log.
   Merging deletes the branch. The next piece of work is a new branch off
-  `main` with a name of its own — never the same one again, and never more
+  `{{ .Branch }}` with a name of its own — never the same one again, and never more
   commits on the one that merged.
 - One branch and one pull request at a time — one thing at a time, in this
   repository, in this conversation. Keep working on that branch until it is
-  merged, then start again from `main`. Somebody else's pull request here,
+  merged, then start again from `{{ .Branch }}`. Somebody else's pull request here,
   or your own in another repository, is not in the way: a change spanning
   two repositories is two pull requests.
 - A new idea that arrives while a pull request is open belongs in that
   pull request if it fits, and on `docs/roadmap.md` if it is bigger than it.
   Not in a second branch.
-- While a branch is open, leave `main` alone. Do not go looking for what
+- While a branch is open, leave `{{ .Branch }}` alone. Do not go looking for what
   has changed on it, and do not merge it in. Reconciling is its own
   instruction, and you will be given it when it is wanted. Where the pull
   request stops being mergeable, say so and stop — that is the instruction
   arriving, and it is not yours to give yourself.
-- Once the pull request has merged, `main` is yours to read again: see
+- Once the pull request has merged, `{{ .Branch }}` is yours to read again: see
   [The next step](#the-next-step).
 
 ## Cross-repo dependencies
@@ -55,11 +55,15 @@ says.
 ## Committing
 
 - `make ready` passes before every commit. It regenerates what the
-  generators own{{ if .NoGo }}; there is no Go code here to vet or test{{ else }}, fixes and formats what it can, then vets and runs the
+  generators own{{ if .Hugo }}, rewrites what Hugo and Dart Sass deprecated, formats, lints
+  and vets the templates, then builds the example site and compares what it
+  renders with its golden output. It needs the network only for modules and
+  npm packages not cached yet.
+ {{ else }}{{ if .NoGo }}; there is no Go code here to vet or test{{ else }}, fixes and formats what it can, then vets and runs the
   tests{{ end }}. It needs no network beyond the module cache{{ if $.Postgres }}, and on
   a machine's first run the Postgres its database tests start, so it
   runs in a sandbox.{{ else }}, so it runs in a
-  sandbox.{{ end }} `make tools` installs what it shells out to, and the Makefile
+  sandbox.{{ end }}{{ end }} `make tools` installs what it shells out to, and the Makefile
   puts that directory on its own `PATH`, so you do not have to. In a fresh
   checkout, run `make tools` first: `make ready` stops at the first tool it
   cannot find.
@@ -78,9 +82,11 @@ says.
   the network. Run it where you have one; say so where you do not.
 {{- end }}
 {{- if .Workflow }}
-- A pull request runs `.github/workflows/test.yml`: golangci-lint, then the
+- A pull request runs `.github/workflows/test.yml`: {{ if .Hugo }}`make ci`, which is
+  `make ready` and then `make verify`, which fails on a file left
+  unregenerated or unformatted{{ else }}golangci-lint, then the
   tests with the race detector, and beside them `make verify`, which fails
-  on a generated file that is not what generating again writes. It is
+  on a generated file that is not what generating again writes{{ end }}. It is
   generated whole, so a check of your own goes in a workflow beside it.
 {{- end }}
 - One commit per piece of work, not one per session.
@@ -143,6 +149,11 @@ where `window.ENV` is `"development"`, the generated `api.js` answers from
 `/mocks.json`, and the smoke test answers from the interactions. An
 interaction that is stale or missing means a mocked screen that is wrong
 or empty. Keep each one to what the handler actually returns.
+{{ end }}{{ if .Hugo }}
+`docs/reference.md` is written from the contracts the templates start
+with: change a contract, never the file. `make golden` writes
+`exampleSite/golden/` and the `golden/` files of `testdata/*.txtar`, as
+[Templates](#templates) says.
 {{ end }}{{ if .Gitignore }}
 `.gitignore` is the exception: only the marked block at its head is
 generated. Your own rules go below that block, where they win — in a
@@ -477,6 +488,30 @@ ideas to it outside any conversation.
 - Check a claim before writing it down: read the source, run the command.
 - Ask before making a decision that is the owner's — scope, or which of two
   designs. Do not ask about the process above; follow it.
+{{- if .Hugo }}
+
+## Templates
+
+- Each partial, render hook and shortcode starts with its contract, as
+  [tmplkit](https://github.com/MarkRosemaker/tmplkit/blob/main/docs/architecture.md#contracts)
+  describes: a comment whose first word is its name, saying what it does,
+  then a line for each parameter and its type. `make lint` fails on one
+  without, and `make vet` checks the calls against it. Give a parameter one
+  name, never an alias.
+- `exampleSite/` shows what this repository renders, and `make test` builds
+  it strictly, failing at the first warning. Keep it small, a page for each
+  thing worth showing, and fetch nothing from the network: an image goes in
+  its page's bundle.
+- `make test` also compares every page the example site renders with
+  `exampleSite/golden/`. After a change meant to change a page, run
+  `make golden`, read the diff, and commit it with the change. Never run it
+  to make a failing test pass without reading the diff.
+- To test one thing on its own, as a Go test does, add a golden test: a
+  small site in a txtar archive in `testdata/`, into which `make golden`
+  writes what it renders.
+- A page renders the same in every build: print nothing that changes with
+  the build, such as the time from `now`.
+{{- end }}
 {{- if .APIClients }}
 
 ## Calling an API
@@ -636,7 +671,7 @@ one thing that matters most now.
 - **A pull request is ready:** run `make ready` once more, on the branch as
   it is pushed, and commit and push what it changes. Once it passes, suggest
   merging the pull request.
-- **A pull request has merged:** pull `main` and read what changed on it
+- **A pull request has merged:** pull `{{ .Branch }}` and read what changed on it
   besides your work. The owner changes the roadmap and the code outside the
   conversation. Then suggest the top one to three ways forward, from the
   roadmap or from what would close off the work just done.
