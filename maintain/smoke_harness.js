@@ -4,7 +4,8 @@
 // library's scripts on the page as the library adds them, answers the API from
 // what api/interactions.json records, opens the app in a headless Chromium and
 // fails the test on anything a page throws or logs as an error, on a request
-// the API has no recorded answer for, and on a file frontend/ does not have.
+// the API has no recorded answer for, on a file frontend/ does not have, and on
+// two of the page's scripts declaring the same name.
 //
 // smoke.js, beside it, is the app's own: which screens to open, and what to
 // check on them.
@@ -58,6 +59,44 @@ const shared = ['notify.js', 'server.js', 'socket.js', 'toasts.js', 'actions.js'
 // page is index.html with the shared scripts before </head>, as the library serves it.
 function page(html) {
   return html.replace('</head>', shared.map((name) => `<script src="/webapp/${name}"></script>`).join('') + '</head>');
+}
+
+// The scripts a page loads as classic scripts, the library's and those of
+// frontend/index.html not loaded as modules, share one global scope: a name
+// two of them declare at their top level is one, and the later declaration
+// replaces the earlier, without an error where both are functions. clashes
+// says where, by the declarations at the start of a line, as formatted code
+// has them; what a script declares inside a function of its own is its own.
+function clashes() {
+  const index = path.join(frontend, 'index.html');
+  if (!fs.existsSync(index)) return [];
+
+  const scripts = shared.map((name) => ['webapp/' + name, path.join(shell, name)]);
+  for (const [, attrs] of fs.readFileSync(index, 'utf8').matchAll(/<script\b([^>]*)>/gi)) {
+    const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1];
+    if (!src || /^([a-z]+:)?\/\//i.test(src) || /\btype\s*=\s*["']?module\b/i.test(attrs)) continue;
+
+    const file = path.join(frontend, src.split(/[?#]/)[0]);
+    if (fs.existsSync(file)) scripts.push([path.relative(root, file), file]);
+  }
+
+  const declared = new Map();
+  const found = [];
+  for (const [name, file] of scripts) {
+    fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      const id = /^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)?.[1];
+      if (!id) return;
+
+      const at = name + ':' + (i + 1);
+      const first = declared.get(id);
+      if (!first) declared.set(id, { name, at });
+      else if (first.name !== name) {
+        found.push(at + ' declares ' + id + ', as ' + first.at + ' does: the page\'s scripts share one global scope, so one replaces the other. Rename one.');
+      }
+    });
+  }
+
+  return found;
 }
 
 const TYPES = {
@@ -138,7 +177,7 @@ function server(options, wrong) {
 }
 
 async function run(fn, options = {}) {
-  const wrong = [];
+  const wrong = clashes();
   const srv = server(options, wrong);
   await new Promise((done) => srv.listen(0, '127.0.0.1', done));
   const base = 'http://127.0.0.1:' + srv.address().port;

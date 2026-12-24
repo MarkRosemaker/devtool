@@ -274,7 +274,11 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
   `server.js`, whose `/health` the harness answers, `socket.js` without its
   client, which `app.say` stands in for, `toasts.js` and `actions.js`. The
   test fails on anything a page throws or logs as an error, on a request with
-  no recorded answer, and on a missing file.
+  no recorded answer, on a missing file, and on two of the page's classic
+  scripts, the library's or those `frontend/index.html` loads not as modules,
+  declaring the same name at the start of a line (`clashes`): they share one
+  global scope, where the later replaces the earlier, silently for two
+  functions.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
   under `tools`, below. The file is merged, so whatever else the test
   depends on stays.
