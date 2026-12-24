@@ -941,8 +941,10 @@ What differs from Go:
   A repository that stops meeting this loses the workflow.
 - **Makefile.** `ready` is `generate`, `fix`, `fmt`, `lint`, `vet` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
-  rewrite of what Hugo deprecated in the templates and its Sass migration of
-  the stylesheets. `fmt` runs `devtool hugo fmt`, hugorepo's `Format`:
+  rewrite of what Hugo deprecated in the templates and the YAML
+  configuration, and its Sass migration of the stylesheets. A deprecated
+  setting it cannot rewrite, in TOML or JSON or with no direct replacement,
+  fails it, naming the file and the setting, and with it a maintained run. `fmt` runs `devtool hugo fmt`, hugorepo's `Format`:
   gotmplfmt through tmplkit, which keeps what each template renders and, in
   HTML and XML, removes trailing whitespace, runs of blank lines and blank
   lines right inside a block. `lint` runs `devtool hugo lint`, hugorepo's
