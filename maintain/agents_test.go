@@ -434,9 +434,10 @@ func TestAgentsGolden(t *testing.T) {
 		name string
 		data agentsData
 	}{
-		{"bare", agentsData{Generated: generatedRootDirs[:1]}},
+		{"bare", agentsData{Generated: generatedRootDirs[:1], Branch: "main"}},
 		{"full", agentsData{
 			Generated: generatedRootDirs,
+			Branch:    "main",
 			Gitignore: true,
 			Roadmap:   true,
 			Databases: []string{"world", "user", "tasks"},
@@ -459,6 +460,7 @@ func TestAgentsGolden(t *testing.T) {
 		// neither one actually renders.
 		{"openapi", agentsData{
 			Generated:     generatedRootDirs[:1],
+			Branch:        "main",
 			Gitignore:     true,
 			OpenAPIEnrich: true,
 			Frontend:      true,
@@ -469,6 +471,7 @@ func TestAgentsGolden(t *testing.T) {
 		// fetches upstream first.
 		{"openapi-generated", agentsData{
 			Generated:        generatedRootDirs[:1],
+			Branch:           "main",
 			Gitignore:        true,
 			OpenAPIGenerator: "./cmd/generate",
 			OpenAPIFetch:     true,
@@ -478,16 +481,36 @@ func TestAgentsGolden(t *testing.T) {
 		// place, and built whole.
 		{"apilib", agentsData{
 			Generated:     generatedRootDirs[:1],
+			Branch:        "main",
 			Gitignore:     true,
 			OpenAPIEnrich: true,
 			Recorded:      true,
 		}},
 		{"apilib-generated", agentsData{
 			Generated:        generatedRootDirs[:1],
+			Branch:           "main",
 			Gitignore:        true,
 			OpenAPIGenerator: "./cmd/generate",
 			OpenAPIFetch:     true,
 			Recorded:         true,
+		}},
+		// A Hugo module or theme on master, with its own section and lines,
+		// and the transitions next to them with and without the conditionals
+		// either side.
+		{"hugo", agentsData{
+			Generated: generatedRootDirs,
+			Gitignore: true,
+			Workflow:  true,
+			Roadmap:   true,
+			NoGo:      true,
+			Hugo:      true,
+			Branch:    "master",
+		}},
+		{"hugo-bare", agentsData{
+			Generated: generatedRootDirs[:1],
+			NoGo:      true,
+			Hugo:      true,
+			Branch:    "master",
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -705,6 +728,36 @@ func TestGenerateAgentsCallingAnAPI(t *testing.T) {
 				if !strings.Contains(got, want) {
 					t.Errorf("the section lacks %q:\n%s", want, got)
 				}
+			}
+		})
+	}
+}
+
+// TestTheDefaultBranch: AGENTS.md names main, or master where the remote has
+// that and no main, as git keeps a remote's branches, loose or packed.
+func TestTheDefaultBranch(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"no clone", nil, "main"},
+		{"master", map[string]string{".git/refs/remotes/origin/master": "x"}, "master"},
+		{"master packed", map[string]string{".git/packed-refs": "x refs/remotes/origin/master\n"}, "master"},
+		{"main beside master", map[string]string{
+			".git/refs/remotes/origin/master": "x",
+			".git/packed-refs":                "x refs/remotes/origin/main\n",
+		}, "main"},
+		{"a branch named like master", map[string]string{".git/packed-refs": "x refs/remotes/origin/master-old\n"}, "main"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fs := afero.NewMemMapFs()
+			for name, content := range tc.files {
+				writeFile(t, fs, name, content)
+			}
+
+			if got, err := defaultBranchOf(fs); err != nil || got != tc.want {
+				t.Errorf("defaultBranchOf() = %q, %v; want %q", got, err, tc.want)
 			}
 		})
 	}

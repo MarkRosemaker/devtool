@@ -1,0 +1,19 @@
+# IDE directories
+.idea
+.vscode
+.schemas
+.history
+
+# Log Files
+*.log
+
+# macOS files
+*.DS_Store
+
+# What Hugo writes as it builds: the site, its processed resources, its lock
+public/
+resources/_gen/
+.hugo_build.lock
+
+# What npm installs for the PostCSS a site runs
+node_modules/

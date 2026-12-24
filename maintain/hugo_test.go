@@ -45,8 +45,10 @@ func TestKindOf(t *testing.T) {
 
 // TestAHugoRepositoryGetsItsGenerators: the other generators write for Go
 // code, so a Hugo module's update task writes its licence, its Makefile, its
-// template reference, a README linking it, its pull request workflow, and
-// devtool.json, and nothing else.
+// template reference, a README linking it with a badge for its templates'
+// coverage, its pull request workflow, a .gitignore with Hugo's rules, an
+// AGENTS.md with rules for its templates, and devtool.json, and nothing
+// else.
 func TestAHugoRepositoryGetsItsGenerators(t *testing.T) {
 	repo := &fakeRepo{output: []byte("2025\n")}
 	hugoModule(t, repo.Fs())
@@ -69,13 +71,27 @@ func TestAHugoRepositoryGetsItsGenerators(t *testing.T) {
 
 	slices.Sort(written)
 
-	if want := []string{workflowPath, licensePath, makefilePath, readmePath, DefinitionPath, referencePath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
+	if want := []string{
+		workflowPath, gitignorePath, agentsPath, licensePath, makefilePath, readmePath, DefinitionPath, referencePath,
+		"go.mod", "layouts/partials/x.html",
+	}; !slices.Equal(written, want) {
 		t.Errorf("the repository holds %v, want %v", written, want)
 	}
 
 	// The reference comes first, so that the README links it in the same run.
-	if readme, _ := afero.ReadFile(repo.Fs(), readmePath); !bytes.Contains(readme, []byte("(docs/reference.md)")) {
-		t.Errorf("README.md does not link the reference:\n%s", readme)
+	if readme, _ := afero.ReadFile(repo.Fs(), readmePath); !bytes.Contains(readme, []byte("(docs/reference.md)")) ||
+		!bytes.Contains(readme, []byte("![Template Coverage](https://img.shields.io/badge/template_coverage-")) {
+		t.Errorf("README.md does not link the reference or show the templates' coverage:\n%s", readme)
+	}
+
+	if ignore, _ := afero.ReadFile(repo.Fs(), gitignorePath); !bytes.Contains(ignore, []byte("\nresources/_gen/\n")) ||
+		bytes.Contains(ignore, []byte("\nbin/\n")) {
+		t.Errorf(".gitignore holds not Hugo's rules but:\n%s", ignore)
+	}
+
+	if agents, _ := afero.ReadFile(repo.Fs(), agentsPath); !bytes.Contains(agents, []byte("\n## Templates\n")) ||
+		bytes.Contains(agents, []byte("govulncheck")) {
+		t.Errorf("AGENTS.md has not the rules for templates, or has Go's:\n%s", agents)
 	}
 
 	if def, _, err := LoadDefinition(repo.Fs()); err != nil || def.Kind != KindHugo {

@@ -113,6 +113,14 @@ type agentsData struct {
 	// APIClients is true where Go code here may call an API: any Go
 	// repository but an API library, which is the client itself.
 	APIClients bool
+
+	// Hugo is true for a Hugo module or theme, whose templates, example site
+	// and golden output have rules of their own.
+	Hugo bool
+
+	// Branch is the default branch: main, or master where an older
+	// repository's main is still called that.
+	Branch string
 }
 
 // generatedRoot is one generated root file and the directory it is built
@@ -262,6 +270,11 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		return agentsData{}, err
 	}
 
+	branch, err := defaultBranchOf(fs)
+	if err != nil {
+		return agentsData{}, err
+	}
+
 	return agentsData{
 		Generated:        generated,
 		Fragments:        fragments,
@@ -283,7 +296,32 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		Workflow:         workflow,
 		NoGo:             !hasGo,
 		APIClients:       hasGo && def.Kind != KindAPILib,
+		Hugo:             def.Kind == KindHugo,
+		Branch:           branch,
 	}, nil
+}
+
+// defaultBranchOf is the default branch of the repository whose clone fs
+// holds, as its remote branches show it: main where the remote has one, else
+// master where it has that, else main. A run's clone and a person's both have
+// the remote's branches, so both write the same, whichever branch they are on.
+func defaultBranchOf(fs afero.Fs) (string, error) {
+	packed, err := afero.ReadFile(fs, ".git/packed-refs")
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("reading .git/packed-refs: %w", err)
+	}
+
+	for _, branch := range []string{"main", "master"} {
+		ref := "refs/remotes/origin/" + branch
+
+		if ok, err := afero.Exists(fs, ".git/"+ref); err != nil {
+			return "", err
+		} else if ok || bytes.Contains(packed, []byte(" "+ref+"\n")) {
+			return branch, nil
+		}
+	}
+
+	return "main", nil
 }
 
 // interactionsPath is openapi-enrich's input, and the frontend's mock data.

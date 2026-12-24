@@ -43,7 +43,7 @@
 [![Go Reference](https://pkg.go.dev/badge/github.com/{{ .Owner }}/{{ .Name }}.svg)](https://pkg.go.dev/github.com/{{ .Owner }}/{{ .Name }}) {{ end -}}
 {{ with .Reference -}}
 [![Template Reference](https://img.shields.io/badge/reference-templates-blue)]({{ . }}) {{ end -}}
-![Code Coverage](https://img.shields.io/badge/coverage-{{ .Coverage }}%25-{{ .CoverageColor }})
+{{ if .Hugo }}![Template Coverage](https://img.shields.io/badge/template_coverage-{{ .Coverage }}%25-{{ .CoverageColor }}){{ else }}![Code Coverage](https://img.shields.io/badge/coverage-{{ .Coverage }}%25-{{ .CoverageColor }}){{ end }}
 {{- if not .Private }} [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE){{ end }}
 {{- with .Badges }} {{ . }}{{ end }}
 

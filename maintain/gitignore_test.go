@@ -172,7 +172,7 @@ func TestGenerateGitignore(t *testing.T) {
 				fs := afero.NewMemMapFs()
 				writeFile(t, fs, gitignorePath, tc.content)
 
-				if err := generateGitignore(fs); err == nil {
+				if err := generateGitignore(fs, gitignoreRules); err == nil {
 					t.Fatal("expected an error rather than a reading of half a block")
 				}
 
@@ -189,7 +189,7 @@ func TestGenerateGitignore(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if err := generateGitignore(fs); err == nil {
+		if err := generateGitignore(fs, gitignoreRules); err == nil {
 			t.Fatal("expected an error for non-UTF-8 content, got nil")
 		}
 	})
@@ -250,7 +250,7 @@ func TestGenerateGitignoreAgainstGit(t *testing.T) {
 	writeFile(t, fs, binDir+"/keep-this", "wanted, but cannot be had this way\n")
 	writeFile(t, fs, gitignorePath, "!important.log\n!"+binDir+"/keep-this\n")
 
-	if err := generateGitignore(fs); err != nil {
+	if err := generateGitignore(fs, gitignoreRules); err != nil {
 		t.Fatal(err)
 	}
 
@@ -294,9 +294,38 @@ func TestGenerateGitignoreAgainstGit(t *testing.T) {
 func generateGitignoreAndRead(t *testing.T, fs afero.Fs) string {
 	t.Helper()
 
-	if err := generateGitignore(fs); err != nil {
+	if err := generateGitignore(fs, gitignoreRules); err != nil {
 		t.Fatal(err)
 	}
 
 	return readFile(t, fs, gitignorePath)
+}
+
+// TestAHugoRepositoryGetsHugosRules: a Hugo module's block holds what Hugo and
+// npm write and none of Go's build products, and taking over the .gitignore
+// it had drops the rules the block repeats, keeping the rest as its own.
+func TestAHugoRepositoryGetsHugosRules(t *testing.T) {
+	fs := afero.NewMemMapFs()
+	writeFile(t, fs, gitignorePath, "# Test binary\n*.test\n\n# Log Files\n*.log\n\n# Hugo\npublic/\n\nexampleSite/_vendor/\n")
+
+	if err := generateGitignore(fs, gitignoreRulesFor(KindHugo)); err != nil {
+		t.Fatal(err)
+	}
+
+	got := readFile(t, fs, gitignorePath)
+	block, tail, _ := strings.Cut(got, gitignoreClose)
+
+	for _, want := range []string{"\npublic/\n", "\nresources/_gen/\n", "\n.hugo_build.lock\n", "\nnode_modules/\n", "\n*.log\n"} {
+		if !strings.Contains(block, want) {
+			t.Errorf("the block lacks %q:\n%s", want, got)
+		}
+	}
+
+	if strings.Contains(block, "bin/") || strings.Contains(block, "*.exe") {
+		t.Errorf("the block holds Go's build products:\n%s", got)
+	}
+
+	if want := "\n\n# Test binary\n*.test\n\nexampleSite/_vendor/\n"; tail != want {
+		t.Errorf("the repository's own rules are %q, want %q", tail, want)
+	}
 }
