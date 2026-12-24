@@ -56,7 +56,10 @@ func TestGenerateAgents(t *testing.T) {
 			"Once the pull request has merged, `main` is yours to read again",
 			"## The next step",
 			"read what changed on it\n  besides your work",
-			"suggest merging it, with its link",
+			// A merge is suggested only for a branch ready has just passed on.
+			"run `make ready` once more",
+			"Once it passes, suggest\n  merging the pull request",
+			"Every mention of a pull request in the chat is a link to it",
 			// The exit from that rule: a branch that cannot merge is not
 			// something to reconcile on your own initiative.
 			"say so and stop",
