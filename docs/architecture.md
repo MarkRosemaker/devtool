@@ -912,7 +912,17 @@ What differs from Go:
   fragments in `README/`, the task fails instead. So every README is
   `README.md`: a Fae Site's too, which faesite writes, or renames where the
   site is migrated and its README its own. The other generators write for
-  Go code and have no Hugo variants yet, so no `AGENTS.md` or workflow.
+  Go code and have no Hugo variants yet, so no `AGENTS.md`.
+- **Workflow.** `.github/workflows/test.yml` runs `make ci` on every pull
+  request, with the devtool `devtool.json` pins, which installs Hugo, Dart
+  Sass and the rest at their pins, kept between runs in `~/go/bin` as the Go
+  workflow keeps its tools. Only where a runner, which reads no private
+  module, can build the repository (`runnerBuildsSite`): each module under
+  the owners' accounts (MarkRosemaker, faetools, go-api-libs) that a Hugo
+  project's `go.mod` requires is replaced with a folder of the repository or
+  listed in a `_vendor/modules.txt` of it. Any other module is fetched, as
+  public; one of the owners' is taken for private, since only GitHub knows.
+  A repository that stops meeting this loses the workflow.
 - **Makefile.** `ready` is `generate`, `fix`, `fmt`, `lint`, `vet` and `test`, `ci` adds
   `verify`, and `all` is `ci`. `fix` runs `devtool hugo fix`, hugorepo's
   rewrite of what Hugo deprecated in the templates and its Sass migration of

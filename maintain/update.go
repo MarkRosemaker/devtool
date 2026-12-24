@@ -231,16 +231,18 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 //     declaration they cannot lay out, and the files above are worth having
 //     regardless.
 //
-// A Hugo repository gets its licence, its Makefile and its example site's
-// minify setting. A Hugo module or theme gets its template reference too,
+// A Hugo repository gets its licence, its Makefile, its example site's
+// minify setting and its pull request workflow. A Hugo module or theme gets its template reference too,
 // then its README, which links it; a Fae Site's README.md is faesite's.
 // The others write for Go code, and have no Hugo variants yet.
 func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 	license := LicenseTask(repo, opts.Holder, opts.AdvanceYear)
 	if kind == KindHugo {
-		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo), ReferenceTask(repo), ReadmeTask(repo, opts.Coverage)}
+		return []engine.Task{
+			license, MakefileTask(repo), MinifyTask(repo), ReferenceTask(repo), ReadmeTask(repo, opts.Coverage), WorkflowTask(repo, kind),
+		}
 	} else if kind.Hugo() {
-		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo)}
+		return []engine.Task{license, MakefileTask(repo), MinifyTask(repo), WorkflowTask(repo, kind)}
 	}
 
 	return []engine.Task{
@@ -253,7 +255,7 @@ func generators(repo engine.Repo, opts UpdateOptions, kind Kind) []engine.Task {
 		GitignoreTask(repo),
 		WebappTask(repo),
 		CommandsTask(repo),
-		WorkflowTask(repo),
+		WorkflowTask(repo, kind),
 		AgentsTask(repo),
 		ClaudeTask(repo),
 		GenLintfile(repo),

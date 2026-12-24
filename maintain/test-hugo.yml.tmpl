@@ -1,0 +1,38 @@
+# {{ .Stamp }} — add a workflow of your own beside it instead.
+name: Test
+
+on:
+  pull_request:
+
+jobs:
+  # What make ready checks, the example site built and compared with its
+  # golden output, then a stop on any file left unregenerated or unformatted.
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: "**/go.sum"
+      # What devtool.json pins, which devtool installs where it is missing:
+      # Hugo, Dart Sass and the rest, kept between runs for as long as the
+      # pins stay the same.
+      - id: pins
+        run: echo "key=$(jq -c '{devtoolVersion, tools}' devtool.json | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/go/bin
+          key: tools-{{ "${{ runner.os }}" }}-{{ "${{ steps.pins.outputs.key }}" }}
+      # The devtool devtool.json pins, read as the job runs: devtool records
+      # itself only after writing this file.
+      - run: |
+          version=$(jq -r '.devtoolVersion // empty' devtool.json)
+          if [ -z "$version" ]; then
+            echo "::error file=devtool.json::devtool.json records no devtoolVersion, so nothing says which devtool wrote these files"
+            exit 1
+          fi
+          if [ "$(go version -m ~/go/bin/devtool 2>/dev/null | awk '$1 == "mod" { print $3 }')" != "$version" ]; then
+            go install {{ .Devtool }}@"$version"
+          fi
+      - run: make ci
