@@ -735,23 +735,36 @@ func TestGenerateAgentsCallingAnAPI(t *testing.T) {
 }
 
 // TestTheDefaultBranch: AGENTS.md names main, or master where the remote has
-// that and no main, as git keeps a remote's branches, loose or packed.
+// that and no main, as git keeps a remote's branches, loose or packed. Where
+// the clone has no remote branch, as GitHub Actions' checkout of a pull request,
+// it names the branch the run does.
 func TestTheDefaultBranch(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
+		env   map[string]string
 		want  string
 	}{
-		{"no clone", nil, "main"},
-		{"master", map[string]string{".git/refs/remotes/origin/master": "x"}, "master"},
-		{"master packed", map[string]string{".git/packed-refs": "x refs/remotes/origin/master\n"}, "master"},
+		{"no clone", nil, nil, "main"},
+		// recorded: openapi's pull request 44 was checked out with no remote branch, and AGENTS.md said main
+		{"a pull request to master", nil, map[string]string{"GITHUB_BASE_REF": "master", "GITHUB_REF_NAME": "44/merge"}, "master"},
+		{"a push to master", nil, map[string]string{"GITHUB_REF_NAME": "master"}, "master"},
+		{"a pull request to another branch", nil, map[string]string{"GITHUB_BASE_REF": "feat/x", "GITHUB_REF_NAME": "45/merge"}, "main"},
+		{"the remote over the run", map[string]string{".git/refs/remotes/origin/main": "x"}, map[string]string{"GITHUB_BASE_REF": "master"}, "main"},
+		{"master", map[string]string{".git/refs/remotes/origin/master": "x"}, nil, "master"},
+		{"master packed", map[string]string{".git/packed-refs": "x refs/remotes/origin/master\n"}, nil, "master"},
 		{"main beside master", map[string]string{
 			".git/refs/remotes/origin/master": "x",
 			".git/packed-refs":                "x refs/remotes/origin/main\n",
-		}, "main"},
-		{"a branch named like master", map[string]string{".git/packed-refs": "x refs/remotes/origin/master-old\n"}, "main"},
+		}, nil, "main"},
+		{"a branch named like master", map[string]string{".git/packed-refs": "x refs/remotes/origin/master-old\n"}, nil, "main"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// what this run's own CI sets says nothing of the case
+			for _, env := range []string{"GITHUB_BASE_REF", "GITHUB_REF_NAME"} {
+				t.Setenv(env, tc.env[env])
+			}
+
 			fs := afero.NewMemMapFs()
 			for name, content := range tc.files {
 				writeFile(t, fs, name, content)

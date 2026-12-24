@@ -303,8 +303,13 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 
 // defaultBranchOf is the default branch of the repository whose clone fs
 // holds, as its remote branches show it: main where the remote has one, else
-// master where it has that, else main. A run's clone and a person's both have
-// the remote's branches, so both write the same, whichever branch they are on.
+// master where it has that. A run's clone and a person's both have the
+// remote's branches, so both write the same, whichever branch they are on.
+//
+// GitHub Actions' checkout of a pull request fetches the pull request's merge
+// ref alone, so no remote branch is there; the branch the run names is then
+// the one: the pull request's base, or the branch a push went to. Else it is
+// main.
 func defaultBranchOf(fs afero.Fs) (string, error) {
 	packed, err := afero.ReadFile(fs, ".git/packed-refs")
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -318,6 +323,12 @@ func defaultBranchOf(fs afero.Fs) (string, error) {
 			return "", err
 		} else if ok || bytes.Contains(packed, []byte(" "+ref+"\n")) {
 			return branch, nil
+		}
+	}
+
+	for _, env := range []string{"GITHUB_BASE_REF", "GITHUB_REF_NAME"} {
+		if b := os.Getenv(env); b == "main" || b == "master" {
+			return b, nil
 		}
 	}
 
