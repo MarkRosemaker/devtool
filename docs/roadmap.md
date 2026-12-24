@@ -104,16 +104,15 @@ A Fae Site is the one site devtool maintains, and it is tested and given its
 minify setting as a module is: through an example site it does not have. Its
 build, and `config/production/minify.yaml`, belong at its root.
 
-## A pull request guard for Hugo repositories
 
-`make ci` on every pull request, as the Go workflow runs `make verify`. A
-runner reads no private module, and the faetools example sites import
-private faetools modules, so the workflow fits only where the example site
-vendors them (`exampleSite/_vendor/`) or imports none, unless the runner is
-given read access. It also needs Hugo, from `go install` at the pin and
-cached by it, Node where the example site has a `package.json`, and Dart
-Sass where it compiles SCSS, which `devtool hugo test` installs at the pin.
+## A pull request guard for Hugo sites with private modules
 
+A Hugo repository whose projects require a module of the owners' that they
+neither replace with a folder nor vendor gets no workflow, as a runner reads
+no private module (`runnerBuildsSite`). The faetools example sites that
+import private faetools modules are among them. Guarding them takes a
+workflow with a token that can read those modules, which is the owner's to
+grant, or vendoring them in `exampleSite/_vendor/`.
 
 ## Dart Sass and the Sass migrator on Windows
 

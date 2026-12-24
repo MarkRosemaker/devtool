@@ -45,8 +45,8 @@ func TestKindOf(t *testing.T) {
 
 // TestAHugoRepositoryGetsItsGenerators: the other generators write for Go
 // code, so a Hugo module's update task writes its licence, its Makefile, its
-// template reference, a README linking it, and devtool.json, and nothing
-// else.
+// template reference, a README linking it, its pull request workflow, and
+// devtool.json, and nothing else.
 func TestAHugoRepositoryGetsItsGenerators(t *testing.T) {
 	repo := &fakeRepo{output: []byte("2025\n")}
 	hugoModule(t, repo.Fs())
@@ -69,7 +69,7 @@ func TestAHugoRepositoryGetsItsGenerators(t *testing.T) {
 
 	slices.Sort(written)
 
-	if want := []string{licensePath, makefilePath, readmePath, DefinitionPath, referencePath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
+	if want := []string{workflowPath, licensePath, makefilePath, readmePath, DefinitionPath, referencePath, "go.mod", "layouts/partials/x.html"}; !slices.Equal(written, want) {
 		t.Errorf("the repository holds %v, want %v", written, want)
 	}
 
