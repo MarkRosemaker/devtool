@@ -402,7 +402,7 @@ func hugoTargets(tools []Tool) []makeTarget {
 			Comment: "Builds the example site, failing at the first warning or a page that differs from its golden output.",
 			Recipe:  []string{"devtool hugo test"},
 		},
-		{Name: "fix", Comment: "Rewrites what Hugo deprecated in the templates.", Recipe: []string{"devtool hugo fix"}},
+		{Name: "fix", Comment: "Rewrites what Hugo deprecated in the templates and configuration.", Recipe: []string{"devtool hugo fix"}},
 		{Name: "fmt", Comment: "Formats the templates, keeping what they render.", Recipe: []string{"devtool hugo fmt"}},
 		{Name: "lint", Comment: "Reports each partial and render hook without its contract.", Recipe: []string{"devtool hugo lint"}},
 		{Name: "vet", Comment: "Reports what in the templates Hugo finds only when it renders them.", Recipe: []string{"devtool hugo vet"}},

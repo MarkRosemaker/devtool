@@ -73,7 +73,7 @@ var (
 	hugoFixCmd = &cobra.Command{
 		Use:           "fix",
 		Short:         "Rewrite what Hugo and Dart Sass deprecated",
-		Long:          "fix rewrites what Hugo has deprecated or removed in the templates of the\nrepository and of each Hugo project in it, such as its example site, to\nwhat Hugo names in its place, as \"go fix\" does for Go code: .Site.Data\nbecomes hugo.Data, for one. It then runs the Sass migrator's division\nand if-function migrations over the repository's own stylesheets,\ninstalling the migrator devtool.json pins first where the one on PATH\nis missing or older. A maintained run does the same where a new Hugo or\nDart Sass breaks the build.",
+		Long:          "fix rewrites what Hugo has deprecated or removed in the templates and the\nconfiguration of the repository and of each Hugo project in it, such as\nits example site, to what Hugo names in its place, as \"go fix\" does for Go\ncode: .Site.Data becomes hugo.Data, and languageCode becomes locale, for\ntwo. It rewrites configuration in YAML only, and fails naming each\ndeprecated setting it leaves for a person: one in TOML or JSON, and one\nwith no direct replacement. It then runs the Sass migrator's division and\nif-function migrations over the repository's own stylesheets, installing\nthe migrator devtool.json pins first where the one on PATH is missing or\nolder. A maintained run does the same where a new Hugo or Dart Sass breaks\nthe build.",
 		RunE:          runHugoFixCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,

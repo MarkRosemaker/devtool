@@ -162,14 +162,17 @@ devtool:
         fix:
           short: Rewrite what Hugo and Dart Sass deprecated
           long: |-
-            fix rewrites what Hugo has deprecated or removed in the templates of the
-            repository and of each Hugo project in it, such as its example site, to
-            what Hugo names in its place, as "go fix" does for Go code: .Site.Data
-            becomes hugo.Data, for one. It then runs the Sass migrator's division
-            and if-function migrations over the repository's own stylesheets,
-            installing the migrator devtool.json pins first where the one on PATH
-            is missing or older. A maintained run does the same where a new Hugo or
-            Dart Sass breaks the build.
+            fix rewrites what Hugo has deprecated or removed in the templates and the
+            configuration of the repository and of each Hugo project in it, such as
+            its example site, to what Hugo names in its place, as "go fix" does for Go
+            code: .Site.Data becomes hugo.Data, and languageCode becomes locale, for
+            two. It rewrites configuration in YAML only, and fails naming each
+            deprecated setting it leaves for a person: one in TOML or JSON, and one
+            with no direct replacement. It then runs the Sass migrator's division and
+            if-function migrations over the repository's own stylesheets, installing
+            the migrator devtool.json pins first where the one on PATH is missing or
+            older. A maintained run does the same where a new Hugo or Dart Sass breaks
+            the build.
         fmt:
           short: Format the templates, keeping what they render
           long: |-
