@@ -383,7 +383,12 @@ notification, and the smoke test sends one with `app.say("notification",
 Every web app has one, and `make ready` and every pull request run it. It
 opens the app in a headless Chromium and fails on anything a page throws or
 logs as an error, on a request to `/api` that `api/interactions.json` has no
-answer for, and on a file `frontend/` does not have.
+answer for, on a file `frontend/` does not have, and on two scripts that
+`frontend/index.html` loads, not as modules, declaring the same name at the
+start of a line. Such scripts share one global scope, where the later
+declaration replaces the earlier, without an error between two functions:
+give each name to one script, or keep it inside a function of the script's
+own.
 
 `smoke/harness.js` does that, and devtool rewrites it every run.
 `smoke/smoke.js` is the app's own, and says what to open and check. Open

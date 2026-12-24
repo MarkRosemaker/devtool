@@ -325,3 +325,75 @@ func TestSettleWaitsForTheRequests(t *testing.T) {
 		t.Errorf("settle took %dms beside a request kept open, want 2000 to 4000", took.Video)
 	}
 }
+
+// TestScriptClashes: two of the page's classic scripts declaring the same name
+// at their top level fail the test, saying where; a module, a script from
+// elsewhere and what a script keeps inside a function of its own do not.
+func TestScriptClashes(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	for name, tc := range map[string]struct {
+		editor string
+		want   []string
+	}{
+		"a clash": {
+			editor: "// the editor\nfunction Field() {}\n",
+			want:   []string{"frontend/editor.jsx:2 declares Field, as frontend/rituals.jsx:3 does", "Rename one."},
+		},
+		"none": {editor: "function EditorField() {}\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			for path, content := range map[string]string{
+				"smoke/harness.js":                       string(smokeHarnessText),
+				"smoke/node_modules/playwright/index.js": fakePlaywright,
+				"smoke/run.js":                           "require('./harness').run(async () => {});\n",
+				"frontend/index.html": `<html><head><script src="https://cdn.example/react.js"></script>` +
+					`<script src="src/api.js"></script><script type="text/babel" src="rituals.jsx"></script>` +
+					`<script type="text/babel" src="editor.jsx"></script><script type="module" src="mod.js"></script></head></html>`,
+				"frontend/src/api.js":  "(function () {\n  function Field() {}\n  const api = {};\n})();\n",
+				"frontend/rituals.jsx": "const MOODS = [];\n\nfunction Field() {}\n",
+				"frontend/editor.jsx":  tc.editor,
+				"frontend/mod.js":      "function Field() {}\nconst MOODS = 1;\n",
+			} {
+				path = filepath.Join(dir, path)
+				if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+					t.Fatal(err)
+				}
+
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			cmd := exec.CommandContext(t.Context(), node, "run.js")
+			cmd.Dir = filepath.Join(dir, "smoke")
+
+			out, err := cmd.CombinedOutput()
+			if tc.want == nil {
+				if err != nil {
+					t.Fatalf("no two scripts declare the same, and the test failed: %v:\n%s", err, out)
+				}
+
+				return
+			}
+
+			if err == nil {
+				t.Fatalf("two scripts declare Field, and the test passed:\n%s", out)
+			}
+
+			for _, want := range tc.want {
+				if !strings.Contains(string(out), want) {
+					t.Errorf("the failure does not say %q:\n%s", want, out)
+				}
+			}
+
+			if n := strings.Count(string(out), " declares "); n != 1 {
+				t.Errorf("want the one clash, got %d:\n%s", n, out)
+			}
+		})
+	}
+}
