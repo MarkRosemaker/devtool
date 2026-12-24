@@ -71,6 +71,8 @@ func TestGenerateAgents(t *testing.T) {
 			"A scheduled run bumps every repository's dependencies",
 			"the work in hand cannot go on without the fix.",
 			"Watching a pull request costs nothing",
+			"never\n  unsubscribe, not even once it has merged or closed",
+			"A scheduled task that runs once turns itself off afterwards",
 			"`make ready` passes before every commit",
 			// What ready regenerates is its output, not a failure to recover
 			// from.

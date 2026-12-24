@@ -140,9 +140,14 @@ generated. Your own rules go below that block, where they win — in a
 - Reply to review feedback in the conversation with whoever raised it, not as
   a comment on the pull request.
 - Resolve a thread once you have acted on it.
-- Watching a pull request costs nothing, so do not spend a turn subscribing
-  or unsubscribing and do not ask which is wanted. If it happens by itself,
-  leave it. You will be told when there is a review to act on.
+- Watching a pull request costs nothing, so leave it watched: never
+  unsubscribe, not even once it has merged or closed. The call stops the
+  session until the owner approves it. Do not subscribe either, and do not
+  ask which is wanted. If watching starts by itself, leave it. You will be
+  told when there is a review to act on.
+- A scheduled task that runs once turns itself off afterwards, so leave it
+  rather than delete it: deleting one stops the session until the owner
+  confirms it.
 
 ## The next step
 
