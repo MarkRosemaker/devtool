@@ -60,9 +60,10 @@ func TestGenerateAgents(t *testing.T) {
 			"run `make ready` once more",
 			"Once it passes, suggest\n  merging the pull request",
 			"Every mention of a pull request in the chat is a link to it",
-			// The exit from that rule: a branch that cannot merge is not
-			// something to reconcile on your own initiative.
-			"say so and stop",
+			// The exit from that rule: a branch that cannot merge has its
+			// conflicts resolved at once, by merging, never by rewriting history.
+			"resolve the conflicts at once",
+			"never rebase or\n  force-push",
 			// One thing at a time is per repository and per conversation,
 			// and a second idea rides the open pull request or the roadmap.
 			"Not in a second branch.",
