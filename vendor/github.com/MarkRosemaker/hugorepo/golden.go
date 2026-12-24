@@ -239,13 +239,14 @@ func (ws *workspace) testSite(dir string, a *txtar.Archive) error {
 // renderGolden builds the project at source the same way every time and
 // returns its pages, normalized, by their path in the built site. The build
 // is the production one, unminified so a change reads as a diff of lines,
-// with the clock at [goldenClock], every page whatever its dates, and no
-// dates from git, which would change with each commit.
+// with the clock at [goldenClock], in UTC so a time prints the same on every
+// machine, every page whatever its dates, and no dates from git, which would
+// change with each commit.
 func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, dest string) (map[string][]byte, error) {
 	dest = filepath.Join(ws.tmp, "golden", dest)
 
 	args := []string{
-		"HUGO_MINIFY_MINIFYOUTPUT=false", r.hugoBin(),
+		"HUGO_MINIFY_MINIFYOUTPUT=false", "TZ=UTC", r.hugoBin(),
 		"--source", source, "--destination", dest,
 		"--noBuildLock", "--logLevel", "error",
 		"--clock", goldenClock, "--buildFuture", "--buildExpired", "--enableGitInfo=false",
