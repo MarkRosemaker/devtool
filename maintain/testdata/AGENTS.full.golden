@@ -223,6 +223,11 @@ shows them in its own way:
   duration})` shows a toast at the bottom right; the app's CSS restyles the
   `webapp-toast*` classes. It shows the server's `notification` messages by
   itself.
+- **`Webapp.dialog`:** `dialog({level, title, message, tag, actions})` shows
+  a dialog over the page, for an error that matters, and resolves to the
+  action chosen; the app's CSS restyles the `webapp-dialog*` classes. A write
+  the generated `api.js` sends that fails, a change not saved, is shown in it,
+  as is a change the server refused once the page was back online.
 - **Sign-in on the page:** a signed-out page goes to `/login` before it asks
   the server anything, even one the service worker kept.
 
