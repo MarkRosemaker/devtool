@@ -36,13 +36,20 @@ var deprecations = []deprecation{
 	{on: "Page", field: "Sites", with: "hugo.Sites", global: true},
 }
 
-// Fix rewrites what Hugo has deprecated or removed in the templates of the
-// repository and of the Hugo projects in it, such as its example site, to
-// what Hugo names in its place, as go fix does for Go. It reads each
-// template as Go's template parser does, so a field of the same name on
-// anything but a site, a language or a page is left as it is.
+// Fix rewrites what Hugo has deprecated or removed in the templates and the
+// configuration of the repository and of the Hugo projects in it, such as
+// its example site, to what Hugo names in its place, as go fix does for Go.
+// It reads each template as Go's template parser does, so a field of the
+// same name on anything but a site, a language or a page is left as it is.
+// Configuration it rewrites in YAML only, and fails naming each deprecated
+// setting it leaves for a person: one in TOML or JSON, and one with no
+// direct replacement.
 func (r Repository) Fix() error {
-	return walkTemplates(r, r.fixTemplate)
+	if err := walkTemplates(r, r.fixTemplate); err != nil {
+		return err
+	}
+
+	return r.fixConfigs()
 }
 
 // walkTemplates calls fn for each file in the layouts folder of the

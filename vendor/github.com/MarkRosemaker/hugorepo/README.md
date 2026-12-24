@@ -20,7 +20,7 @@ repo := hugorepo.Repository{Checkout: clone} // Hugo: "" runs the hugo on PATH
 
 role, err := repo.Role(clone.Name())     // hugorepo.RoleModule or hugorepo.RoleTheme
 deps, err := repo.Dependencies()         // go.mod's requires and the config's imports
-err = repo.Fix()                         // rewrite what Hugo deprecated in the templates
+err = repo.Fix()                         // rewrite what Hugo deprecated in the templates and configuration
 err = repo.Format(ctx)                   // gotmplfmt the templates, rendering what they did
 problems, err := repo.Vet(ctx)           // tmplkit's vet of templates and pages, with the modules Hugo resolves
 problems, err = repo.Lint(ctx)           // tmplkit's lint: each partial and render hook starts with its contract
