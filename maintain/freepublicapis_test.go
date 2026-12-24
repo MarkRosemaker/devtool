@@ -557,8 +557,9 @@ func TestFreePublicAPIsWarnsOnceOfTheMethods(t *testing.T) {
 	}
 }
 
-// A README is headed by an API library's catalog title, with its emoji, then
-// by the name devtool.json gives, then by the repository's.
+// A README is headed by the name devtool.json gives, then by an API library's
+// catalog title, then by the repository's, a library in the catalog with its
+// emoji.
 func TestReadmeTitle(t *testing.T) {
 	api := &freepublicapis.API{Emoji: "🎮", Title: "Free Games API"}
 
@@ -568,7 +569,8 @@ func TestReadmeTitle(t *testing.T) {
 		api  *freepublicapis.API
 		want string
 	}{
-		{"an API library", Definition{Name: "GamerPower"}, api, "🎮 Free Games API"},
+		{"an API library", Definition{}, api, "🎮 Free Games API"},
+		{"a library named otherwise than the catalog titles it", Definition{Name: "GamerPower"}, api, "🎮 GamerPower"},
 		{"no emoji", Definition{}, &freepublicapis.API{Title: "Free Games API"}, "Free Games API"},
 		{"a named app", Definition{Name: "The Atelier"}, nil, "The Atelier"},
 		{"anything else", Definition{}, nil, "gorepo"},
@@ -583,8 +585,13 @@ func TestReadmeTitle(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := readFile(t, repo.Fs(), readmePath); !strings.Contains(got, "-->\n# 🎮 Free Games API\n\n[![") {
+	got := readFile(t, repo.Fs(), readmePath)
+	if !strings.Contains(got, "-->\n# 🎮 Free Games API\n\n[![") {
 		t.Errorf("the README is not headed by the catalog title:\n%s", got)
+	}
+
+	if want := "## Additional Information\n\n- [**freepublicapis.com**](https://freepublicapis.com/free-games-api): "; !strings.Contains(got, want) {
+		t.Errorf("the README does not credit the catalog:\n%s", got)
 	}
 }
 

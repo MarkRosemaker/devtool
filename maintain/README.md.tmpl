@@ -83,7 +83,7 @@
 {{ . }}
 
 {{ end -}}
-{{ if or .Docs .Reference .GoReference -}}
+{{ if or .Docs .Reference .GoReference .Catalog -}}
 ## Additional Information
 
 {{ if .GoReference -}}
@@ -100,6 +100,9 @@
 - [**{{ or .Description "Official Documentation" }}**]({{ .URL }}): The official API documentation.
 {{ end }}{{ end -}}
 - [**OpenAPI Specification**](./api/openapi.json): The OpenAPI {{ .OpenAPI }} specification.
+{{ end -}}
+{{ with .Catalog -}}
+- [**freepublicapis.com**]({{ . }}): The catalog this library was started from.
 {{ end }}
 {{ end -}}
 {{ if not .Private -}}

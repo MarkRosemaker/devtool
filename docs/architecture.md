@@ -588,8 +588,10 @@ specification for its badge:
   the first `make generate` after a takeover shrinks `api/interactions.json`
   and `api/openapi.json`, not the client.
 
-The README of such a library is titled with the entry's emoji and title,
-and carries two badges more: Official Documentation, linked to the entry's
+The README of such a library is titled with the entry's emoji and title, or
+with `name` from `devtool.json` in the title's place where the catalog's
+names less than the library, such as one file of the API. Its Additional
+Information links the entry's page on freepublicapis.com, and it carries two badges more: Official Documentation, linked to the entry's
 documentation, and API Health, coloured on the coverage badge's scale. The
 entry is a cache, read without the network. A maintained run
 (`RefreshCatalog`) asks the catalog for it again on the API's day of the
@@ -660,7 +662,7 @@ public on GitHub. It reads `devtool.json`, `freepublicapis.json` and
 no API library, has no specification, or whose recorded coverage is below
 `maintain.CoverageFloor`. A repository public already is left as it is. It
 prints the two showcase links, the library and its specification, and the
-post, copied to the clipboard by the first of `pbcopy`, `wl-copy`, `xclip`,
+post, titled as the README is and copied to the clipboard by the first of `pbcopy`, `wl-copy`, `xclip`,
 `xsel` and `clip.exe` the machine has. The next maintained run records the
 new visibility in `devtool.json`.
 

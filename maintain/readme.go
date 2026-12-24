@@ -84,11 +84,15 @@ type readmeData struct {
 	// away rather than another thing to thread through.
 	OpenAPI *openapi.Document
 
-	// Title heads the README: an API library's catalog emoji and title, or
-	// the name devtool.json gives, or the repository's. GitHub shows the
-	// repository's name above it, but pkg.go.dev and every other place a
-	// README is read does not.
+	// Title heads the README: the name devtool.json gives, or an API
+	// library's catalog title, or the repository's, after the catalog's
+	// emoji. GitHub shows the repository's name above it, but pkg.go.dev and
+	// every other place a README is read does not.
 	Title string
+
+	// Catalog is an API library's page on freepublicapis.com, which the
+	// README credits.
+	Catalog string
 
 	// API is the catalog entry of an API library from freepublicapis.com,
 	// for the badges linking its documentation and saying its health, or
@@ -249,15 +253,15 @@ func readOpenAPI(fs afero.Fs) (*openapi.Document, error) {
 	return doc, nil
 }
 
-// readmeTitle is what a README is headed with: an API library's catalog
-// title, with its emoji, then the name devtool.json gives, then the
-// repository's own.
+// readmeTitle is what a README is headed with: the name devtool.json gives,
+// then an API library's catalog title, then the repository's own. A library
+// in the catalog keeps its emoji whichever it is.
 func readmeTitle(repo string, def Definition, api *freepublicapis.API) string {
-	if api != nil && api.Title != "" {
-		return strings.TrimSpace(api.Emoji + " " + api.Title)
+	if api == nil {
+		return cmp.Or(def.Name, repo)
 	}
 
-	return cmp.Or(def.Name, repo)
+	return strings.TrimSpace(api.Emoji + " " + cmp.Or(def.Name, api.Title, repo))
 }
 
 // CoverageColor is the shields.io colour for [readmeData.Coverage], the
@@ -867,6 +871,11 @@ func collectReadmeData(fs afero.Fs, owner, name string, private bool, coverage f
 	}
 
 	data.Title = readmeTitle(name, def, data.API)
+
+	if data.API != nil {
+		data.Catalog = data.API.Source
+	}
+
 	data.Hugo = def.Kind == KindHugo
 
 	if data.Hugo {
