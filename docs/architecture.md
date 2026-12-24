@@ -552,7 +552,8 @@ shorthand that is not one character, or a hand-written file in
 An `apilib` with a `freepublicapis.json`, its entry in freepublicapis.com's
 catalog, is laid out from that entry by `FreePublicAPIsTask`
 (`maintain/freepublicapis.go`), ahead of the README, which reads the
-specification for its badge:
+specification for its badge, and refuses one that openapi's `ValidateStrict`
+finds wanting, as it refuses an invalid one:
 
 - **`api/openapi.json`:** started where there is none, with `openapi: 3.1.0`,
   the entry's title and description, version `0.0.1`, and the documentation

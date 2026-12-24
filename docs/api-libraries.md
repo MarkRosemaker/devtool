@@ -53,6 +53,10 @@ own beyond what is written by hand. What it cannot do is name things:
   recording shows.
 - The recordings hold no secret: an account ID, an email, a key the default
   masking missed.
+- What openapi's `ValidateStrict` asks for, which `make ready` refuses to go
+  without: a description for each parameter, no format nobody knows, no empty
+  enum, and no example its own schema rejects. Write them in
+  `api/openapi.json`, which keeps them.
 
 ## 5. Change a tool without breaking a library
 

@@ -10,7 +10,7 @@ require (
 	github.com/MarkRosemaker/hugorepo v0.0.0-20261224170521-17fdeb1dc431
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261224170349-08f55746f34f
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261224170348-eaaf429b746f
-	github.com/MarkRosemaker/openapi v0.0.0-20261224170416-e500bd89ec34
+	github.com/MarkRosemaker/openapi v0.0.0-20261224204000-922d1b9a5922
 	github.com/MarkRosemaker/ordmap v0.0.0-20261224170400-579482e180c3
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261224125744-a4322832f173
 	github.com/go-api-libs/freepublicapis v0.0.0-20261224184412-ae4ffcabe697

@@ -31,7 +31,7 @@ github.com/MarkRosemaker/json2yaml
 # github.com/MarkRosemaker/jsonutil v0.0.0-20261224170348-eaaf429b746f
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261224170416-e500bd89ec34
+# github.com/MarkRosemaker/openapi v0.0.0-20261224204000-922d1b9a5922
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
 # github.com/MarkRosemaker/ordmap v0.0.0-20261224170400-579482e180c3
