@@ -92,12 +92,21 @@ it inferred from an interaction that no longer exists.
 
 `api/interactions.json` is the evidence the library's types rest on: each
 interaction is a real call to the API, recorded by the client in debug mode,
-which masks credentials and shortens long strings. Never write or edit one by
-hand, and never remove one unasked, least of all to make a type hold: where
-an interaction contradicts a type, the type is wrong. Evidence you need and
-do not have comes from a new recorded call, which takes the API key and may
-cost money, so ask for it. An interaction restored from git goes back
-exactly as it was recorded.
+which masks credentials and shortens long strings. Never write one by hand,
+nor edit one once added, and never remove one unasked, least of all to make
+a type hold: where an interaction contradicts a type, the type is wrong.
+
+An answer an app's debug file holds goes in trimmed to what the
+specification lacked, so the evidence stays small. Keep the answer as it is,
+but of each array only the elements that show something new, at most 20 to
+an array, as `openapi-enrich -trim-examples` learns from no more. Leave out
+an answer that shows nothing new. A value that only a longer array shows goes
+into the specification by hand. Afterwards, every answer of the debug file,
+untrimmed, decodes, with no value the specification lacks.
+
+Evidence you need and do not have comes from a new recorded call, which
+takes the API key and may cost money, so ask for it. An interaction restored
+from git goes back exactly as it was recorded.
 
 `.gitignore` is the exception: only the marked block at its head is
 generated. Your own rules go below that block, where they win — in a
