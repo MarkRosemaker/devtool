@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -118,6 +119,8 @@ func TestSmokeOnlyForWebapps(t *testing.T) {
 // the page, so the harness runs without a browser.
 const fakePlaywright = `const calls = [];
 const page = {
+  async exposeFunction() {},
+  async addInitScript() {},
   on() {},
   async evaluate() { calls.push('evaluate'); },
   async waitForLoadState(state) { calls.push('waitForLoadState ' + state); },
@@ -175,6 +178,8 @@ const get = (url) => new Promise((done, fail) => http.get(url, (res) => {
 }).on('error', fail));
 const fetched = {};
 const page = {
+  async exposeFunction() {},
+  async addInitScript() {},
   on() {},
   async goto(url) { if (url.startsWith('http')) fetched[new URL(url).pathname] = await get(url); this.base = new URL(url).origin; },
   async waitForLoadState() {},
@@ -254,6 +259,8 @@ func TestThePageGetsTheSharedScripts(t *testing.T) {
 // test starts and ends itself, through page.begin and page.end.
 const requestingPlaywright = `const listeners = {};
 const page = {
+  async exposeFunction() {},
+  async addInitScript() {},
   on(event, fn) { (listeners[event] = listeners[event] || []).push(fn); },
   begin(r) { (listeners.request || []).forEach((fn) => fn(r)); },
   end(r) { (listeners.requestfinished || []).forEach((fn) => fn(r)); },
@@ -395,5 +402,65 @@ func TestScriptClashes(t *testing.T) {
 				t.Errorf("want the one clash, got %d:\n%s", n, out)
 			}
 		})
+	}
+}
+
+// TestDisabledButtonsSayWhy: a disabled button with no title near it fails the
+// test, one disabled after the page loaded too, where its own title, or its
+// label's, says on hover why it is disabled. It runs in a real Chromium, where
+// one is installed.
+func TestDisabledButtonsSayWhy(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	dir := t.TempDir()
+
+	resolve := exec.CommandContext(t.Context(), node, "-e", "process.stdout.write(require.resolve('playwright'))")
+	resolve.Dir = dir
+
+	playwright, err := resolve.Output()
+	if err != nil {
+		t.Skip("a real browser is needed, and Playwright is not installed:", err)
+	}
+
+	for name, content := range map[string]string{
+		"smoke/harness.js":                       string(smokeHarnessText),
+		"smoke/node_modules/playwright/index.js": "module.exports = require(" + strconv.Quote(string(playwright)) + ");\n",
+		"smoke/open.js":                          "require('./harness').run(async (app) => { await app.open('/'); });\n",
+		"frontend/index.html": `<html><head><title>garden</title></head><body>
+<button disabled title="Nothing to water yet">Water</button>
+<label title="Pick a bed first"><input type="checkbox" disabled> Mulch</label>
+<button id="later">Weed</button>
+<script>setTimeout(() => { document.getElementById('later').disabled = true; }, 50);</script>
+</body></html>`,
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.CommandContext(t.Context(), node, "open.js")
+	cmd.Dir = filepath.Join(dir, "smoke")
+
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("the test passed with a disabled button saying nothing on hover:\n%s", out)
+	}
+
+	if !strings.Contains(string(out), "a disabled button says nothing on hover of why it is disabled: Weed") {
+		t.Errorf("the failure does not name the button disabled after the page loaded:\n%s", out)
+	}
+
+	for _, explained := range []string{"Water", "Mulch"} {
+		if strings.Contains(string(out), "disabled: "+explained) {
+			t.Errorf("%s says on hover why it is disabled, yet failed the test:\n%s", explained, out)
+		}
 	}
 }
