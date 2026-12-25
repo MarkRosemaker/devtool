@@ -1,7 +1,7 @@
 cloud.google.com/go v0.123.0 h1:2NAUJwPR47q+E35uaJeYoNhuNEM9kM8SjgRgdeOJUSE=
 cloud.google.com/go v0.123.0/go.mod h1:xBoMV08QcqUGuPW65Qfm1o9Y4zKZBpGS+7bImXLTAZU=
-github.com/MarkRosemaker/cassette v0.0.0-20261224224912-c3231cd0cbd9 h1:h7aKp9ebYIhZoAh+1f1IrPbb3tMGOm6HVRVRwne8/IQ=
-github.com/MarkRosemaker/cassette v0.0.0-20261224224912-c3231cd0cbd9/go.mod h1:TxORW9CHqxSGizTs2iirMFqIb1K85BrntwsO6FAUx/Y=
+github.com/MarkRosemaker/cassette v0.0.0-20261225112756-f22b98ad9d3f h1:ZAvN0+WsUOVKPjkAdQ80hBmFOmG/Jv8w3v5M49ZO/50=
+github.com/MarkRosemaker/cassette v0.0.0-20261225112756-f22b98ad9d3f/go.mod h1:TxORW9CHqxSGizTs2iirMFqIb1K85BrntwsO6FAUx/Y=
 github.com/MarkRosemaker/devtool-engine v0.0.0-20261225025005-529c572bed29 h1:4znZjctaG6FdkhaFhyUfccDqVQvR2Ejp3XAJdUWQOkE=
 github.com/MarkRosemaker/devtool-engine v0.0.0-20261225025005-529c572bed29/go.mod h1:pxVkTRiiW4MMsce806sZEbOjQrT6Il4PAiJDeaZF9+g=
 github.com/MarkRosemaker/errpath v0.0.0-20261224224900-48d5d7e17bd8 h1:ZmXCvqQpXyrtedbayDHVveno9MGiDMsEKRatn6jygX4=
@@ -53,10 +53,10 @@ github.com/fsnotify/fsnotify v1.10.1 h1:b0/UzAf9yR5rhf3RPm9gf3ehBPpf0oZKIjtpKrx5
 github.com/fsnotify/fsnotify v1.10.1/go.mod h1:TLheqan6HD6GBK6PrDWyDPBaEV8LspOxvPSjC+bVfgo=
 github.com/gliderlabs/ssh v0.3.8 h1:a4YXD1V7xMF9g5nTkdfnja3Sxy1PVDCj1Zg4Wb8vY6c=
 github.com/gliderlabs/ssh v0.3.8/go.mod h1:xYoytBv1sV0aL3CavoDuJIQNURXkkfPA/wxQ1pL1fAU=
-github.com/go-api-libs/api v0.0.0-20261224224920-337fed672455 h1:c5feno0g9pWsXtlfC5Q1CmkoZtsk+6QRLcQ353gILGk=
-github.com/go-api-libs/api v0.0.0-20261224224920-337fed672455/go.mod h1:GxibaPrZ6bEDF6x7BQjIWEhRO4ndUNH8QK6jtx9Fqps=
-github.com/go-api-libs/freepublicapis v0.0.0-20261224231041-9a157ba28543 h1:VhOAk4J68hQMGkL+GiPnOJIlPc/tvA34FjVcgX3Cw/8=
-github.com/go-api-libs/freepublicapis v0.0.0-20261224231041-9a157ba28543/go.mod h1:4yq460MVyEDnQFC0o+H2ZpmOC5zp0Oh2id4AcfcyrD8=
+github.com/go-api-libs/api v0.0.0-20261225112837-7e79108ceb56 h1:VRHyL5h0uNG4Vif5DRY/+Lh1VRkY1nTKgfaIO3z/6dM=
+github.com/go-api-libs/api v0.0.0-20261225112837-7e79108ceb56/go.mod h1:EjvyS42T/FkmqYZkxX6eXngMYvl8aqUgtQZdPJdkb4s=
+github.com/go-api-libs/freepublicapis v0.0.0-20261225113452-625ef3ddc856 h1:0X2ZuUtlwkWP1jDFrHWFrXZlNbLfsSAxLO9N0MTk2vs=
+github.com/go-api-libs/freepublicapis v0.0.0-20261225113452-625ef3ddc856/go.mod h1:pHaknSF78+bsHLWtOJje+OX160X3bXuHugCvszFAki4=
 github.com/go-api-libs/types v0.0.0-20261224224900-913097d6a413 h1:21JCdRiJIsLpiwX5LW96BB7jEDOZw/YXFY7Zh23h+sU=
 github.com/go-api-libs/types v0.0.0-20261224224900-913097d6a413/go.mod h1:z0z6qkZc45AvoRnluq7PkVSlSSF25sT0diJ+vrubYfA=
 github.com/go-git/gcfg/v2 v2.0.3 h1:1JJuq344l9ATEFu7/rhdBOLiTw5vnn+q8YBxGLDX8Kw=
