@@ -39,9 +39,10 @@ command means `update`, which is the common case.
 network, no commits: it writes the files and leaves the worktree dirty for
 whoever ran it to read. With `--commit` it becomes a maintained run instead —
 test, commit each task that changed something, push once — and refuses a
-dirty worktree, because the engine's runner starts by discarding whatever it
-finds uncommitted. That is correct for a checkout it owns on a server and
-catastrophic for the one somebody is working in.
+dirty worktree or a commit not pushed yet, because the engine's runner starts
+by discarding whatever it finds uncommitted and from the remote's branch. That
+is correct for a checkout it owns on a server and catastrophic for the one
+somebody is working in.
 
 **`internal/run`** is the list. It pulls the repository holding
 `config.json` before reading it, since the list is not on itself and nothing
@@ -365,6 +366,10 @@ writes `"type": "sqlite"` into the file. A database named `foo` is package `foo`
 | --- | --- |
 | `migrations/<version>_<title>.up.sql` | the schema, written by hand; the first is the initial state |
 | `queries/*.sql` | sqlc queries, written by hand |
+| `sqlc.yaml`, `generate.go` | written by devtool: sqlc's configuration, and the directive that runs it there |
+| `migrate.go` | written by devtool: the migrations embedded, and `Migrate` to apply them |
+| `open.go` | written by devtool: `DB`, which is every query plus `WithTx` and `Close`; `Open`, which creates, configures and migrates a database file and returns one; and `Path`, `~/.<repo>/<name>.db`, or for a database declared `"per": "world"`, `Path(world)`, `~/.<repo>/<world>/<name>.db` |
+| `db.go`, `models.go`, `*.sql.go` | written by sqlc, through `go generate` |
 
 A database declared with no migrations gets an example: a first migration
 creating a `notes` table and `queries/notes.sql` with a query of each kind,
@@ -379,10 +384,6 @@ pgx's that `vendor/` has yet to hold, it runs sqlc, whose code imports what
 the example's types need, then `go mod tidy`, and `go mod vendor` where the
 repository vendors, so this is the one part of a run that reaches the
 network.
-| `sqlc.yaml`, `generate.go` | written by devtool: sqlc's configuration, and the directive that runs it there |
-| `migrate.go` | written by devtool: the migrations embedded, and `Migrate` to apply them |
-| `open.go` | written by devtool: `DB`, which is every query plus `WithTx` and `Close`; `Open`, which creates, configures and migrates a database file and returns one; and `Path`, `~/.<repo>/<name>.db`, or for a database declared `"per": "world"`, `Path(world)`, `~/.<repo>/<world>/<name>.db` |
-| `db.go`, `models.go`, `*.sql.go` | written by sqlc, through `go generate` |
 
 Everything sits in one package directory because `go:embed` cannot reach
 outside it, and because `go generate` runs a directive in its own package's

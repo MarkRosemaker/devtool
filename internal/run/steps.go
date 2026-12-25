@@ -59,6 +59,12 @@ func (t *stepTimer) observe(ev event.Event) {
 			return
 		}
 
+		// The first step again is the repository starting over, as when its
+		// branch moved: only the run that gets through counts.
+		if ev.TaskIndex == 1 {
+			delete(t.steps, ev.Repo)
+		}
+
 		t.open[ev.Repo] = &openStep{task: ev.Task, index: ev.TaskIndex, start: ev.Time}
 	case event.TaskDone:
 		o, ok := t.open[ev.Repo]

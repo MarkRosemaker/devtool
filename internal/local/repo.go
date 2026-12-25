@@ -104,6 +104,18 @@ func porcelainPath(line string) string {
 	return path
 }
 
+// unpushed is the subject of each commit the branch has and its upstream does
+// not, newest first: none where it has no upstream, as the runner then starts
+// from the branch as it is.
+func (r *repo) unpushed(ctx context.Context) []string {
+	out, err := r.git(ctx, "log", "--format=%s", "@{upstream}..HEAD")
+	if err != nil {
+		return nil
+	}
+
+	return strings.FieldsFunc(string(out), func(c rune) bool { return c == '\n' })
+}
+
 func (r *repo) CommitAll(msg string) error {
 	ctx := context.Background()
 

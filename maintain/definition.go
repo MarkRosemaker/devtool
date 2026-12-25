@@ -42,7 +42,7 @@ type Definition struct {
 	// Coverage is what the tests last reported, as a percentage. Written by
 	// "devtool test" and by a maintained run; read by whatever renders the
 	// badge.
-	Coverage float64 `json:"coverage,omitempty"`
+	Coverage float64 `json:"coverage,omitzero"`
 
 	// DevtoolVersion is the build that last maintained this repository, so a
 	// repository can say which generator produced what it holds.

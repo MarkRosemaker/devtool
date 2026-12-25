@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -199,5 +200,29 @@ func TestStateKeepsTheStepsOfRepositoriesNotRun(t *testing.T) {
 
 	if state.Opening != 83.5 {
 		t.Errorf("opening = %g seconds, want the full run's 83.5", state.Opening)
+	}
+}
+
+// What a repository does not say is left out: under encoding/json/v2, omitempty writes a false and a zero.
+func TestSaveLeavesOutWhatIsNotSet(t *testing.T) {
+	path := filepath.Join(t.TempDir(), config.DefaultName)
+
+	var cfg config.Config
+
+	cfg.Set("a", owner(false, "b"))
+
+	if err := config.Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, field := range []string{"organization", "coverage", "lintInTests"} {
+		if strings.Contains(string(b), field) {
+			t.Errorf("%s is written, though not set:\n%s", field, b)
+		}
 	}
 }

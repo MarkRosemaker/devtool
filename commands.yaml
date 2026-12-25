@@ -137,7 +137,7 @@ devtool:
       short: Run the tests and record the coverage
       long: |-
         test runs the tests of the repository you are standing in, records the
-        coverage they report in devtool.json and README/badges.md, and rewrites the
+        coverage they report in devtool.json, and rewrites the
         README if the badge moved. A Hugo module, theme or site is tested as a
         maintained run tests one, by building its example site, and the share of
         its templates the build used is recorded; "devtool update --commit" tests

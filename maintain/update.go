@@ -101,6 +101,12 @@ var owners = []struct{ path, part string }{
 	{agentsDir + "/", "agents"},
 	{claudePath, "claude"},
 	{lintfilePath, "lintgen"},
+	{workflowPath, "workflow"},
+	{smokeWorkflow, "smoke"},
+	{smokeDir + "/", "smoke"},
+	{referencePath, "reference"},
+	{minifyPath, "minify"},
+	{storesDir + "/", "stores"},
 	{databasesDir + "/", "databases"},
 	// What adding a database's driver changes.
 	{"go.mod", "databases"},

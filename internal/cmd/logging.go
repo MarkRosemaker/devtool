@@ -9,7 +9,7 @@ import (
 // parsing the event stream reads a log line there as an event, and one whose
 // keys match a field — repo, coverage, commits — passes for a valid one.
 
-// jsonLogs is whether logging is for a process reading it, set by -json.
+// jsonLogs is whether logging is for a process reading it, set by --json.
 var jsonLogs bool
 
 // For a person by default: only what needs their attention, as plain text.

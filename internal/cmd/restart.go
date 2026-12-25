@@ -36,7 +36,7 @@ func restarter() func(context.Context, string) error {
 // leave with.
 //
 // A child rather than syscall.Exec, so it does not depend on the platform; the
-// streams are passed through untouched, so a reader of -json sees one run.
+// streams are passed through untouched, so a reader of --json sees one run.
 func restartAs(ctx context.Context, binary string) error {
 	slog.InfoContext(ctx, "running the command again as the new build", "binary", binary)
 

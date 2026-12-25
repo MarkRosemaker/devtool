@@ -193,7 +193,7 @@ var (
 	testCmd = &cobra.Command{
 		Use:           "test",
 		Short:         "Run the tests and record the coverage",
-		Long:          "test runs the tests of the repository you are standing in, records the\ncoverage they report in devtool.json and README/badges.md, and rewrites the\nREADME if the badge moved. A Hugo module, theme or site is tested as a\nmaintained run tests one, by building its example site, and the share of\nits templates the build used is recorded; \"devtool update --commit\" tests\nit the same way.",
+		Long:          "test runs the tests of the repository you are standing in, records the\ncoverage they report in devtool.json, and rewrites the\nREADME if the badge moved. A Hugo module, theme or site is tested as a\nmaintained run tests one, by building its example site, and the share of\nits templates the build used is recorded; \"devtool update --commit\" tests\nit the same way.",
 		RunE:          runTestCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
