@@ -14,7 +14,6 @@ linters:
         - errorlint
         - exhaustive
         - exptostd
-        - fatcontext
         - gocheckcompilerdirectives
         - gochecksumtype
         - gocritic

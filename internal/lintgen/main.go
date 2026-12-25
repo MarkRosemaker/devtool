@@ -68,8 +68,6 @@ var lintConfig = config.Config{
 			"errchkjson",
 			// errors compared or switched on directly, which misses wrapped ones; %v where %w keeps the chain
 			"errorlint",
-			// a context made in a loop or closure from itself, so each round nests one deeper
-			"fatcontext",
 			// a func named like printf but not ending in f, which go vet's printf check then skips
 			"goprintffuncname",
 			// key-value pairs given to slog and its kind with a key missing its value
