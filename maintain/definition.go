@@ -48,14 +48,16 @@ type Definition struct {
 	// repository can say which generator produced what it holds.
 	DevtoolVersion string `json:"devtoolVersion,omitempty"`
 
-	// Reviewed is when an agent last went over the repository as devtool's
-	// docs/review.md says: what "devtool reviews" orders by.
-	Reviewed time.Time `json:"reviewed,omitzero"`
-
 	// Kind is what sort of repository this is. Inferred once where the file
 	// has none, and authoritative from then on: a wrong guess is fixed by
 	// editing this line, not by rearranging directories.
 	Kind Kind `json:"kind,omitempty"`
+
+	// Reviewed is when an agent last went over the repository as devtool's
+	// docs/review.md says: what "devtool reviews" orders by. It is written
+	// below Kind, apart from what a run changes: next to DevtoolVersion, every
+	// run on main made a review still open conflict.
+	Reviewed time.Time `json:"reviewed,omitzero"`
 
 	// Private is the repository's visibility, as GitHub last reported it to a
 	// maintained run. A local run has no GitHub to ask, so it reads it here.

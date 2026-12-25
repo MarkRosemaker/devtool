@@ -678,7 +678,9 @@ An agent reviews a repository as [review.md](review.md) says, started by
 the owner one at a time, with a repository named or as "the next".
 `devtool reviewed` (`internal/review`) ends a review by writing the time, in
 UTC, into `devtool.json` as `reviewed`, which lands when the review's pull
-request merges. A run keeps it as it keeps every field it does not own, and
+request merges. It is written below `kind`, a line away from the version and
+the pins, so that a run on `main` meanwhile does not make the review
+conflict. A run keeps it as it keeps every field it does not own, and
 after each repository copies it into that repository's entry in
 `config.json`, as it does the coverage. `devtool reviews --config
 config.json` lists the entries never reviewed first, then longest ago, in
