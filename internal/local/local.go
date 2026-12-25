@@ -38,7 +38,7 @@ type Options struct {
 	Private bool
 
 	// Coverage is the figure the README badge shows. Left at zero, the
-	// generator uses what README/badges.md records, and failing that what the
+	// generator uses what devtool.json records, and failing that what the
 	// current badge already claims.
 	Coverage float64
 
@@ -308,7 +308,9 @@ func identify(ctx context.Context, dir string) (owner, name string) {
 // It refuses a dirty worktree, and that refusal is the whole reason this is
 // not simply the same call with a flag: the runner starts by discarding
 // whatever it finds uncommitted, which is correct for a checkout it owns on a
-// server and catastrophic for the one somebody is working in.
+// server and catastrophic for the one somebody is working in. Commits not
+// pushed yet are refused for the same reason: the runner starts from the
+// remote's branch, and drops them.
 func commitRun(
 	ctx context.Context, r *repo, opts Options, events event.Emitter,
 ) error {
@@ -319,9 +321,17 @@ func commitRun(
 
 	if len(files) > 0 {
 		return fmt.Errorf(
-			"the worktree has uncommitted changes and -commit would discard them; "+
+			"the worktree has uncommitted changes and --commit would discard them; "+
 				"commit or stash first (%d: %s)",
 			len(files), strings.Join(files, ", "),
+		)
+	}
+
+	if commits := r.unpushed(ctx); len(commits) > 0 {
+		return fmt.Errorf(
+			"the branch has commits that are not pushed and --commit would drop them; "+
+				"push first (%d: %s)",
+			len(commits), strings.Join(commits, ", "),
 		)
 	}
 
@@ -346,7 +356,7 @@ func commitRun(
 }
 
 // Test runs the repository's tests, records the coverage they report in
-// README/badges.md, and rewrites the README if the badge moved. A Hugo
+// devtool.json, and rewrites the README if the badge moved. A Hugo
 // module, theme or site is tested by building its example site, as a
 // maintained run tests one, with the Hugo it pins installed through
 // opts.Tools, and records the share of its templates the build used.

@@ -48,7 +48,7 @@ func runCandidatesCmd(cmd *cobra.Command, _ []string) error {
 
 	for _, api := range apilibs.Candidates(apis, filter) {
 		//nolint:errcheck
-		fmt.Fprintf(w, "%d\t%d%%\t%d\t%s\tdevtool new go-api-libs/%s -freepublicapis=%d -request URL…\n",
+		fmt.Fprintf(w, "%d\t%d%%\t%d\t%s\tdevtool new go-api-libs/%s --freepublicapis=%d --request URL…\n",
 			api.ID, api.Health, api.Methods, api.Title, apilibs.RepoName(api.Title), api.ID)
 	}
 

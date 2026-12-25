@@ -390,7 +390,7 @@ func generateReadme(fs afero.Fs, owner, name string, private bool, coverage floa
 		return fmt.Errorf("checking for %s: %w", legacyPath, err)
 	case !exists:
 	case disallowLegacy:
-		return fmt.Errorf("%s still exists", readmeDir)
+		return fmt.Errorf("%s still exists: move what it says into the README's fragments beside it, and delete it", legacyPath)
 	default:
 		return nil
 	}

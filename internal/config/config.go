@@ -33,7 +33,7 @@ type Config = ordmap.OrderedMap[string, Owner]
 type Owner struct {
 	// Organization marks an owner that is a GitHub organisation rather than a
 	// user. The two are listed through different API endpoints.
-	Organization bool `json:"organization,omitempty"`
+	Organization bool `json:"organization,omitzero"`
 
 	Repositories ordmap.OrderedMap[string, *Repository] `json:"repositories"`
 }
@@ -45,7 +45,7 @@ type Repository struct {
 
 	// Coverage is the test coverage measured by the last run. It is written
 	// back after every run, which is what makes a coverage delta reportable.
-	Coverage float64 `json:"coverage,omitempty"`
+	Coverage float64 `json:"coverage,omitzero"`
 
 	// Reviewed is when the repository's devtool.json says it was last
 	// reviewed, copied here by every run so the next to review can be picked
@@ -53,7 +53,7 @@ type Repository struct {
 	Reviewed time.Time `json:"reviewed,omitzero"`
 
 	// LintInTests marks a repository whose test suite runs the linter itself.
-	LintInTests bool `json:"lintInTests,omitempty"`
+	LintInTests bool `json:"lintInTests,omitzero"`
 }
 
 // Spec converts the configuration into what the maintenance engine needs,

@@ -26,6 +26,11 @@ func TestTheTimerTimesEachStep(t *testing.T) {
 	timer := newStepTimer()
 	for _, e := range []event.Event{
 		ev(event.RepoStart, "a/ok", "", 0, 0),
+		// A first attempt, which a push to a branch that moved ended.
+		ev(event.TaskStart, "a/ok", "prepare", 1, 0),
+		ev(event.TaskDone, "a/ok", "prepare", 1, 7),
+		ev(event.TaskStart, "a/ok", "push", 3, 0),
+		ev(event.TaskDone, "a/ok", "push", 3, 7),
 		ev(event.TaskStart, "a/ok", "prepare", 1, 0),
 		ev(event.TaskDone, "a/ok", "prepare", 1, 1.26),
 		ev(event.TaskStart, "a/ok", "write go.sum", 2, 3),

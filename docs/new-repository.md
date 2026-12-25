@@ -14,8 +14,8 @@ GITHUB_TOKEN=… devtool new MarkRosemaker/NAME --kind=KIND --description "What 
 GITHUB_TOKEN=… devtool new faetools/NAME --description "What it offers."
 ```
 
-- **`--kind`** is `library`, `cli`, `webapp` or `hugo`. It is required
-  under `MarkRosemaker`, and `hugo` by default under `faetools`.
+- **`--kind`** is `library`, `cli`, `webapp`, `hugo` or `faesite`. It is
+  required under `MarkRosemaker`, and `hugo` by default under `faetools`.
   Every repository under `go-api-libs` is an API library, so it is left
   out there. Ask the owner when the task does not make the kind plain.
 - **The name** is lower-case words of letters and digits joined by single

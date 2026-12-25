@@ -31,6 +31,11 @@ func TestDescribeUpdate(t *testing.T) {
 		// A name that only starts like a directory is not in it.
 		{"not a fragment", []string{"README.md.orig"}, []string{"update"}},
 		{"something unclaimed", []string{"README.md", "logging.go"}, []string{"readme", "update"}},
+		{
+			"a workflow, a smoke test and a store",
+			[]string{".github/workflows/smoke.yml", ".github/workflows/test.yml", "smoke/harness.js", "stores/pictures/store.go"},
+			[]string{"workflow", "smoke", "stores"},
+		},
 		{"a web app's server", []string{"main.go", "app.go", "AGENTS.md"}, []string{"webapp", "agents"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

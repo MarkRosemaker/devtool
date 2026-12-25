@@ -73,8 +73,8 @@ GitHub release, and commits nothing.
 ```
 devtool release patch            # v1.4.2 → v1.4.3
 devtool release minor            # v1.4.2 → v1.5.0
-devtool release -version=v2.0.0  # exactly this
-devtool release patch -dry-run   # say what would happen, touch nothing
+devtool release --version=v2.0.0 # exactly this
+devtool release patch --dry-run  # say what would happen, touch nothing
 ```
 
 A command beside `self-update` in `commands.yaml`, local only: it
@@ -86,7 +86,7 @@ Steps:
 1. Refuse a dirty worktree, a branch other than the default, or a default
    branch behind its remote. The legacy command checked out and pulled for
    you; refusing is safer in a checkout somebody is working in, which is the
-   same reasoning `internal/local` uses for `-commit`.
+   same reasoning `internal/local` uses for `--commit`.
 2. Read the latest version from the tags, not from GitHub releases: a
    repository can have tags without releases, and `go` resolves versions from
    tags. No tags means `v0.0.0`.
@@ -261,7 +261,7 @@ title, and there are no merge commits, so the notes should read `git log
 - The base directory `/Users/mark/go/src/github.com/` written into
   `ghrepo.WithBaseDir`, and the branch name `master` with its
   `TODO: allow for main`. Read the default branch from the repository.
-- The interactive confirmation. `-dry-run` says what would happen; a prompt
+- The interactive confirmation. `--dry-run` says what would happen; a prompt
   stops a release run from a script or an agent.
 - Opening the release in a browser. Print the URL.
 - Comparing the URL it built by hand against the one GitHub returned, with a
@@ -461,7 +461,8 @@ Nothing to take; listed so the inventory is complete.
   skipped unless its `required:` predicate held, and printed how long any
   step over half a second took. `UpdateTask` plus the engine's runner are the
   sequence; the predicates are "Per-repository task sequences" on the main
-  roadmap; per-step timing is "Record how long each step took". Its last act,
+  roadmap; a run times each step for `last_run.json`
+  (`internal/run/steps.go`). Its last act,
   writing the devtool version into the definition file, is what
   `devtoolVersion` in `devtool.json` does now.
 - **`commands`** (`commands.yaml`, `internal/app/`): `CommandsTask` writes a
@@ -469,7 +470,7 @@ Nothing to take; listed so the inventory is complete.
   own included, without the `required:` predicates.
 - **`self-update`**: done differently, in `devtool-engine/selfupdate`, through
   the module proxy rather than release assets.
-- **`version`**: `devtool version` and `-version`, from build information.
+- **`version`**: `devtool version` and `--version`, from build information.
 - **`init`, `new <name>`, `repository`**: `devtool new OWNER/NAME`, for
   MarkRosemaker, faetools and go-api-libs ([new-repository.md](../new-repository.md)).
   The interactive `info.yaml` questionnaire is not taken: what it asked

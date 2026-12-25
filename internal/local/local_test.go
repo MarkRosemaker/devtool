@@ -66,6 +66,35 @@ func TestCommitRefusesADirtyWorktree(t *testing.T) {
 	}
 }
 
+// A run starts from the remote's branch, so commits that are not on it yet
+// would be gone, as uncommitted changes would be.
+func TestCommitRefusesUnpushedCommits(t *testing.T) {
+	remote, dir := t.TempDir(), t.TempDir()
+	git(t, remote, "init", "-q", "--bare", "-b", "main")
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "config", "user.email", "t@example.com")
+	git(t, dir, "config", "user.name", "T")
+	git(t, dir, "remote", "add", "origin", remote)
+
+	write(t, dir, "go.mod", "module example.com/thing\n\ngo 1.27.0\n")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-qm", "first")
+	git(t, dir, "push", "-q", "-u", "origin", "main")
+
+	write(t, dir, "thing.go", "package thing\n")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-qm", "my work")
+
+	err := Update(t.Context(), dir, Options{Commit: true}, nopEmitter{})
+	if err == nil || !strings.Contains(err.Error(), "not pushed") || !strings.Contains(err.Error(), "my work") {
+		t.Errorf("got error %v, want one naming the commit that is not pushed", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "thing.go")); err != nil {
+		t.Errorf("the commit is gone: %v", err)
+	}
+}
+
 func git(t *testing.T, dir string, args ...string) {
 	t.Helper()
 
