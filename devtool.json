@@ -1,7 +1,7 @@
 {
 	"description": "Brings Go repositories up to a standard and keeps them there: writes their README, Makefile, CI and other files, updates dependencies, formats, lints, tests and commits, for one repository or a whole list.",
 	"coverage": 82.1,
-	"devtoolVersion": "v0.0.0-20261224221952-8eef931b102f",
+	"devtoolVersion": "v0.0.0-20261225182347-e27414dde908",
 	"reviewed": "2026-12-25T03:04:11Z",
 	"kind": "cli",
 	"tools": {
