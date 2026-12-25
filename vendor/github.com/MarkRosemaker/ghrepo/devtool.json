@@ -1,7 +1,7 @@
 {
 	"description": "A Go package that handles a GitHub repository as one value: its clone on this machine, with git, and its settings, releases and issues on GitHub. For tools that look after many repositories.",
 	"coverage": 88.4,
-	"devtoolVersion": "v0.0.0-20261224221952-8eef931b102f",
+	"devtoolVersion": "v0.0.0-20261225195334-8162d6163ceb",
 	"reviewed": "2026-12-23T20:22:55Z",
 	"kind": "library",
 	"tools": {

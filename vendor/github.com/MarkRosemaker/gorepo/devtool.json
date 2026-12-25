@@ -1,7 +1,7 @@
 {
 	"description": "A Go package that runs the Go tools in a GitHub repository: updates its modules, fixes, formats and lints its code, and runs its tests with their coverage. For tools that look after many Go repositories.",
 	"coverage": 90.8,
-	"devtoolVersion": "v0.0.0-20261224221952-8eef931b102f",
+	"devtoolVersion": "v0.0.0-20261225195334-8162d6163ceb",
 	"reviewed": "2026-12-24T01:09:04Z",
 	"kind": "library",
 	"tools": {
