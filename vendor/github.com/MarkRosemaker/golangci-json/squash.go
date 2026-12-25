@@ -8,13 +8,11 @@ import (
 	"github.com/golangci/golangci-lint/v2/pkg/config"
 )
 
-// TODO: why not just use json embedding via json tag?
-
 // The types below all embed another config type via mapstructure:",squash":
 // mapstructure flattens the embedded struct's fields into the same map as
 // the type doing the embedding, rather than nesting them under a key of
-// their own. JSON has no equivalent: an embedded field is promoted using its
-// own field names directly, completely bypassing any marshaler registered
+// their own. Embedding the config type itself in JSON does not do: its fields
+// are promoted by their own names, completely bypassing any marshaler registered
 // for its type — confirmed empirically, not assumed, since it is exactly the
 // kind of silent, easy-to-miss behaviour this package exists to catch. Each
 // of these is therefore marshaled by hand instead: the embedded value

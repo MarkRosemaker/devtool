@@ -440,7 +440,8 @@ func hugoTargets(tools []Tool) []makeTarget {
 // built with a Go at least as new as the one the module targets, and
 // "go install" otherwise honours the tool's own pinned toolchain, which can
 // be older: golangci-lint and govulncheck both refuse to run at all when it
-// is. The Makefile exports it for the tools target rather than the recipe
+// is. With "+auto", so that a tool needing a newer Go than this machine's,
+// as Hugo v0.173.1 needs Go 1.27, is built with that one rather than refused. The Makefile exports it for the tools target rather than the recipe
 // setting it before the command, which cmd.exe cannot do.
 //
 // Where they land is then put on the Makefile's own PATH, since installing a

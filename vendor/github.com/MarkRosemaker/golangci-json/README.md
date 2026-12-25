@@ -3,12 +3,16 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/MarkRosemaker/golangci-json.svg)](https://pkg.go.dev/github.com/MarkRosemaker/golangci-json) ![Code Coverage](https://img.shields.io/badge/coverage-92%25-brightgreen) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-Marshal [golangci-lint v2](https://golangci-lint.run)'s `config.Config` to JSON.
+`golangci-json` writes a [golangci-lint v2](https://golangci-lint.run) configuration built in Go, its `config.Config`,
+as the config file golangci-lint reads.
+
+It is for a program that generates such a file or runs golangci-lint with settings of its own, as
+[devtool](https://github.com/MarkRosemaker/devtool) does: golangci-lint can read its `config.Config` from a file, but
+offers nothing to write one.
 
 ```go
 import (
 	"log"
-
 	"os"
 
 	golangcijson "github.com/MarkRosemaker/golangci-json"
@@ -58,6 +62,7 @@ This package only produces JSON - but you can convert it to YAML:
 ```go
 import (
 	"encoding/json/jsontext"
+	"log"
 	"os"
 
 	golangcijson "github.com/MarkRosemaker/golangci-json"
@@ -66,7 +71,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func Example_yaml() {
+func main() {
 	var cfg = config.Config{
 		Version: "2",
 		Linters: config.Linters{
@@ -78,14 +83,24 @@ func Example_yaml() {
 		},
 	}
 
-	b, _ := golangcijson.Marshal(cfg)
-	node, _ := json2yaml.Convert(jsontext.Value(b))
-	_ = yaml.NewEncoder(os.Stdout).Encode(node)
+	b, err := golangcijson.Marshal(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	node, err := json2yaml.Convert(jsontext.Value(b))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if err := yaml.NewEncoder(os.Stdout).Encode(node); err != nil {
+		log.Fatal(err)
+	}
 }
 ```
 
 ```yaml
-version: 2
+version: "2"
 linters:
     default: none
     enable:
@@ -144,7 +159,12 @@ present with every field at its default" separately from "this key was
 absent" — golangci-lint's own decoder has the identical limitation, for the
 identical reason. In practice this means: a boolean or a number you leave
 off is its Go zero, not golangci-lint's default, so set those whose default
-you want to keep.
+you want to keep, or start from golangci-lint's own:
+
+```go
+settings := config.NewDefault().Linters.Settings.Godot
+settings.Capital = true // and period stays true
+```
 
 ## Types that embed via `,squash`
 
@@ -157,7 +177,9 @@ Every such type — `ExcludeRule`, `SeverityRule`, `GoModGuardv2Blocked`,
 `TagliatelleCase`, `TagliatelleOverrides`, `Text`, `Tab`, `JUnitXML` — is
 therefore marshaled by hand in `squash.go`: the embedded value through its own
 shadow type, the type's own fields (if any) through a small anonymous one,
-merged into a single object.
+merged into a single object. A field golangci-lint adds to one of these does
+not break the build, nor does one added to `Config` itself: there it is the
+test that fills every field and reads it back that fails.
 
 ## What's covered
 
@@ -170,6 +192,7 @@ packages illegal.
 ## Additional Information
 
 - [**Go Reference**](https://pkg.go.dev/github.com/MarkRosemaker/golangci-json): API documentation.
+- [**Roadmap**](docs/roadmap.md): what is planned and not yet done.
 
 ## Contributing
 
