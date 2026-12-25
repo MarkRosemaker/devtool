@@ -27,6 +27,28 @@ is left needs the owner:
   clone every go-api-libs repository, which is the owner's to grant; until
   then, it is run by hand before merging.
 
+## An image atop every README
+
+A README opens with an image where `README/description.md` names one in its
+frontmatter (`logo:` with `alt`, `source` and `width`; see `readmeMeta`), as
+the OpenAPI tools', errpath's, jsonutil's and ordmap's do: a gopher drawn
+for what each one does. The owner wants one on every repository, for what a
+visitor sees first, and for the profiles, which show them beside each
+repository. Most have none: of the public ones, cassette, sharded, the
+AsyncAPI tools, tmplkit, hugorepo, devtool and devtool-engine, and every
+go-api-libs library. What it takes:
+
+- **The images**, which are the owner's: one each, in the style of the
+  existing gophers, committed beside the README with the frontmatter line.
+  An API library's shows what its API is for rather than the provider's own
+  logo, which is not ours to use.
+- **Knowing which lack one.** A run, or the review in `docs/review.md`,
+  could list the repositories whose README opens with no image, as `devtool
+  names` lists names left to fix.
+- **A new library started with one.** A library starts without a logo, as
+  notion's `README/description.md` has none; the api-library skill could ask
+  for one in its report.
+
 ## A test's Postgres on Windows
 
 `<name>test` starts Postgres on Linux and macOS only. zonky builds it for
