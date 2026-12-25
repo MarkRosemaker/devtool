@@ -350,7 +350,9 @@ func firstDiff(want, got []byte) string {
 	for i := range max(len(wl), len(gl)) {
 		w, g := lineAt(wl, i), lineAt(gl, i)
 		if w != g {
-			return fmt.Sprintf("line %d is %s, the build wrote %s", i+1, quoteLine(w), quoteLine(g))
+			w, g = quoteLines(w, g)
+
+			return fmt.Sprintf("line %d is %s, the build wrote %s", i+1, w, g)
 		}
 	}
 
@@ -365,19 +367,41 @@ func lineAt(lines []string, i int) string {
 	return ""
 }
 
-// quoteLine quotes a line, cut to a length a message can hold.
-func quoteLine(s string) string {
-	const limit = 100
+// quoteLines quotes two lines that differ, each cut to a length a message can
+// hold: from a little before where they differ.
+func quoteLines(a, b string) (string, string) {
+	const before, limit = 40, 100
 
-	if s = strings.TrimSpace(s); len(s) > limit {
-		s = s[:limit] + "…"
+	ra, rb := []rune(a), []rune(b)
+
+	same := 0
+	for same < min(len(ra), len(rb)) && ra[same] == rb[same] {
+		same++
 	}
 
-	if s == "" {
-		return "empty"
+	start := 0
+	if max(len(ra), len(rb)) > limit {
+		start = max(0, same-before)
 	}
 
-	return fmt.Sprintf("%q", s)
+	quote := func(line []rune) string {
+		if len(line) == 0 {
+			return "empty"
+		}
+
+		s, prefix := line[start:], ""
+		if start > 0 {
+			prefix = "…"
+		}
+
+		if len(s) > limit {
+			return fmt.Sprintf("%q", prefix+string(s[:limit])+"…")
+		}
+
+		return fmt.Sprintf("%q", prefix+string(s))
+	}
+
+	return quote(ra), quote(rb)
 }
 
 // readGoldenDir returns the pages in [GoldenDir], by their path in it.

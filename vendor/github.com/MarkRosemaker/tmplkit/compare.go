@@ -194,7 +194,7 @@ func (c *comparer) text(want, got *run) {
 	c.html = hw
 
 	if len(x) != len(y) {
-		c.mismatch(want, got)
+		c.mismatch(want, got, x, y)
 
 		return
 	}
@@ -204,7 +204,7 @@ func (c *comparer) text(want, got *run) {
 	for k := range x {
 		l, t, ok := sameText(x[k], y[k])
 		if !ok || l && k > 0 || t && k < len(x)-1 {
-			c.mismatch(want, got)
+			c.mismatch(want, got, x, y)
 
 			return
 		}
@@ -226,7 +226,7 @@ func (c *comparer) text(want, got *run) {
 	}
 
 	if lead && first || trail && last {
-		c.mismatch(want, got)
+		c.mismatch(want, got, x, y)
 
 		return
 	}
@@ -240,26 +240,80 @@ func (c *comparer) text(want, got *run) {
 	}
 }
 
-// mismatch fails with the part of the two runs that differs, and some
-// context.
-func (c *comparer) mismatch(want, got *run) {
-	const context = 20
+// mismatch fails with the part of the two runs, cut into x and y, that
+// renders differently, and some context.
+func (c *comparer) mismatch(want, got *run, x, y []segment) {
+	const (
+		context = 20
+		longest = 80
+	)
 
 	a, b := want.text, got.text
-	p := 0
 
-	for p < len(a) && p < len(b) && a[p] == b[p] {
-		p++
+	p, q, ok := firstChange(x, y)
+	if !ok {
+		// Only whitespace at an end differs, which no trim marker can undo there.
+		p, q = 0, 0
+		for p < len(a) && p < len(b) && a[p] == b[p] {
+			p, q = p+1, q+1
+		}
 	}
 
 	s := 0
-	for s < len(a)-p && s < len(b)-p && a[len(a)-1-s] == b[len(b)-1-s] {
+	for s < len(a)-p && s < len(b)-q && a[len(a)-1-s] == b[len(b)-1-s] {
 		s++
 	}
 
-	from := max(0, p-context)
-	c.fail(want.start+p, a[from:min(len(a), len(a)-s+context)], b[from:min(len(b), len(b)-s+context)])
+	around := func(text string, at int) string {
+		return text[max(0, at-context):min(len(text), len(text)-s+context, at+longest)]
+	}
+
+	c.fail(want.start+p, around(a, p), around(b, q))
 }
+
+// firstChange returns where want and got first render differently, as
+// offsets in the text of each. It passes over whitespace that renders alike,
+// and over whitespace got adds at either end, which a trim marker undoes. ok
+// is false where they differ in no more than that.
+func firstChange(want, got []segment) (p, q int, ok bool) {
+	for k := range min(len(want), len(got)) {
+		a, b := want[k].text, got[k].text
+		i, j := 0, 0
+
+		if k == 0 && !startsSpace(a) {
+			j = spaces(b)
+		}
+
+		for i < len(a) && j < len(b) {
+			if !want[k].verbatim && isSpace(a[i]) && isSpace(b[j]) {
+				i, j = i+spaces(a[i:]), j+spaces(b[j:])
+
+				continue
+			}
+
+			if a[i] != b[j] {
+				return p + i, q + j, true
+			}
+
+			i, j = i+1, j+1
+		}
+
+		if k == len(want)-1 && k == len(got)-1 && !endsSpace(a) {
+			j += spaces(b[j:])
+		}
+
+		if i < len(a) || j < len(b) {
+			return p + i, q + j, true
+		}
+
+		p, q = p+len(a), q+len(b)
+	}
+
+	return p, q, len(want) != len(got)
+}
+
+// spaces is how much whitespace s starts with.
+func spaces(s string) int { return len(s) - len(strings.TrimLeft(s, space)) }
 
 // segment is part of a run: verbatim where it is the content of pre,
 // textarea, script or style, or where the template renders no markup.

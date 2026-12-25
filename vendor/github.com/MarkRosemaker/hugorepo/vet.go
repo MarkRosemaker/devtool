@@ -171,13 +171,19 @@ func inRepository(dir string, sources map[string]string) map[string]string {
 
 // layouts returns the module's templates as Hugo mounts them in layouts, and
 // the file each came from: its path in the module's folder, or an absolute
-// one where a mount reaches outside it.
+// one where a mount reaches outside it. Where two mounts hold a template of
+// the same name, it is the first one's, as in Hugo.
 func (m hugoModule) layouts() (fs.FS, map[string]string, error) {
 	mem := afero.NewMemMapFs()
 	sources := map[string]string{}
 
 	err := m.walk("layouts", func(_ int, source, target, name, rel string) error {
 		dest := strings.TrimPrefix(path.Join(strings.TrimPrefix(target, "layouts"), rel), "/")
+
+		if _, ok := sources[dest]; ok {
+			return nil
+		}
+
 		sources[dest] = path.Join(source, rel)
 
 		return readInto(mem, dest, name)

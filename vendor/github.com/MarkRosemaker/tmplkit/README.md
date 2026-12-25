@@ -3,32 +3,28 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/MarkRosemaker/tmplkit.svg)](https://pkg.go.dev/github.com/MarkRosemaker/tmplkit) ![Code Coverage](https://img.shields.io/badge/coverage-100%25-brightgreen) [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-Formats Go templates, as gofmt formats Go code, without changing what they
-render. It runs [gotmplfmt](https://github.com/gohugoio/gotmplfmt), the Hugo
-maintainer's formatter, and checks its work: where gotmplfmt puts a newline
-beside an action, that newline is rendered, so tmplkit trims it with `{{-` or
-`-}}`, and where no trim marker can undo a change, it refuses to format the
-file. In HTML and XML it goes further than gotmplfmt, as gofumpt goes further
-than gofmt: no whitespace at the end of a line, no run of blank lines, and no
-blank line right inside a block.
+<h3 align="center">gofmt, go vet and a linter for Hugo templates.</h3>
 
-It also vets them, as go vet does Go code: it reports a partial that no
-module defines, a function or namespace member Hugo does not have, a call
-with the wrong number of arguments, and a `templates.Exists` that is always
-false. Hugo finds these only when it renders the template, or never. A
-partial can declare what it takes and returns in the comment it starts with,
-and Vet holds the partial and every call to it to that contract. So can a
-shortcode, and Vet holds it to its contract too, with every call to it in
-the module's pages.
+`tmplkit` is a Go package for whoever maintains Hugo modules, themes or sites and wants of their templates what Go gives
+its code: one format, mistakes found before the site is built, and documentation read off the source.
+[`hugorepo`](https://github.com/MarkRosemaker/hugorepo) runs it on a repository, with the modules Hugo resolves.
 
-It lints them, as Go's linters do Go code: every partial, shortcode and
-render hook starts with its contract, as every exported Go name has a doc
-comment.
-From those contracts it writes a reference, as go doc does from doc
-comments: each partial, shortcode and render hook with what it does, what it
-takes and what it returns.
+Hugo finds many mistakes in a template only when it renders it, or never. `tmplkit` reads the template instead, so it also
+finds them where no page of the example site gets to.
+
+## Features
+
+- **Format** formats Go templates, as gofmt formats Go code, without changing what they render. It runs [gotmplfmt](https://github.com/gohugoio/gotmplfmt), the Hugo maintainer's formatter, and checks its work: where gotmplfmt puts a newline beside an action, that newline is rendered, so `tmplkit` trims it with `{{-` or `-}}`, and where no trim marker can undo a change, it refuses to format the file and says where. In HTML and XML it goes further than gotmplfmt, as gofumpt goes further than gofmt: no whitespace at the end of a line, no run of blank lines, and no blank line right inside a block.
+- **Vet** reports, as go vet does, what is wrong: a partial that no module defines, a function or namespace member Hugo does not have, a call with the wrong number of arguments, and a `templates.Exists` that is always false.
+- **Contracts:** a partial can declare what it takes and returns in the comment it starts with, and Vet holds the partial and every call to it to that contract. So can a shortcode, and Vet holds it to its contract too, with every call to it in the module's pages.
+- **Lint** makes sure that every partial, shortcode and render hook starts with its contract, as every exported Go name has a doc comment.
+- **Doc** writes a reference from those contracts, as go doc does from doc comments: each partial, shortcode and render hook with what it does, what it takes and what it returns.
 
 ## Usage
+
+```sh
+go get github.com/MarkRosemaker/tmplkit
+```
 
 Format runs the gotmplfmt on PATH:
 `go install github.com/gohugoio/gotmplfmt@latest`.
@@ -71,6 +67,10 @@ returns template.HTML
 */}}
 ```
 
+Vet then reports `{{ partial "card" (dict "sise" 3) }}`, which passes a parameter
+card does not declare and leaves out `page`, and a `.titel` in card, which reads
+one.
+
 A render hook's contract declares the dot Hugo gives it, as
 `. hooks.LinkContext` for `_markup/render-link.html`, and nothing else.
 
@@ -108,10 +108,6 @@ with its contract:
 ```go
 problems, err := tmplkit.Lint(tmplkit.Module{Path: "github.com/faetools/module-images", Layouts: os.DirFS("layouts")})
 ```
-
-Vet then reports `{{ partial "card" (dict "sise" 3) }}`, which passes a parameter
-card does not declare and leaves out `page`, and a `.titel` in card, which reads
-one.
 
 Doc reads the contracts into a reference, which Markdown writes for a file
 in a folder of the module, linking each template to its file:

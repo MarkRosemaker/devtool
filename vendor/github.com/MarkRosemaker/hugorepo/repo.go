@@ -110,8 +110,8 @@ const (
 	RoleTheme Role = "theme"
 )
 
-// Role reports a theme where the repository has a theme.toml or its name,
-// starts "theme-", and a module otherwise. The name is the caller's to
+// Role reports a theme where the repository has a theme.toml or its name
+// starts with "theme-", and a module otherwise. The name is the caller's to
 // give: a checkout's own Name is afero's, the filesystem's.
 func (r Repository) Role(name string) (Role, error) {
 	if strings.HasPrefix(name, "theme-") {

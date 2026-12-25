@@ -13,8 +13,8 @@ import (
 // UpdateDependencies moves every module the repository and the Hugo projects
 // in it, such as its example site, depend on to its latest version, then
 // tidies each. A project that vendors its modules has them vendored again,
-// from what its go.mod now requires, and one with a package-lock.json has its npm packages moved to the latest
-// its package.json allows, in the lock alone.
+// from what its go.mod now requires, and one with a package-lock.json has its
+// npm packages moved to the latest its package.json allows, in the lock alone.
 //
 // A require that go.mod replaces with a local folder keeps its version. The
 // folder is what builds, and the example site's require on the repository
