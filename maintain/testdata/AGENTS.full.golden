@@ -243,6 +243,11 @@ it with the next dependency bump. Only then remove this app's copy. What
 only this app does stays here. The library's `docs/architecture.md` says
 how it works, and its roadmap what it is to take on next.
 
+A disabled button says on hover why it is disabled. Work out the reason,
+disable the button on it, and make it the button's `title`, rather than a
+title saying what the button would do. Where all of a row's actions are off
+together, the row says why.
+
 ### Notifications
 
 `"notifications": true` in the `webapp` section has devtool keep the
