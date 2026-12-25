@@ -222,7 +222,10 @@ type readmeLogo struct {
 // An invalid document is an error rather than a badge left off: a
 // repository publishing a broken API description has a problem worth
 // stopping for, and quietly not mentioning it would be the least useful
-// thing to do about it. The exception is one describing nothing yet in an
+// thing to do about it. So is one that is valid but that openapi's
+// ValidateStrict finds wanting, as a format nobody knows, an empty enum, an
+// example its own schema rejects or a parameter without a description: the
+// description is what a library offers its callers, and it is held to that. The exception is one describing nothing yet in an
 // API library: the skeleton [StartAPILibrary] starts it from, from a catalog
 // entry or from what devtool new was told of an API the catalog does not
 // list, waiting for make generate, which has no badge until then.
@@ -239,7 +242,7 @@ func readOpenAPI(fs afero.Fs) (*openapi.Document, error) {
 		return nil, fmt.Errorf("%s: %w", openAPIPath, err)
 	}
 
-	if err := doc.Validate(); errors.Is(err, openapi.ErrEmptyDocument) {
+	if err := doc.ValidateStrict(); errors.Is(err, openapi.ErrEmptyDocument) {
 		def, _, derr := LoadDefinition(fs)
 		if derr != nil || def.Kind != KindAPILib {
 			return nil, fmt.Errorf("%s: %w", openAPIPath, errors.Join(err, derr))

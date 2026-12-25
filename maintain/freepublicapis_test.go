@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"go/parser"
 	"go/token"
 	"log/slog"
@@ -267,6 +268,28 @@ func TestReadOpenAPIWaitsForTheSkeleton(t *testing.T) {
 
 	if _, err := readOpenAPI(repo.Fs()); err == nil {
 		t.Error("a specification without info passed")
+	}
+}
+
+// A specification valid but wanting, as openapi's ValidateStrict finds it, is refused as a broken one is: here a
+// parameter without a description, which habitica's, ibkr's, notion's and pixellab's had. With one, it passes.
+func TestReadOpenAPIIsStrict(t *testing.T) {
+	repo := apilibRepo(t, true)
+
+	const spec = `{"openapi": "3.1.0", "info": {"title": "t", "version": "1"}, "paths": {"/pets": {"get": {` +
+		`"parameters": [{"name": "limit", "in": "query", %s"schema": {"type": "integer"}}], ` +
+		`"responses": {"204": {"description": "none"}}}}}}`
+
+	writeFile(t, repo.Fs(), openAPIPath, fmt.Sprintf(spec, ""))
+
+	if _, err := readOpenAPI(repo.Fs()); err == nil || !strings.Contains(err.Error(), "parameters[0].description is required") {
+		t.Errorf("a parameter without a description: %v, want it refused", err)
+	}
+
+	writeFile(t, repo.Fs(), openAPIPath, fmt.Sprintf(spec, `"description": "How many.", `))
+
+	if doc, err := readOpenAPI(repo.Fs()); err != nil || doc == nil {
+		t.Errorf("a parameter with a description: %v, %v, want it read", doc, err)
 	}
 }
 
