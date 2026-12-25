@@ -101,8 +101,6 @@ var lintConfig = config.Config{
 			// diagnostics from go-critic's stable checks: bugs, performance and style.
 			// ifElseChain is among them: an if-else chain of three or more reads better as a switch
 			"gocritic",
-			// a value assigned and then always overwritten before it is read
-			"wastedassign",
 
 			// Simpler code. These fix themselves under --fix.
 			// copies of loop variables that Go 1.22 made unnecessary
@@ -147,6 +145,9 @@ var lintConfig = config.Config{
 			//   noinlineerr, paralleltest, lll, goconst, wrapcheck, err113, mnd, gochecknoglobals,
 			//   nonamedreturns, ireturn, testpackage, funcorder, embeddedstructfieldcheck, forbidigo
 			// - nlreturn, which wsl_v5 covers
+			// - wastedassign, which ineffassign covers but for a zero value always overwritten, and
+			//   whose time grows with the square of a function's length: nearly a minute on a test
+			//   that holds a slice of 200 KB as a literal. Excluding tests from it saves none of that
 			// - complexity thresholds, which mostly hit table-driven tests: cyclop, gocognit,
 			//   gocyclo, funlen, nestif, maintidx, dupl
 			// - tagliatelle, which would fight the JSON names of the APIs the libraries wrap
