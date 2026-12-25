@@ -4,8 +4,9 @@
 // library's scripts on the page as the library adds them, answers the API from
 // what api/interactions.json records, opens the app in a headless Chromium and
 // fails the test on anything a page throws or logs as an error, on a request
-// the API has no recorded answer for, on a file frontend/ does not have, and on
-// two of the page's scripts declaring the same name.
+// the API has no recorded answer for, on a file frontend/ does not have, on two
+// of the page's scripts declaring the same name, and on a disabled button that
+// says nothing on hover of why.
 //
 // smoke.js, beside it, is the app's own: which screens to open, and what to
 // check on them.
@@ -176,6 +177,19 @@ function server(options, wrong) {
   });
 }
 
+// unexplained, run in every page before its own scripts, tells smokeUnexplained
+// of each disabled button, or switch, with no title near it: hovering shows the
+// nearest, its own, its label's, or that of the row whose actions are off together.
+function unexplained() {
+  new MutationObserver(() => {
+    for (const el of document.querySelectorAll('button:disabled, input[type=checkbox]:disabled')) {
+      if (el.dataset.unexplained || el.closest("[title]:not([title=''])")) continue;
+      el.dataset.unexplained = '1';
+      window.smokeUnexplained(el.getAttribute('aria-label') || el.textContent.trim() || el.outerHTML.slice(0, 120));
+    }
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'title'] });
+}
+
 async function run(fn, options = {}) {
   const wrong = clashes();
   const srv = server(options, wrong);
@@ -194,6 +208,8 @@ async function run(fn, options = {}) {
     if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) wrong.push(where + ': ' + m.text());
   });
   page.on('dialog', (d) => d.accept());
+  await page.exposeFunction('smokeUnexplained', (what) => wrong.push(where + ': a disabled button says nothing on hover of why it is disabled: ' + what));
+  await page.addInitScript(unexplained);
 
   // The requests in flight, by when each began, and when one last began or ended: what settle() waits on.
   const inFlight = new Map();

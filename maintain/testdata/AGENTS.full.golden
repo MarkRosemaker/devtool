@@ -246,7 +246,9 @@ how it works, and its roadmap what it is to take on next.
 A disabled button says on hover why it is disabled. Work out the reason,
 disable the button on it, and make it the button's `title`, rather than a
 title saying what the button would do. Where all of a row's actions are off
-together, the row says why.
+together, the row says why. The smoke test fails on a disabled button with
+no title near it, but cannot tell a reason from a description, nor reach
+every state a button is disabled in: read the text yourself.
 
 ### Notifications
 
@@ -269,7 +271,8 @@ notification, and the smoke test sends one with `app.say("notification",
 Every web app has one, and `make ready` and every pull request run it. It
 opens the app in a headless Chromium and fails on anything a page throws or
 logs as an error, on a request to `/api` that `api/interactions.json` has no
-answer for, on a file `frontend/` does not have, and on two scripts that
+answer for, on a file `frontend/` does not have, on a disabled button or
+switch with no `title` near it, and on two scripts that
 `frontend/index.html` loads, not as modules, declaring the same name at the
 start of a line. Such scripts share one global scope, where the later
 declaration replaces the earlier, without an error between two functions:

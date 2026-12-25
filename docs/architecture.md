@@ -281,7 +281,11 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
   scripts, the library's or those `frontend/index.html` loads not as modules,
   declaring the same name at the start of a line (`clashes`): they share one
   global scope, where the later replaces the earlier, silently for two
-  functions.
+  functions. It fails, too, on a disabled button or switch with no title
+  near it, its own, its label's or its row's, which hovering would show
+  (`unexplained`): a script every page runs before its own, through
+  Playwright's `addInitScript`, so it watches a page the app's `serve` gives
+  as well, and a button disabled after the page loaded.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
   under `tools`, below. The file is merged, so whatever else the test
   depends on stays.
