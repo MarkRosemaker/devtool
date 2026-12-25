@@ -143,13 +143,11 @@ which masks credentials and shortens long strings. Never write one by hand,
 nor edit one once added, and never remove one unasked, least of all to make
 a type hold: where an interaction contradicts a type, the type is wrong.
 
-An answer an app's debug file holds goes in trimmed to what the
-specification lacked, so the evidence stays small. Keep the answer as it is,
-but of each array only the elements that show something new, at most 20 to
-an array, as `openapi-enrich -trim-examples` learns from no more. Leave out
-an answer that shows nothing new. A value that only a longer array shows goes
-into the specification by hand. Afterwards, every answer of the debug file,
-untrimmed, decodes, with no value the specification lacks.
+An answer an app's debug file holds goes in as it came, unless it shows
+nothing new. `openapi-enrich -trim-examples`, which `make ready` runs, learns
+from the whole of it, then writes each array back cut down to 20 elements, so
+the evidence stays small. Afterwards, every answer of the debug file decodes,
+with no value the specification lacks.
 
 Evidence you need and do not have comes from a new recorded call, which
 takes the API key and may cost money, so ask for it. An interaction restored
