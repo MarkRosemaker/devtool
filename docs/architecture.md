@@ -46,7 +46,11 @@ somebody is working in.
 
 **`internal/run`** is the list. It pulls the repository holding
 `config.json` before reading it, since the list is not on itself and nothing
-else would, then opens every repository named in it, eight at a time since
+else would. At the end of the run it commits the coverage it measured there
+and pushes. Where the branch moved during the run, it merges what was pushed
+meanwhile with its commit (`git pull --no-rebase`) and pushes again. Where
+both changed the same lines, the merge is aborted and the run fails, saying
+so. It opens every repository the list names, eight at a time since
 opening is mostly waiting on GitHub. Opening pulls each, so the engine does
 not pull it again (`Spec.Pulled`) unless that pull failed. It reads each
 `go.mod`, and a Hugo repository's configured imports, to work out which of
