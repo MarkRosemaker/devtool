@@ -979,74 +979,73 @@ func TestRunPullsWhatOpeningCouldNot(t *testing.T) {
 	}
 }
 
-// movedList is the portfolio of one repository whose list was changed on its
-// remote while the run worked, by change, so that the run's first push of the
-// list is refused.
-func movedList(t *testing.T, change func(other string)) (*Service, *fakeSource, string) {
-	t.Helper()
-
-	svc, src, _ := portfolio(t, `{"alice": {"repositories": {"app": {}}}}`)
+// TestAListChangedDuringTheRunIsMerged: a list changed on its remote while the
+// run worked, in the lines next to those the run changes, refuses the run's
+// push. The run takes the list as pushed, brings in the coverage it measured,
+// and pushes that.
+func TestAListChangedDuringTheRunIsMerged(t *testing.T) {
+	svc, src, _ := portfolio(t, `{"alice": {"repositories": {"app": {}, "old": {}}}}`)
+	src.add("alice", "old", map[string]string{"go.mod": goMod("github.com/alice/old")})
 	src.add("alice", "app", map[string]string{"go.mod": goMod("github.com/alice/app")})
 	src.coverage["alice/app"] = 88
 
 	dir := filepath.Dir(svc.cfg.Path)
+	branch := gitRun(t, dir, "rev-parse", "--abbrev-ref", "HEAD")
 	remote := t.TempDir()
 
 	gitRun(t, remote, "init", "-q", "--bare")
 	gitRun(t, dir, "remote", "set-url", "origin", remote)
 	gitRun(t, dir, "push", "-q", "-u", "origin", "HEAD")
-	gitRun(t, dir, "config", "user.name", "t")
-	gitRun(t, dir, "config", "user.email", "t@example.com")
 
-	other := t.TempDir()
-	gitRun(t, other, "clone", "-q", "-b", gitRun(t, dir, "rev-parse", "--abbrev-ref", "HEAD"), remote, ".")
-	change(other)
-	gitRun(t, other, "-c", "user.name=o", "-c", "user.email=o@example.com", "commit", "-qam", "meanwhile")
-	gitRun(t, other, "push", "-q")
+	pulls := 0
+	src.onPull["alice/portfolio"] = func() {
+		pulls++
+
+		if pulls > 1 {
+			// As go-git's pull does on a branch that moved: the remote's branch, as it is.
+			gitRun(t, dir, "fetch", "-q", "origin")
+			gitRun(t, dir, "reset", "-q", "--hard", "origin/"+branch)
+
+			return
+		}
+
+		// Somebody changes the list once the run has read it: adds a repository, and removes one.
+		other := t.TempDir()
+		gitRun(t, other, "clone", "-q", "-b", branch, remote, ".")
+		writeFile(t, filepath.Join(other, config.DefaultName), `{"alice": {"repositories": {"app": {}, "lib": {}}}}`)
+		gitRun(t, other, "-c", "user.name=o", "-c", "user.email=o@example.com", "commit", "-qam", "add lib")
+		gitRun(t, other, "push", "-q")
+	}
 
 	src.pushErr["alice/portfolio"] = remoteMoved(errors.New("non-fast-forward update"))
-
-	return svc, src, dir
-}
-
-// A list changed while the run worked is merged with the run's commit, and
-// pushed again.
-func TestAMovedListIsMerged(t *testing.T) {
-	svc, src, dir := movedList(t, func(other string) {
-		writeFile(t, filepath.Join(other, "NOTES.md"), "meanwhile\n")
-		gitRun(t, other, "add", "NOTES.md")
-	})
 
 	if err := svc.Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := os.Stat(filepath.Join(dir, "NOTES.md")); err != nil {
-		t.Errorf("what was pushed meanwhile was not merged: %v", err)
+	cfg, err := config.Load(svc.cfg.Path)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if log := gitRun(t, dir, "log", "--format=%s"); !strings.Contains(log, "update config") || !strings.Contains(log, "meanwhile") {
-		t.Errorf("history lacks one side:\n%s", log)
+	alice := cfg["alice"].V.Repositories
+	if _, ok := alice["lib"]; !ok {
+		t.Errorf("the repository added meanwhile is gone: %v", config.Keys(cfg))
+	}
+
+	if _, ok := alice["old"]; ok {
+		t.Errorf("the repository removed meanwhile is back: %v", config.Keys(cfg))
+	}
+
+	if app := alice["app"].V; app == nil || app.Coverage != 88 {
+		t.Errorf("app = %+v, want the coverage the run measured", app)
+	}
+
+	if log := gitRun(t, dir, "log", "--format=%s"); !strings.HasPrefix(log, "update config\nadd lib") {
+		t.Errorf("history =\n%s\nwant the run's commit on top of the one pushed meanwhile", log)
 	}
 
 	if n := src.repo("alice/portfolio").pushes; n != 2 {
 		t.Errorf("pushed the list %d times, want again after merging", n)
-	}
-}
-
-// A list changed meanwhile in the lines the run changed fails the run, saying
-// so, and leaves no merge half done.
-func TestAConflictingListFails(t *testing.T) {
-	svc, _, dir := movedList(t, func(other string) {
-		writeFile(t, filepath.Join(other, config.DefaultName), `{"alice": {"repositories": {"app": {"coverage": 12}}}}`)
-	})
-
-	err := svc.Run(t.Context())
-	if err == nil || !strings.Contains(err.Error(), "merging the config with what was pushed during the run") {
-		t.Fatalf("err = %v, want the merge's failure", err)
-	}
-
-	if status := gitRun(t, dir, "status", "--porcelain"); status != "" {
-		t.Errorf("the clone was left mid-merge:\n%s", status)
 	}
 }

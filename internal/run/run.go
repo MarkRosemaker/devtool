@@ -52,6 +52,10 @@ type Service struct {
 	// starts from it.
 	cfg ConfigFile
 
+	// read is the list as the run read it, which what it writes back is
+	// merged from where the list changed meanwhile.
+	read config.Config
+
 	// authenticate lets what the run starts read the owners' private modules;
 	// it changes the process's environment, so a test stands in for it.
 	authenticate func(ctx context.Context, owners []string) error
@@ -719,7 +723,7 @@ func (s *Service) saveConfig(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 
-	return s.commitConfig(ctx)
+	return s.commitConfig(ctx, cfg)
 }
 
 // loadConfig pulls the repository holding the list, then reads it. The list is
@@ -735,44 +739,61 @@ func (s *Service) loadConfig(ctx context.Context) (config.Config, error) {
 		return nil, fmt.Errorf("pulling the config: %w", err)
 	}
 
+	// Read twice: the run changes the one it returns.
+	if s.read, err = config.Load(s.cfg.Path); err != nil {
+		return nil, err
+	}
+
 	return config.Load(s.cfg.Path)
 }
 
-// commitConfig commits the coverage figures this run measured, so the next run
-// on any machine starts from them.
+// maxConfigPushes is how often a run tries to push the list, each time on
+// top of what was pushed since.
+const maxConfigPushes = 3
+
+// commitConfig commits cfg, with the coverage figures this run measured, so
+// the next run on any machine starts from them.
 //
-// A run takes hours, and the list can be changed meanwhile, so where the push
-// is refused because the branch moved, it merges what was pushed with this
-// run's commit and pushes again. Only where both changed the same lines does
-// it fail, leaving the clone as it was before the merge.
-func (s *Service) commitConfig(ctx context.Context) error {
+// A run takes hours, and the list can be changed meanwhile. Where the push is
+// refused because the branch moved, it takes the list as pushed and brings
+// this run's changes into it, entry by entry ([config.Merge]), then commits
+// and pushes that.
+func (s *Service) commitConfig(ctx context.Context, cfg config.Config) error {
 	repo, err := s.repos.open(ctx, s.cfg.Owner, s.cfg.Name)
 	if err != nil {
 		return fmt.Errorf("opening the repository holding the config: %w", err)
 	}
 
-	if err := repo.Commit([]string{filepath.Base(s.cfg.Path)}, "update config"); err != nil {
-		return fmt.Errorf("committing the config: %w", err)
-	}
-
-	err = repo.Push(ctx)
-	if errors.Is(err, engine.ErrRemoteMoved) {
-		slog.InfoContext(ctx, "the list changed during the run, merging it", "repo", repo.String())
-
-		if _, pullErr := repo.ExecCommand(ctx, "git", "pull", "--no-rebase", "--no-edit"); pullErr != nil {
-			_, _ = repo.ExecCommand(ctx, "git", "merge", "--abort")
-
-			return fmt.Errorf("merging the config with what was pushed during the run: %w", pullErr)
+	for attempt := 1; ; attempt++ {
+		if err := repo.Commit([]string{filepath.Base(s.cfg.Path)}, "update config"); err != nil {
+			return fmt.Errorf("committing the config: %w", err)
 		}
 
-		err = repo.Push(ctx)
-	}
+		err := repo.Push(ctx)
+		if !errors.Is(err, engine.ErrRemoteMoved) || attempt == maxConfigPushes {
+			if err != nil {
+				return fmt.Errorf("pushing the config: %w", err)
+			}
 
-	if err != nil {
-		return fmt.Errorf("pushing the config: %w", err)
-	}
+			return nil
+		}
 
-	return nil
+		slog.InfoContext(ctx, "the list changed during the run, merging this run's changes into it",
+			"repo", repo.String(), "attempt", attempt+1)
+
+		if err := repo.Pull(ctx); err != nil {
+			return fmt.Errorf("pulling the config pushed during the run: %w", err)
+		}
+
+		theirs, err := config.Load(s.cfg.Path)
+		if err != nil {
+			return err
+		}
+
+		if err := config.Save(s.cfg.Path, config.Merge(s.read, cfg, theirs)); err != nil {
+			return err
+		}
+	}
 }
 
 // goalStart is when the one-repository-a-month goal began.
