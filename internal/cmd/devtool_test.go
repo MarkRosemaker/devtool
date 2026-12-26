@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -289,7 +290,7 @@ func TestRequestsKeepTheirCommas(t *testing.T) {
 func TestUpdateAllReachesTheList(t *testing.T) {
 	// With a token, the run pulls the checkout the tests stand in and resets it.
 	t.Setenv(run.TokenEnv, "")
-	t.Setenv("HOME", t.TempDir())
+	tempHome(t)
 
 	err := dispatch(t.Context(),
 		[]string{"update", "all", "--config=does-not-exist.json", "--commit", "--json"})
@@ -319,8 +320,7 @@ func TestTestTakesNoArguments(t *testing.T) {
 // TestAListedRunNeedsAToken: a list held in a GitHub repository gets as far as
 // asking for the token, and stops there without one.
 func TestAListedRunNeedsAToken(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("HOME", dir)
+	dir := tempHome(t)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	t.Setenv(run.TokenEnv, "")
 
@@ -375,4 +375,26 @@ func TestNewCommitsByDefault(t *testing.T) {
 	if f.DefValue != "true" {
 		t.Errorf("--commit defaults to %s, want true", f.DefValue)
 	}
+}
+
+// tempHome is a home of the test's own, configuration and all, with go's
+// telemetry off: on, a go command the test runs records counters into it,
+// from a process that may outlive the test and its removal of the home.
+func tempHome(t *testing.T) string {
+	t.Helper()
+
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+
+	telemetry := filepath.Join(home, ".config", "go", "telemetry")
+	if err := os.MkdirAll(telemetry, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join(telemetry, "mode"), []byte("off"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return home
 }
