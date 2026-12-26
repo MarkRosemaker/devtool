@@ -32,7 +32,7 @@ starting the rest. A workaround in a library is a fix not made.
 ```sh
 GITHUB_TOKEN=… devtool new go-api-libs/NAME --freepublicapis=ID \
   --request URL [--request URL …]
-cd NAME && make generate
+cd go-api-libs/NAME && make generate
 ```
 
 One request per method the catalog counts, and one that fails, such as an
