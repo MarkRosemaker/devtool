@@ -32,8 +32,9 @@ var reUnused = regexp.MustCompile(`(?m)^WARN\s+Template \S+ is unused, source(?:
 // same path. Where a build fails, the [ghrepo.ExecError]'s output holds only
 // its warnings and errors.
 //
-// Then the example site and each golden test in [TestData] build once more,
-// and what they render is compared with their golden output, which
+// Then the example site and each golden test in [TestData] build again, as
+// [Repository.WriteGolden] builds them, and what they render is compared with
+// their golden output, which
 // [Repository.WriteGolden] writes. Where it differs, BuildCover fails with
 // a [GoldenError]. An example site with no [GoldenDir] has none to compare.
 //

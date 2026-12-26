@@ -7,7 +7,7 @@ require (
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261226014248-3354be4300f9
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f
 	github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261226192836-d031be29bcaa
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261226230350-32c88b39e83c
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261225195729-3c4f7b9d976b
 	github.com/MarkRosemaker/openapi v0.0.0-20261225200151-8625f2a93c67

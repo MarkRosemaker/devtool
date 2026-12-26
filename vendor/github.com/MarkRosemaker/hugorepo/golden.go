@@ -242,6 +242,11 @@ func (ws *workspace) testSite(dir string, a *txtar.Archive) error {
 // with the clock at [goldenClock], in UTC so a time prints the same on every
 // machine, every page whatever its dates, and no dates from git, which would
 // change with each commit.
+//
+// It builds twice, as a site's build does: the first, to memory, writes the
+// project's hugo_stats.json, which PurgeCSS reads as the second runs. So the
+// pages do not hang on the hugo_stats.json the repository committed, or on
+// what built in the copy before.
 func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, dest string) (map[string][]byte, error) {
 	dest = filepath.Join(ws.tmp, "golden", dest)
 
@@ -257,6 +262,10 @@ func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, des
 	}
 
 	// env, as a checkout runs a command with no variables of its own.
+	if _, err := r.run(ctx, "env", append(slices.Clone(args), "--renderToMemory")...); err != nil {
+		return nil, warnings(err)
+	}
+
 	if _, err := r.run(ctx, "env", args...); err != nil {
 		return nil, warnings(err)
 	}
