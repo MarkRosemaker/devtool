@@ -131,11 +131,11 @@ github.com/fatih/color
 ## explicit; go 1.23
 github.com/fsnotify/fsnotify
 github.com/fsnotify/fsnotify/internal
-# github.com/go-api-libs/api v0.0.0-20261225200142-94f1df7726b9
+# github.com/go-api-libs/api v0.0.0-20261226005346-f0e45007ef9b
 ## explicit; go 1.27
 github.com/go-api-libs/api
 github.com/go-api-libs/api/server
-# github.com/go-api-libs/freepublicapis v0.0.0-20261225230500-6f31e5bda023
+# github.com/go-api-libs/freepublicapis v0.0.0-20261226005642-1e836dc2d7f7
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 # github.com/go-api-libs/types v0.0.0-20261225195729-b828d112b072

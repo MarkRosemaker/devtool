@@ -13,7 +13,7 @@ require (
 	github.com/MarkRosemaker/openapi v0.0.0-20261225200151-8625f2a93c67
 	github.com/MarkRosemaker/ordmap v0.0.0-20261225195847-e4f9f0e8393b
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261225222643-8845014502dd
-	github.com/go-api-libs/freepublicapis v0.0.0-20261225230500-6f31e5bda023
+	github.com/go-api-libs/freepublicapis v0.0.0-20261226005642-1e836dc2d7f7
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
@@ -38,7 +38,7 @@ require (
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-api-libs/api v0.0.0-20261225200142-94f1df7726b9 // indirect
+	github.com/go-api-libs/api v0.0.0-20261226005346-f0e45007ef9b // indirect
 	github.com/go-api-libs/types v0.0.0-20261225195729-b828d112b072 // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1 // indirect
