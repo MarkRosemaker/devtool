@@ -121,15 +121,6 @@ minify setting as a module is: through an example site it does not have. Its
 build, and `config/production/minify.yaml`, belong at its root.
 
 
-## A pull request guard for Hugo sites with private modules
-
-A Hugo repository whose projects require a module of the owners' that they
-neither replace with a folder nor vendor gets no workflow, as a runner reads
-no private module (`runnerBuildsSite`). The faetools example sites that
-import private faetools modules are among them. Guarding them takes a
-workflow with a token that can read those modules, which is the owner's to
-grant, or vendoring them in `exampleSite/_vendor/`.
-
 ## Dart Sass and the Sass migrator on Windows
 
 devtool installs Dart Sass and the Sass migrator on Linux and macOS only.

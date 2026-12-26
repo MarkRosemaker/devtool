@@ -191,9 +191,9 @@ func TestHugoWorkflowGolden(t *testing.T) {
 }
 
 // A Hugo repository gets a workflow only where a runner, which reads no
-// private module, can build it: each of the owners' modules its projects
-// require is replaced with a folder of it or vendored, and loses the one it
-// had once that stops holding.
+// private module, can build it: each module its projects require that may be
+// private is replaced with a folder of it or vendored, and loses the one it
+// had once that stops holding. faetools' modules are public.
 func TestHugoWorkflowNeedsNoPrivateModule(t *testing.T) {
 	const site = "module github.com/faetools/module-x/exampleSite\n\ngo 1.26\n\n" +
 		"require github.com/faetools/module-x v0.0.0\n\nreplace github.com/faetools/module-x => ../\n"
@@ -206,13 +206,15 @@ func TestHugoWorkflowNeedsNoPrivateModule(t *testing.T) {
 		{name: "nothing required", want: true},
 		{name: "itself, from its folder", files: map[string]string{"exampleSite/go.mod": site}, want: true},
 		{name: "a public module", files: map[string]string{"exampleSite/go.mod": site + "require github.com/gohugoio/hugo-mod-jslibs-dist/popperjs/v2 v2.21100.20000\n"}, want: true},
-		{name: "an owner's module", files: map[string]string{"exampleSite/go.mod": site + "require github.com/faetools/module-social v1.0.0\n"}},
+		{name: "a faetools module", files: map[string]string{"exampleSite/go.mod": site + "require github.com/faetools/module-social v1.0.0\n"}, want: true},
+		{name: "a module that may be private", files: map[string]string{"exampleSite/go.mod": site + "require github.com/MarkRosemaker/hugo-x v1.0.0\n"}},
+		{name: "an API library", files: map[string]string{"exampleSite/go.mod": site + "require github.com/go-api-libs/hugo-x v1.0.0\n"}},
 		{name: "one the theme requires", files: map[string]string{"exampleSite/go.mod": site, "go.mod": mod + "require github.com/MarkRosemaker/hugo-icons v1.0.0\n"}},
 		{
-			name: "an owner's module, vendored",
+			name: "a module that may be private, vendored",
 			files: map[string]string{
-				"exampleSite/go.mod":              site + "require github.com/faetools/module-social v1.0.0\n",
-				"exampleSite/_vendor/modules.txt": "# github.com/faetools/module-social v1.0.0\n",
+				"exampleSite/go.mod":              site + "require github.com/MarkRosemaker/hugo-x v1.0.0\n",
+				"exampleSite/_vendor/modules.txt": "# github.com/MarkRosemaker/hugo-x v1.0.0\n",
 			},
 			want: true,
 		},
@@ -225,12 +227,12 @@ func TestHugoWorkflowNeedsNoPrivateModule(t *testing.T) {
 			},
 			want: true,
 		},
-		{name: "an npm package's go.mod", files: map[string]string{"node_modules/x/go.mod": "module x\n\nrequire github.com/faetools/private v1.0.0\n"}, want: true},
+		{name: "an npm package's go.mod", files: map[string]string{"node_modules/x/go.mod": "module x\n\nrequire github.com/MarkRosemaker/private v1.0.0\n"}, want: true},
 		{
 			name: "a vendored module's own go.mod",
 			files: map[string]string{
 				"exampleSite/_vendor/modules.txt":                              "# github.com/faetools/module-social v1.0.0\n",
-				"exampleSite/_vendor/github.com/faetools/module-social/go.mod": "module github.com/faetools/module-social\n\nrequire github.com/faetools/private v1.0.0\n",
+				"exampleSite/_vendor/github.com/faetools/module-social/go.mod": "module github.com/faetools/module-social\n\nrequire github.com/MarkRosemaker/private v1.0.0\n",
 			},
 			want: true,
 		},
@@ -253,7 +255,7 @@ func TestHugoWorkflowNeedsNoPrivateModule(t *testing.T) {
 
 			// One that no longer holds loses the workflow it had.
 			if tc.want {
-				writeFile(t, fs, "exampleSite/go.mod", site+"require github.com/faetools/late v1.0.0\n")
+				writeFile(t, fs, "exampleSite/go.mod", site+"require github.com/MarkRosemaker/late v1.0.0\n")
 
 				if err := generateWorkflow(fs, true); err != nil {
 					t.Fatal(err)
