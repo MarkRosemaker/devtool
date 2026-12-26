@@ -5,14 +5,23 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
+	"strings"
 
 	"github.com/spf13/afero"
 	"golang.org/x/mod/modfile"
 )
 
+// maxUpdates is how many times [Repository.UpdateDependencies] runs Hugo's
+// update before it gives up on the modules settling: each one past the first
+// moves only modules a newer version of another brought in, and no
+// repository's modules import each other that many levels down.
+const maxUpdates = 10
+
 // UpdateDependencies moves every module the repository and the Hugo projects
 // in it, such as its example site, depend on to its latest version, then
-// tidies each. A project that vendors its modules has them vendored again,
+// tidies each. A module that a newer version of another newly imports moves
+// to its latest too, not to the version that one requires. A project that vendors its modules has them vendored again,
 // from what its go.mod now requires, and one with a package-lock.json has its
 // npm packages moved to the latest its package.json allows, in the lock alone.
 //
@@ -34,15 +43,11 @@ func (r Repository) UpdateDependencies(ctx context.Context) error {
 		}
 	}
 
-	if _, err := r.hugo(ctx, "mod", "get", "-u", "./..."); err != nil {
+	if err := r.updateModules(ctx, mods, kept); err != nil {
 		return err
 	}
 
 	for _, name := range mods {
-		if err := restoreVersions(r, name, kept[name]); err != nil {
-			return err
-		}
-
 		dir := path.Dir(name)
 		if _, err := r.hugo(ctx, "mod", "tidy", "--source", dir); err != nil {
 			return err
@@ -68,6 +73,66 @@ func (r Repository) UpdateDependencies(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// updateModules runs hugo mod get -u ./... until it moves nothing, setting the
+// requires in kept back to their versions after each run.
+//
+// Hugo updates the modules active before it runs. A module that only a newer
+// version of another imports comes in at the version that one requires, and
+// only the next run moves it on. The run ignores _vendor/, as the vendor
+// does: Hugo would take a vendoring project's modules from there, as they
+// were before any update, and not see what a newer one imports.
+func (r Repository) updateModules(ctx context.Context, mods []string, kept map[string]map[string]string) error {
+	before, err := readFiles(r, mods)
+	if err != nil {
+		return err
+	}
+
+	var moved []string
+
+	for range maxUpdates {
+		// env, as a checkout runs a command with no variables of its own.
+		if _, err := r.run(ctx, "env", "HUGO_IGNOREVENDORPATHS=**", r.hugoBin(), "mod", "get", "-u", "./..."); err != nil {
+			return err
+		}
+
+		for _, name := range mods {
+			if err := restoreVersions(r, name, kept[name]); err != nil {
+				return err
+			}
+		}
+
+		after, err := readFiles(r, mods)
+		if err != nil {
+			return err
+		}
+
+		moved = slices.DeleteFunc(slices.Clone(mods), func(name string) bool { return after[name] == before[name] })
+		if len(moved) == 0 {
+			return nil
+		}
+
+		before = after
+	}
+
+	return fmt.Errorf("the modules still moved after %d updates, in %s", maxUpdates, strings.Join(moved, ", "))
+}
+
+// readFiles returns the content of each file in names, by its name.
+func readFiles(fsys afero.Fs, names []string) (map[string]string, error) {
+	files := make(map[string]string, len(names))
+
+	for _, name := range names {
+		data, err := afero.ReadFile(fsys, name)
+		if err != nil {
+			return nil, fmt.Errorf("reading %s: %w", name, err)
+		}
+
+		files[name] = string(data)
+	}
+
+	return files, nil
 }
 
 // goMods returns the go.mod of every Hugo project in the repository, as
