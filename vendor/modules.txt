@@ -22,7 +22,7 @@ github.com/MarkRosemaker/golangci-json
 # github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261226171707-86b4f5ceccd3
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261226172534-05c827b0fa78
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645
