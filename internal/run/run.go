@@ -10,6 +10,7 @@ package run
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
@@ -739,6 +740,11 @@ func (s *Service) loadConfig(ctx context.Context) (config.Config, error) {
 
 // commitConfig commits the coverage figures this run measured, so the next run
 // on any machine starts from them.
+//
+// A run takes hours, and the list can be changed meanwhile, so where the push
+// is refused because the branch moved, it merges what was pushed with this
+// run's commit and pushes again. Only where both changed the same lines does
+// it fail, leaving the clone as it was before the merge.
 func (s *Service) commitConfig(ctx context.Context) error {
 	repo, err := s.repos.open(ctx, s.cfg.Owner, s.cfg.Name)
 	if err != nil {
@@ -749,7 +755,20 @@ func (s *Service) commitConfig(ctx context.Context) error {
 		return fmt.Errorf("committing the config: %w", err)
 	}
 
-	if err := repo.Push(ctx); err != nil {
+	err = repo.Push(ctx)
+	if errors.Is(err, engine.ErrRemoteMoved) {
+		slog.InfoContext(ctx, "the list changed during the run, merging it", "repo", repo.String())
+
+		if _, pullErr := repo.ExecCommand(ctx, "git", "pull", "--no-rebase", "--no-edit"); pullErr != nil {
+			_, _ = repo.ExecCommand(ctx, "git", "merge", "--abort")
+
+			return fmt.Errorf("merging the config with what was pushed during the run: %w", pullErr)
+		}
+
+		err = repo.Push(ctx)
+	}
+
+	if err != nil {
 		return fmt.Errorf("pushing the config: %w", err)
 	}
 
