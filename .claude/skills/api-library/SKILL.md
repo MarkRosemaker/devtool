@@ -66,11 +66,19 @@ devtool new go-api-libs/NAME --freepublicapis=ID --request URL --request URL …
 cd go-api-libs/NAME && make generate
 ```
 
-- **A path with an ID in it**: `devtool new` drafts one path per URL, so
+`devtool new` writes the requests down; `make generate` sends them, and
+drafts `api/openapi.json` from the answers. What it would draft wrong, write
+there by hand before generating:
+
+- **A path with an ID in it**: `make generate` drafts one path per URL, so
   `/items/1` and `/items/unknown` are two paths, and openapi-codegen refuses
   the one whose only answer fails ("single response must be a successful
-  response"). Write the path as a template, `/items/{id}`, in
-  `api/openapi.json` before generating.
+  response"). Write the path as a template, `/items/{id}`.
+- **An ID or a code that looks like a number**: drafted as an integer, it
+  refuses the failing call's `abc`. Declare the parameter a string.
+
+What else to know of recording:
+
 - **No call that fails**: where no operation takes an input, as with files
   served as they are, there is none to record. An unknown path answers with
   the host's own page, which is not the API's error: leave it unrecorded,
@@ -79,12 +87,25 @@ cd go-api-libs/NAME && make generate
   with `make record`, as `docs/new-api-library.md` § 4 says, or leave it out
   of scope and say so. The catalog also counts endpoints that are no REST
   call, such as an MCP server: those are out of scope.
+- **A specification the API publishes**: record all the same, and read it as
+  documentation, for names, enums and what may be null. List in the pull
+  request what came from it and no recording shows. Operations it has
+  beyond the catalog's go on the library's `docs/roadmap.md`.
 
-NAME is the one `devtool candidates` prints in its START WITH column, unless
-the catalog's title names less than the API, such as one year's file of it.
-Then NAME is the publisher's, as the API's host says, and `"name"` in
-`devtool.json` titles the README in the catalog title's place. With
-`GITHUB_TOKEN` set, `devtool new` creates the repository on GitHub and
+NAME is a judgement, and has to make sense beside the API's domain:
+
+- the one `devtool candidates` prints in its START WITH column, made from the
+  catalog's title, where that names the whole API and fits the domain;
+- the publisher's, as the domain says, where the title names less than the
+  API, such as one year's file or one of a host's several tools: `planomy`,
+  not `2026-tax-figures`. `"name"` in `devtool.json` then titles the README
+  in the catalog title's place;
+- the subdomain's, where the domain above it is about something else:
+  `ai-visibility`, not `lastminutedealshq-ai-visibility`.
+
+Settle it before the repository exists: one is not renamed from a session.
+
+With `GITHUB_TOKEN` set, `devtool new` creates the repository on GitHub and
 pushes the layout. Without it, or where creating fails, stop: `blocked`,
 saying the repository could not be created. Never `gh repo create`. Once it
 exists, the session needs push access to it before the first push.
@@ -101,20 +122,26 @@ refuses that push: put the layout on the `feat/` branch, in the pull request.
 Work on a `feat/` branch. Then the review list of `docs/api-libraries.md`
 § 4, and `docs/new-api-library.md` § 5 and § 6, every item:
 
-- read every value the recording holds for anything personal;
+- read every value the recording holds for anything personal. Where it names
+  people beyond their public role, or an operation serves something the
+  owner may not want a library for, such as a market in resold accounts, say
+  so first in the report: whether to keep it is the owner's;
 - `devtool names` lists nothing, or only what is meant;
 - every inference enrich made checked against the recordings;
 - an `Error() string` method, written by hand beside the generated code, on
   the type of each error response declared, without which the client does
   not compile; and `x-pagination` where a list's pages are not found by
   themselves: both in openapi-codegen's README;
-- `README/usage.md` with an example per operation;
+- `README/usage.md` with an example per operation, and no `## Usage` heading,
+  which devtool writes above it;
 - `make ready` passing.
 
 Where the pipeline cannot do what the API needs, do not work around it in
 the library: stop, `blocked`, naming the tool (openapi-enrich,
 openapi-codegen, cassette, …), what it lacks, and the smallest recording
-that shows it. Fixing the tools is one session's at a time, not yours.
+that shows it. Fixing the tools is one session's at a time, not yours. To go
+on once a tool is fixed, run `go get tool && go mod tidy`: a library pins the
+`openapi-*` tools in its `go.mod`, which `make tools` leaves alone.
 
 Where another input records the same operation without meeting the gap, as
 a whole number where a decimal is mistyped, that is no workaround: record
@@ -127,8 +154,8 @@ avoids it.
 As `docs/new-api-library.md` § 7 says: Covers, Built, Evidence, Checks.
 Watch it until CI is green, fixing what fails. A library that vendors
 nothing is laid out without a workflow: say then that no check ran, and
-what `make ready` showed. Do not merge it, and do not publish the library:
-both are the owner's.
+what `make ready` showed. Do not merge it: that is the owner's, or the
+session's that started you. Publishing the library is the owner's alone.
 
 ## 6. Report
 
