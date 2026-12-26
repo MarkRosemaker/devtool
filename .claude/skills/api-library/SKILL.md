@@ -23,6 +23,12 @@ A catalog ID, from whoever started you. Given none, run
 `devtool candidates --limit 50` and take the first whose repository does not
 exist yet (`gh api repos/go-api-libs/NAME` answers 404).
 
+That check holds only where the token reads the whole organisation. A
+session whose GitHub access is scoped to the repositories attached to it is
+answered 403 for any other, there or not: say then that the check told
+nothing. A library started long ago may also carry another name than the
+one `devtool candidates` prints, which is made from the catalog's title.
+
 ## 1. Set up
 
 ```sh
@@ -31,7 +37,9 @@ go install github.com/MarkRosemaker/devtool@latest
 ```
 
 The session needs network to freepublicapis.com and to the API's own hosts.
-Where the network refuses one, stop: `blocked`, naming the host.
+Where the network refuses one, stop: `blocked`, naming the host. `make all`
+also needs vuln.go.dev, for govulncheck: without it, run `make ready` and say
+that govulncheck did not run.
 
 ## 2. Judge the API before building anything
 
@@ -55,8 +63,22 @@ from an empty working directory:
 
 ```sh
 devtool new go-api-libs/NAME --freepublicapis=ID --request URL --request URL …
-cd NAME && make generate
+cd go-api-libs/NAME && make generate
 ```
+
+- **A path with an ID in it**: `devtool new` drafts one path per URL, so
+  `/items/1` and `/items/unknown` are two paths, and openapi-codegen refuses
+  the one whose only answer fails ("single response must be a successful
+  response"). Write the path as a template, `/items/{id}`, in
+  `api/openapi.json` before generating.
+- **No call that fails**: where no operation takes an input, as with files
+  served as they are, there is none to record. An unknown path answers with
+  the host's own page, which is not the API's error: leave it unrecorded,
+  and say so in the pull request.
+- **A method `--request` cannot record**, which sends only GETs: record it
+  with `make record`, as `docs/new-api-library.md` § 4 says, or leave it out
+  of scope and say so. The catalog also counts endpoints that are no REST
+  call, such as an MCP server: those are out of scope.
 
 NAME is the one `devtool candidates` prints in its START WITH column, unless
 the catalog's title names less than the API, such as one year's file of it.
@@ -67,6 +89,13 @@ pushes the layout. Without it, or where creating fails, stop: `blocked`,
 saying the repository could not be created. Never `gh repo create`. Once it
 exists, the session needs push access to it before the first push.
 
+A session whose GitHub access is scoped to attached repositories cannot
+create one this way. Judge the API and choose NAME first, then ask whoever
+started you for `go-api-libs/NAME`, empty and private, and attach it. Run
+`devtool new` with `GITHUB_TOKEN` unset, which lays it out with `origin` set,
+and push `main` yourself. Where the repository holds commits already, `main`
+refuses that push: put the layout on the `feat/` branch, in the pull request.
+
 ## 4. Review it
 
 Work on a `feat/` branch. Then the review list of `docs/api-libraries.md`
@@ -75,6 +104,10 @@ Work on a `feat/` branch. Then the review list of `docs/api-libraries.md`
 - read every value the recording holds for anything personal;
 - `devtool names` lists nothing, or only what is meant;
 - every inference enrich made checked against the recordings;
+- an `Error() string` method, written by hand beside the generated code, on
+  the type of each error response declared, without which the client does
+  not compile; and `x-pagination` where a list's pages are not found by
+  themselves: both in openapi-codegen's README;
 - `README/usage.md` with an example per operation;
 - `make ready` passing.
 
@@ -83,15 +116,24 @@ the library: stop, `blocked`, naming the tool (openapi-enrich,
 openapi-codegen, cassette, …), what it lacks, and the smallest recording
 that shows it. Fixing the tools is one session's at a time, not yours.
 
+Where another input records the same operation without meeting the gap, as
+a whole number where a decimal is mistyped, that is no workaround: record
+that one, open the pull request, and name the gap and its smallest recording
+there and in the library's `docs/roadmap.md`. Block only where no input
+avoids it.
+
 ## 5. Open the pull request
 
 As `docs/new-api-library.md` § 7 says: Covers, Built, Evidence, Checks.
-Watch it until CI is green, fixing what fails. Do not merge it, and do not
-publish the library: both are the owner's.
+Watch it until CI is green, fixing what fails. A library that vendors
+nothing is laid out without a workflow: say then that no check ran, and
+what `make ready` showed. Do not merge it, and do not publish the library:
+both are the owner's.
 
 ## 6. Report
 
-End by saying, first, which it is:
+End by saying, first, which it is, to whoever started you; another session
+is sent it as a message:
 
 - **opened**: the pull request's link, and what the owner has to do: review,
   merge, a recording only they can make;
