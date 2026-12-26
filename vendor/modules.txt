@@ -13,16 +13,16 @@ github.com/MarkRosemaker/devtool-engine/selfupdate
 # github.com/MarkRosemaker/errpath v0.0.0-20261225195727-1976e46591ac
 ## explicit; go 1.26
 github.com/MarkRosemaker/errpath
-# github.com/MarkRosemaker/ghrepo v0.0.0-20261225195733-b9bdd60e9e5c
+# github.com/MarkRosemaker/ghrepo v0.0.0-20261226014248-3354be4300f9
 ## explicit; go 1.26.0
 github.com/MarkRosemaker/ghrepo
 # github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/golangci-json
-# github.com/MarkRosemaker/gorepo v0.0.0-20261225200029-1d489d510ed5
+# github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261225230248-6a13d00ec4eb
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261226015523-4ebc1b8bc060
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645

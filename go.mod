@@ -4,10 +4,10 @@ go 1.27.0
 
 require (
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261225195728-05e439f67ab5
-	github.com/MarkRosemaker/ghrepo v0.0.0-20261225195733-b9bdd60e9e5c
+	github.com/MarkRosemaker/ghrepo v0.0.0-20261226014248-3354be4300f9
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f
-	github.com/MarkRosemaker/gorepo v0.0.0-20261225200029-1d489d510ed5
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261225230248-6a13d00ec4eb
+	github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261226015523-4ebc1b8bc060
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261225195729-3c4f7b9d976b
 	github.com/MarkRosemaker/openapi v0.0.0-20261225200151-8625f2a93c67

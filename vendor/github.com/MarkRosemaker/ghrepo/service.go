@@ -176,7 +176,9 @@ func (s *Service) NewRepository(ctx context.Context, owner, name string, opts ..
 	}
 
 	getErr := fmt.Errorf("getting GitHub repository: %w", err)
-	if !cfg.createOnGitHub || rsp == nil || rsp.StatusCode != http.StatusNotFound {
+	// A proxy scoped to some repositories forbids the lookup of any other, there or not: creating settles which.
+	if !cfg.createOnGitHub || rsp == nil ||
+		rsp.StatusCode != http.StatusNotFound && rsp.StatusCode != http.StatusForbidden {
 		return nil, getErr
 	}
 
