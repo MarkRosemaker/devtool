@@ -62,7 +62,8 @@ func HugoGolden(ctx context.Context, dir string, tools maintain.ToolOps) error {
 }
 
 // HugoDeps moves the modules of the Hugo repository at dir to their latest
-// versions, with the Hugo its definition pins, as a maintained run does.
+// versions, and a font module's Google font with them, with the Hugo its
+// definition pins, as a maintained run does.
 func HugoDeps(ctx context.Context, dir string, tools maintain.ToolOps) error {
 	r, hugo, err := openHugo(ctx, dir)
 	if err != nil {
@@ -73,7 +74,7 @@ func HugoDeps(ctx context.Context, dir string, tools maintain.ToolOps) error {
 		return err
 	}
 
-	return hugo.UpdateDependencies(ctx)
+	return maintain.UpdateHugoDependencies(ctx, r.fs, hugo)
 }
 
 // HugoFix rewrites what Hugo deprecated in the templates and the YAML

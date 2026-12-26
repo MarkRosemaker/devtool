@@ -241,7 +241,9 @@ devtool:
             and each project in it, "hugo mod vendor" where one vendors, and "npm
             update --package-lock-only" where one has a package-lock.json. A
             require replaced with a local folder, such as the example site's on the
-            repository itself, keeps its version.
+            repository itself, keeps its version. A font module whose devtool.json
+            names a googleFont then gets that family's latest files from Google
+            Fonts, a WOFF2 file per subset, and the stylesheet declaring them.
     self-update:
       short: Update this binary
       flags:

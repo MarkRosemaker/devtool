@@ -17,6 +17,7 @@ any checkout that can run a command, as [`gorepo`](https://github.com/MarkRosema
 
 - **What it is:** whether a repository is a Hugo module or theme, and which modules it depends on, by its `go.mod` and by its configuration.
 - **Dependencies:** move every module to its latest version, tidy, vendor where the project does, and update the npm locks.
+- **Google fonts:** keep a font module serving the latest files of a family on Google Fonts: a WOFF2 file per subset of each variant, one for all the weights of a variable font, and the stylesheet declaring them.
 - **Fixes:** rewrite what Hugo has deprecated in the templates and the configuration, as `go fix` does for Go, and what Dart Sass has deprecated in the stylesheets.
 - **Templates:** format them, making sure each still renders what it did, and vet and lint them, with the modules Hugo resolves, by [`tmplkit`](https://github.com/MarkRosemaker/tmplkit).
 - **A build as a test:** build the example site strictly, so that the first warning fails it, and return the share of the repository's templates it used as the coverage.

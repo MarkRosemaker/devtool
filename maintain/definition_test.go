@@ -27,6 +27,14 @@ func TestLoadDefinitionRefusesTypos(t *testing.T) {
 			`tool "golangci-lint" is pinned to "latest", which is no version`,
 		},
 		{"a review time", `{"reviewed": "2026-12-22"}`, `reviewed`},
+		{
+			"a Google font on a library", `{"kind": "library", "googleFont": "Arimo"}`,
+			`a googleFont on a library, which is no Hugo module`,
+		},
+		{
+			"a Google font on no kind", `{"googleFont": "Arimo"}`,
+			`a googleFont on a repository of no kind yet, which is no Hugo module`,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fs := afero.NewMemMapFs()
@@ -48,6 +56,20 @@ func TestLoadDefinitionRefusesTypos(t *testing.T) {
 
 	if _, ok, err := LoadDefinition(fs); err != nil || !ok {
 		t.Errorf("a definition with nothing wrong: ok %v, err %v", ok, err)
+	}
+
+	writeFile(t, fs, DefinitionPath, `{"kind": "hugo", "googleFont": "PT Sans"}`)
+
+	if def, _, err := LoadDefinition(fs); err != nil || def.GoogleFont != "PT Sans" {
+		t.Errorf("a font module's definition: %+v, err %v", def, err)
+	}
+}
+
+// TestDefinitionEqualComparesTheGoogleFont: a run that changes only the font
+// writes the file.
+func TestDefinitionEqualComparesTheGoogleFont(t *testing.T) {
+	if (Definition{Kind: KindHugo}).equal(Definition{Kind: KindHugo, GoogleFont: "Arimo"}) {
+		t.Error("definitions apart only in their Google font are equal")
 	}
 }
 

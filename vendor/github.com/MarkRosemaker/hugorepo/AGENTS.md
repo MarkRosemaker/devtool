@@ -257,3 +257,9 @@ one thing that matters most now.
 
 It is a nudge, not an analysis. Do not rethink it each time: the same
 suggestion again is fine, and wanted, until the owner answers it.
+
+## Particular to this repository
+
+Open one when the work touches it.
+
+- [Google Fonts](AGENTS/google-fonts.md)

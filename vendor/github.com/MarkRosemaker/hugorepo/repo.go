@@ -31,6 +31,8 @@ type Repository struct {
 
 	// Hugo is the hugo binary to run. The one on PATH runs where it is empty.
 	Hugo string
+
+	fonts fontsAPI
 }
 
 // hugo runs Hugo in the repository's root.

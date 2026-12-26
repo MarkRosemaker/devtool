@@ -988,7 +988,10 @@ What differs from Go:
   `vet templates`, then `write golden output`.
   `update dependencies` is hugorepo's `hugo mod get -u ./...`, then `hugo mod
   tidy`, `hugo mod vendor` where a project vendors, and `npm update
-  --package-lock-only` where one has a lock. `migrate sass` is hugorepo's
+  --package-lock-only` where one has a lock. In a font module whose
+  `devtool.json` names a `googleFont`, it is then hugorepo's
+  `UpdateGoogleFont`, which brings the module's WOFF2 files and its
+  stylesheet to that family's latest on Google Fonts. `migrate sass` is hugorepo's
   `MigrateSass`, the Sass migrator's `division` and `if-function` over the
   repository's own stylesheets. `format templates` is hugorepo's `Format`,
   after the rewrites so that it formats what they wrote. A template it cannot
