@@ -367,10 +367,29 @@ func TestAnEncryptedDatabaseIsOpenedWithAKey(t *testing.T) {
 		`"?vfs=adiantum&textkey="+url.QueryEscape(key)+"&"+options`,
 		`_ "github.com/ncruces/go-sqlite3/vfs/adiantum"`,
 		"\t\"net/url\"\n",
+		// Each connection derives the key as it opens: a pool kept open derives it once a connection.
+		"const poolSize = 8",
+		"db.SetMaxIdleConns(poolSize)",
+		"db.SetConnMaxIdleTime(0)",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("open.go lacks %q:\n%s", want, got)
 		}
+	}
+}
+
+// TestAPlainDatabaseKeepsTheDefaultPool: one not encrypted derives no key as a connection opens, so it keeps
+// database/sql's pool as it is.
+func TestAPlainDatabaseKeepsTheDefaultPool(t *testing.T) {
+	repo := databaseRepo(t)
+	writeFile(t, repo.Fs(), DefinitionPath, `{"resources": {"databases": [{"name": "user"}]}}`+"\n")
+
+	if err := runDatabases(t, repo); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readFile(t, repo.Fs(), "databases/user/open.go"); strings.Contains(got, "poolSize") {
+		t.Errorf("open.go sizes the pool:\n%s", got)
 	}
 }
 
