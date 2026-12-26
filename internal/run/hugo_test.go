@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -248,6 +249,48 @@ func TestVetFailsOnAProblem(t *testing.T) {
 		t.Errorf("%s installed no Hugo", vet.Name)
 	}
 }
+
+// TestTheDependencyUpdateUpdatesTheGoogleFont: in a font module, update
+// dependencies also brings the font its definition names to that family's
+// latest on Google Fonts.
+func TestTheDependencyUpdateUpdatesTheGoogleFont(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "hugo"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	googleKnowsNoFont(t)
+
+	src := newFakeSource(t)
+	files := hugoModule("font-x")
+	files[maintain.DefinitionPath] = `{"kind": "hugo", "googleFont": "Testa"}`
+	src.add("alice", "font-x", files)
+
+	deps := taskNamed(t, opened(t, src, "font-x").sequence("v1.0.0", config.Clean{})(&engine.Runner{}, nil, engine.Spec{}), "update dependencies")
+
+	err := deps.Run(t.Context())
+	if want := `no family on Google Fonts is named "Testa"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("%s = %v, want it to say %q", deps.Name, err, want)
+	}
+}
+
+// googleKnowsNoFont answers every request this process makes over HTTP as
+// Google Fonts answers one for a family it has not: 400 Bad Request.
+func googleKnowsNoFont(t *testing.T) {
+	t.Helper()
+
+	before := http.DefaultTransport
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusBadRequest, Body: http.NoBody, Request: r}, nil
+	})
+
+	t.Cleanup(func() { http.DefaultTransport = before })
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // TestHugoFixRewritesTheRepository: the first task of a Hugo repository's
 // sequence rewrites what Hugo deprecated in the clone it runs in.

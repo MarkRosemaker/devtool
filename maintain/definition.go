@@ -77,6 +77,11 @@ type Definition struct {
 	// APILib is what an API library's generate.go is written from.
 	APILib APILib `json:"apilib,omitzero"`
 
+	// GoogleFont is the family on Google Fonts a Hugo font module serves,
+	// named as Google names it, such as "PT Sans": its dependency update keeps
+	// the module's font files and stylesheet at the family's latest.
+	GoogleFont string `json:"googleFont,omitempty"`
+
 	// untyped is set where the file had a database without its type, which
 	// is then written down.
 	untyped bool
@@ -176,7 +181,8 @@ func (d Definition) equal(o Definition) bool {
 		slices.Equal(d.Resources.Databases, o.Resources.Databases) &&
 		slices.Equal(d.Resources.Stores, o.Resources.Stores) &&
 		(d.Webapp == o.Webapp || d.Webapp != nil && o.Webapp != nil && *d.Webapp == *o.Webapp) &&
-		d.APILib.equal(o.APILib)
+		d.APILib.equal(o.APILib) &&
+		d.GoogleFont == o.GoogleFont
 }
 
 // LoadDefinition reads the repository's definition.
@@ -206,6 +212,11 @@ func LoadDefinition(fs afero.Fs) (Definition, bool, error) {
 	if def.Kind != "" && !slices.Contains(kinds, def.Kind) {
 		return Definition{}, false, fmt.Errorf("%s: unknown kind %q, want one of %s",
 			DefinitionPath, def.Kind, kindList())
+	}
+
+	if def.GoogleFont != "" && def.Kind != KindHugo {
+		return Definition{}, false, fmt.Errorf("%s: a googleFont on a %s, which is no Hugo module",
+			DefinitionPath, cmp.Or(string(def.Kind), "repository of no kind yet"))
 	}
 
 	if !def.APILib.isZero() && def.Kind != KindAPILib {

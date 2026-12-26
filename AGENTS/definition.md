@@ -35,6 +35,11 @@ copy installed.
 written as `{}` still counts as there, and is refused for want of a port
 rather than ignored.
 
+`googleFont` names the family on Google Fonts that a Hugo font module serves,
+as Google names it: the API tells "PT Sans" from "Pt Sans", so the
+repository's name cannot give it. It is refused on any kind but `hugo`, so a
+font module records its kind beside it.
+
 `apilib` is an API library's say in its `generate.go`: `"debug": true` adds
 `-debug`, which `devtool new` sets and the owner deletes once the library is
 stable; `"agent"` adds `-agent`; `"generate"` lists further commands; and

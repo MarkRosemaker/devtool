@@ -63,7 +63,7 @@ var (
 	hugoDepsCmd = &cobra.Command{
 		Use:           "deps",
 		Short:         "Move every module to its latest version",
-		Long:          "deps runs \"hugo mod get -u ./...\", then \"hugo mod tidy\" in the repository\nand each project in it, \"hugo mod vendor\" where one vendors, and \"npm\nupdate --package-lock-only\" where one has a package-lock.json. A\nrequire replaced with a local folder, such as the example site's on the\nrepository itself, keeps its version.",
+		Long:          "deps runs \"hugo mod get -u ./...\", then \"hugo mod tidy\" in the repository\nand each project in it, \"hugo mod vendor\" where one vendors, and \"npm\nupdate --package-lock-only\" where one has a package-lock.json. A\nrequire replaced with a local folder, such as the example site's on the\nrepository itself, keeps its version. A font module whose devtool.json\nnames a googleFont then gets that family's latest files from Google\nFonts, a WOFF2 file per subset, and the stylesheet declaring them.",
 		RunE:          runHugoDepsCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,

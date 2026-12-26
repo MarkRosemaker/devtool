@@ -117,7 +117,9 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 	}
 
 	return append(tasks,
-		engine.Task{Name: "update dependencies", Short: "deps", Run: hugo.UpdateDependencies, Repair: true},
+		engine.Task{Name: "update dependencies", Short: "deps", Run: func(ctx context.Context) error {
+			return maintain.UpdateHugoDependencies(ctx, repo.Fs(), hugo)
+		}, Repair: true},
 		engine.Task{Name: "lint templates", Short: "lint", Run: withHugo(maintain.LintHugo), Pure: true},
 		engine.Task{Name: "vet templates", Short: "vet", Run: withHugo(maintain.VetHugo), Pure: true},
 		goldenTask(repo, hugo),

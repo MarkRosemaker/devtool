@@ -3,6 +3,7 @@ package local
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -150,6 +151,38 @@ func TestHugoDeps(t *testing.T) {
 		t.Errorf("hugo ran %q, %v; want hugo mod get -u ./... first", b, err)
 	}
 }
+
+// TestHugoDepsUpdatesTheGoogleFont: in a font module, make deps also brings
+// the font its definition names to that family's latest on Google Fonts.
+func TestHugoDepsUpdatesTheGoogleFont(t *testing.T) {
+	hugoOnPath(t)
+	googleKnowsNoFont(t)
+
+	dir := hugoDir(t, true)
+	write(t, dir, maintain.DefinitionPath, `{"kind": "hugo", "googleFont": "Testa"}`)
+
+	err := HugoDeps(t.Context(), dir, &fakeHugo{installed: "v0.172.0"})
+	if want := `no family on Google Fonts is named "Testa"`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("err = %v, want it to say %q", err, want)
+	}
+}
+
+// googleKnowsNoFont answers every request this process makes over HTTP as
+// Google Fonts answers one for a family it has not: 400 Bad Request.
+func googleKnowsNoFont(t *testing.T) {
+	t.Helper()
+
+	before := http.DefaultTransport
+	http.DefaultTransport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusBadRequest, Body: http.NoBody, Request: r}, nil
+	})
+
+	t.Cleanup(func() { http.DefaultTransport = before })
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // TestHugoCommandsRefuseAGoRepository: they would run Hugo on Go code.
 func TestHugoCommandsRefuseAGoRepository(t *testing.T) {

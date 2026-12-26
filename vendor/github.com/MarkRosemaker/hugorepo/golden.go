@@ -431,13 +431,7 @@ func writeGoldenDir(fsys afero.Fs, pages map[string][]byte) error {
 	}
 
 	for p, data := range pages {
-		name := path.Join(GoldenDir, p)
-
-		if err := fsys.MkdirAll(path.Dir(name), 0o755); err != nil {
-			return err
-		}
-
-		if err := afero.WriteFile(fsys, name, data, 0o644); err != nil {
+		if err := writeFile(fsys, path.Join(GoldenDir, p), data); err != nil {
 			return err
 		}
 	}
