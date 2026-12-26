@@ -39,7 +39,7 @@ var (
 //
 // Only where a runner can build it: a runner reads no private module, so Go
 // code has to vendor its dependencies, and a Hugo repository has to vendor
-// its owners' modules or need none (see [runnerBuildsSite]). A workflow
+// any module that may be private or need none (see [runnerBuildsSite]). A workflow
 // somebody wrote is left alone.
 func WorkflowTask(repo engine.Repo, kind Kind) engine.Task {
 	return engine.Task{
@@ -149,15 +149,17 @@ func renderHugoWorkflow() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// ownModules are where the owners' modules are, any of which may be private.
-var ownModules = []string{"github.com/MarkRosemaker/", "github.com/faetools/", "github.com/go-api-libs/"}
+// privateModules are where the owners' modules are that may be private. A
+// module of theirs is not known to be public without asking GitHub, so one
+// there is taken for private. faetools' Hugo modules are all public, so a
+// runner fetches them as it does anyone's.
+var privateModules = []string{"github.com/MarkRosemaker/", "github.com/go-api-libs/"}
 
 // runnerBuildsSite reports whether a runner, which reads no private module,
-// can build every Hugo project in the repository: each module of the owners'
-// that a project's go.mod requires is replaced with a folder of the
-// repository, or vendored in a _vendor/ of it. Any other module is fetched,
-// as public. A module of the owners' is not known to be public without
-// asking GitHub, so it is taken for private.
+// can build every Hugo project in the repository: each module that a
+// project's go.mod requires and that may be private (see [privateModules]) is
+// replaced with a folder of the repository, or vendored in a _vendor/ of it.
+// Any other module is fetched, as public.
 func runnerBuildsSite(fsys afero.Fs) (bool, error) {
 	var (
 		requires []string
@@ -188,8 +190,8 @@ func runnerBuildsSite(fsys afero.Fs) (bool, error) {
 	}
 
 	for _, mod := range requires {
-		own := slices.ContainsFunc(ownModules, func(p string) bool { return strings.HasPrefix(mod, p) })
-		if own && !vendored[mod] {
+		private := slices.ContainsFunc(privateModules, func(p string) bool { return strings.HasPrefix(mod, p) })
+		if private && !vendored[mod] {
 			return false, nil
 		}
 	}

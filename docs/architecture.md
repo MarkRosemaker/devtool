@@ -189,8 +189,10 @@ asks for. `--jsonl` is an alias for `--json`, and a caller can use either.
 `maintain` holds them, one per file devtool owns, and `UpdateTask` runs them
 all as a single `engine.Task` named `devtool update` — `devtool.json` first,
 then licence, README, the roadmap's links, Makefile, `.gitignore`, a web
-app's `main.go`, the test workflow (only where the repository vendors, since a
-runner reads no private module), `AGENTS.md` (removing any `CLAUDE.md` link to it; its
+app's `main.go`, the test workflow (only where a runner can build the repository: it
+reads no private module, so Go code vendors, and a Hugo repository vendors
+any module of `MarkRosemaker`'s or `go-api-libs`' it requires; faetools'
+modules are public), `AGENTS.md` (removing any `CLAUDE.md` link to it; its
 branch is `main`, or `master` where the clone's remote has that and no
 `main`), the lint config, and the files that go with any
 declared databases and stores last. That one task is the whole of a local rebuild and
