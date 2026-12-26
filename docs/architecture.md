@@ -442,6 +442,14 @@ connection in the pool opens the file with it. A `PRAGMA textkey` would key
 only the connection that ran it, and a file keyed that way opens the same
 with the key in the URI.
 
+Each connection derives the key from the text with Argon2id, 64 MiB and 3
+passes, as it opens: tens of milliseconds idle, over a second on a busy
+machine. `database/sql` keeps 2 connections idle by default and closes the
+rest, so three queries at once paid that again and again; in lso, the
+smallest queries were logged as taking up to 1.4 seconds. So an encrypted
+database's pool is fixed at 8 connections, all kept open for good: each
+derives the key once. One not encrypted keeps `database/sql`'s pool.
+
 ### Postgres
 
 A database declared `"type": "postgres"` lives on a server, reached at a

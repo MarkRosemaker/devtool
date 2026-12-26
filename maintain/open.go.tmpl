@@ -19,6 +19,13 @@ import (
 	_ "{{.}}"{{end}}
 )
 
+{{- if .Encrypted }}
+
+// poolSize is how many connections are kept open to the database: readers in WAL mode do not wait for each other,
+// and writers take turns.
+const poolSize = 8
+{{- end }}
+
 // options configure every connection:
 //
 //   - foreign_keys: SQLite ignores the references in a schema unless told not to.
@@ -83,6 +90,16 @@ func Open(ctx context.Context, path{{ if .Encrypted }}, key{{ end }} string) (*D
 	if err != nil {
 		return nil, fmt.Errorf("opening %s: %w", path, err)
 	}
+{{- if .Encrypted }}
+
+	// Each connection derives the key from the text with Argon2id, 64 MiB and 3 passes, as it opens: tens to hundreds
+	// of milliseconds. database/sql keeps 2 idle by default and closes the rest, so three queries at once paid it again
+	// and again; a fixed pool, kept open, pays it once a connection.
+	db.SetMaxOpenConns(poolSize)
+	db.SetMaxIdleConns(poolSize)
+	db.SetConnMaxIdleTime(0)
+	db.SetConnMaxLifetime(0)
+{{- end }}
 
 	if err := Migrate(ctx, db); err != nil {
 		return nil, errors.Join(fmt.Errorf("migrating %s: %w", path, err), db.Close())
