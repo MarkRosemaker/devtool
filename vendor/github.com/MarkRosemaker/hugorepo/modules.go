@@ -49,15 +49,16 @@ func (r Repository) UpdateDependencies(ctx context.Context) error {
 
 	for _, name := range mods {
 		dir := path.Dir(name)
-		if _, err := r.hugo(ctx, "mod", "tidy", "--source", dir); err != nil {
+		// Hugo resolves a module from _vendor/ where it is there, as it was before
+		// the update: its templates may no longer parse, and it is not what go.mod
+		// now requires. So tidying and vendoring both ignore it.
+		if _, err := r.hugo(ctx, "mod", "tidy", "--source", dir, "--ignoreVendorPaths", "**"); err != nil {
 			return err
 		}
 
 		if ok, err := afero.DirExists(r, path.Join(dir, "_vendor")); err != nil {
 			return err
 		} else if ok {
-			// Hugo resolves a module from _vendor/ where it is there, so only with
-			// it ignored does the vendor take what go.mod now requires.
 			if _, err := r.hugo(ctx, "mod", "vendor", "--source", dir, "--ignoreVendorPaths", "**"); err != nil {
 				return err
 			}

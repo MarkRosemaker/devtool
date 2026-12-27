@@ -32,6 +32,7 @@ var deprecations = []deprecation{
 	{on: "Language", field: "LanguageName", with: "Label"},
 	{on: "Site", field: "Author", with: "Params.author"},
 	{on: "Site", field: "Data", with: "hugo.Data", global: true},
+	{on: "Site", field: "IsServer", with: "hugo.IsServer", global: true},
 	{on: "Site", field: "Sites", with: "hugo.Sites", global: true},
 	{on: "Page", field: "Sites", with: "hugo.Sites", global: true},
 }
