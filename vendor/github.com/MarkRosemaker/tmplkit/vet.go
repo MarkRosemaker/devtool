@@ -67,8 +67,10 @@ func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Lin
 // as "returns template.HTML". A render hook's contract declares only the dot
 // Hugo gives it, as ". hooks.LinkContext" for _markup/render-link.html. A
 // shortcode's declares the parameters a call gives it by name, as "theme
-// string", or by position too, as "0 id string", and what a call takes
-// between its tags, as "inner template.HTML".
+// string", or by position too, as "0 id string", any other parameter by
+// name, as "... string" for a shortcode that writes whatever attributes a
+// call gives it, and what a call takes between its tags, as "inner
+// template.HTML".
 //
 // imports are the modules mod imports, directly or not. A template that does
 // not parse is an error.

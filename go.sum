@@ -12,8 +12,8 @@ github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f h1:D6c
 github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f/go.mod h1:k4CkgpHVku6WBneDbN/+kNzsOC4c+byl91YCcmwfR2g=
 github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd h1:Dp7xwEKahVLyzmX+6TKi3WUQNP1oCZMMeShzmsJFqO0=
 github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd/go.mod h1:rMAVj1Yc53TPEp8cWKdBmkFaC1C5LAv7K87rD/Utci0=
-github.com/MarkRosemaker/hugorepo v0.0.0-20261227005613-2f6ee6bd0fe7 h1:N/RDz1RL0okbF29q3jppitIM3UcuYRAuR3fD/Qju1ZY=
-github.com/MarkRosemaker/hugorepo v0.0.0-20261227005613-2f6ee6bd0fe7/go.mod h1:NOcvZvVHM15NNp96jhNyhyrtDim9gHFx/kpyvbhzOjA=
+github.com/MarkRosemaker/hugorepo v0.0.0-20261227050355-63d8797f8e00 h1:louKnnfrw9SdDKLbiAuhV9HkIU6AmJ2PnvsaTf8Krwg=
+github.com/MarkRosemaker/hugorepo v0.0.0-20261227050355-63d8797f8e00/go.mod h1:bbAZVru8Nrb8QDRUdW5D6WSelkTPsGgYVPAR0hr8EcE=
 github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645 h1:c6v6shHSwi7t/TTMhd9vfhCpyCFJuqWbOFXybI6vZlk=
 github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645/go.mod h1:eUwIjjooIESK1Ymw4bbMdSDF6feAblyZjxyoo5o/W6U=
 github.com/MarkRosemaker/jsonutil v0.0.0-20261225195729-3c4f7b9d976b h1:q2wIqhx2gzlkVLljKZc2pjkmb2gmEVHsj0ykd2TSUtc=
@@ -22,8 +22,8 @@ github.com/MarkRosemaker/openapi v0.0.0-20261225200151-8625f2a93c67 h1:Az0dnM0OW
 github.com/MarkRosemaker/openapi v0.0.0-20261225200151-8625f2a93c67/go.mod h1:eW8fJIUfTyAgw3hjK4Vvt4cYv+j6+CqPAoVFJfpug0U=
 github.com/MarkRosemaker/ordmap v0.0.0-20261225195847-e4f9f0e8393b h1:oEacXuwNf4N3tx9cAt/JeuFPtCLK+klOYZbkGWQp8LY=
 github.com/MarkRosemaker/ordmap v0.0.0-20261225195847-e4f9f0e8393b/go.mod h1:E/LorlVbTiKoRYP6aoucF7g55dXZ82lDq0a9mavxNrg=
-github.com/MarkRosemaker/tmplkit v0.0.0-20261225222643-8845014502dd h1:h4DMXEb2ILJSAr2O4hZVCm2gLMd6J7Pod1wUDIcW3No=
-github.com/MarkRosemaker/tmplkit v0.0.0-20261225222643-8845014502dd/go.mod h1:R1btyvxcDZAA8a2tpCA8WWzJvoxH6JkNdtkvbYMbBe8=
+github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51 h1:WgxK3z6OMv3Y4VbsMJo2i/3trlaL+bRJynDBoNvirYY=
+github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51/go.mod h1:R1btyvxcDZAA8a2tpCA8WWzJvoxH6JkNdtkvbYMbBe8=
 github.com/MarkRosemaker/yaml v0.0.0-20261225195930-8cb7071901cd h1:iAAGMKdy32MaN7Wkd6/7/NlrlgVQ2czdTArlDdK9qk4=
 github.com/MarkRosemaker/yaml v0.0.0-20261225195930-8cb7071901cd/go.mod h1:8OJ86aJILZDB5MmgWZiZE6ILvxzP87z3TB01zgWiXbU=
 github.com/MarkRosemaker/yaml2json v0.0.0-20261225195729-e1e0a76e1449 h1:aBLQ+dEA90avCwTu9zX+6/k2X09jHMQSbP+qBwCaFdw=

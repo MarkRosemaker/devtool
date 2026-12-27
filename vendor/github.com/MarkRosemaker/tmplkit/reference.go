@@ -48,6 +48,9 @@ type Template struct {
 	// Returns is the type the template returns, where it returns.
 	Returns string
 
+	// Rest is the type of any other parameter a shortcode takes by name, where it takes any.
+	Rest string
+
 	// Inner is the type of what a shortcode takes between its tags, where it takes anything.
 	Inner         string
 	InnerOptional bool
@@ -88,7 +91,7 @@ func Doc(mod Module) (Reference, error) {
 
 			t.Contract, t.Doc = true, strings.Join(paragraphs, "\n\n")
 			t.Dot, t.DotOptional, t.Params, t.Returns = c.dot, c.dotOptional, c.params, c.returns
-			t.Inner, t.InnerOptional = c.inner, c.innerOptional
+			t.Inner, t.InnerOptional, t.Rest = c.inner, c.innerOptional, c.rest
 		}
 
 		ref.Templates = append(ref.Templates, t)
@@ -229,8 +232,12 @@ func declares(t *Template) string {
 		fmt.Fprintf(&b, "\nTakes `%s` as its dot.\n", t.Dot)
 	case len(t.Params) > 0:
 		b.WriteString(params(t.Params))
-	case t.Inner == "":
+	case t.Inner == "" && t.Rest == "":
 		b.WriteString("\nTakes nothing.\n")
+	}
+
+	if t.Rest != "" {
+		fmt.Fprintf(&b, "\nTakes any other parameter by name, as `%s`.\n", t.Rest)
 	}
 
 	switch {

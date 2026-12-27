@@ -103,6 +103,9 @@ type contract struct {
 	innerOptional bool
 	innerLine     int
 
+	// rest is the type of any parameter a shortcode takes by a name the contract does not declare, where it takes any.
+	rest string
+
 	// lines are where the contract declares each parameter.
 	lines map[string]int
 }
@@ -210,6 +213,14 @@ func readContract(s subject, root *parse.ListNode, src []byte) (*contract, []con
 			bad("only a shortcode takes a parameter by position")
 		case shortcode && (name == "." || name == "returns"):
 			bad("a shortcode takes parameters and what is between its tags, and returns nothing: its contract declares no %s", name)
+		case name == rest && !shortcode:
+			bad("only a shortcode takes parameters by any other name")
+		case name == rest && (pos >= 0 || optional):
+			bad("%s is any other parameter by name: it has no position, and none is needed", rest)
+		case name == rest && !shortcodeTypes[typ]:
+			bad("a shortcode is given strings, numbers and bools: %s is %s, not string, bool, int, float64 or any", name, typ)
+		case name == rest:
+			c.rest = typ
 		case shortcode && name == "inner" && pos >= 0:
 			bad("inner is what is between the shortcode's tags, which it takes by no position")
 		case shortcode && name == "inner":
@@ -283,6 +294,10 @@ func declaration(line string) (pos int, name, typ string, optional, ok bool) {
 
 	return -1, "", "", false, false
 }
+
+// rest is the name a shortcode's contract declares every other parameter by name under, as "... string" for a
+// shortcode that writes whatever attributes a call gives it.
+const rest = "..."
 
 // shortcodeTypes are what a shortcode call gives a parameter: Hugo makes a
 // quoted value a string, and true, false and numbers written out a bool, an
