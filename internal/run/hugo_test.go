@@ -138,8 +138,8 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 		}
 	}
 
-	// faesite writes the configuration that imports the modules.
-	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "lint templates", "vet templates", "write golden output"}; !slices.Equal(got, want) {
+	// faesite writes the configuration that imports the modules, and the build is published last.
+	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "lint templates", "vet templates", "write golden output", "deploy the build"}; !slices.Equal(got, want) {
 		t.Errorf("the Fae Site's sequence is %q, want %q", got, want)
 	}
 
