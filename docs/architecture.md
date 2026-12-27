@@ -326,7 +326,9 @@ missing, naming which. With `"notifications": true`, it keeps the standard
 schemas and message, set over whatever the app had under those names, in
 their place; the message on the spec's one channel; and a `sendNotification`
 operation, unless one sends it already. All else in the spec stays as it
-was, in its order. It writes `pkg/ws/notification.gen.go` beside the code
+was, in its order. A spec that already says all this, in any order and
+spacing, is left as it is: `asyncapi-flatten` writes its own order and no
+final newline, and the two would otherwise rewrite each other. It writes `pkg/ws/notification.gen.go` beside the code
 `asyncapi-codegen` generates: constructors for each level, `WithTag`,
 `WithURL`, and `Hub.Notify`, which sends the notification to every page and
 pushes it with the library's `push.Pusher`. Unset, it removes that file. A

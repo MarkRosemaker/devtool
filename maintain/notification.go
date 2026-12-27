@@ -56,7 +56,7 @@ func settleNotifications(fs afero.Fs, w Webapp) error {
 		return fmt.Errorf("%s: %w", asyncapiPath, err)
 	}
 
-	if !bytes.Equal(kept, spec) {
+	if !sameJSON(kept, spec) {
 		if err := afero.WriteFile(fs, asyncapiPath, kept, 0o644); err != nil {
 			return err
 		}
@@ -78,6 +78,16 @@ func settleNotifications(fs afero.Fs, w Webapp) error {
 	}
 
 	return afero.WriteFile(fs, notificationGo, notificationGoSrc, 0o644)
+}
+
+// sameJSON reports whether a and b mean the same: members in any order,
+// spaced in any way. The spec is left as asyncapi-flatten writes it, its own
+// order and no final newline, where devtool's would say nothing more; else
+// each rewrites what the other wrote.
+func sameJSON(a, b []byte) bool {
+	ca, cb := jsontext.Value(bytes.Clone(a)), jsontext.Value(bytes.Clone(b))
+
+	return ca.Canonicalize() == nil && cb.Canonicalize() == nil && bytes.Equal(ca, cb)
 }
 
 // removeGenerated removes name where devtool wrote it.

@@ -125,6 +125,38 @@ func TestNotificationsKept(t *testing.T) {
 	}
 }
 
+// A spec that says what devtool would write, in another order and with no
+// final newline, as asyncapi-flatten writes it, is left as it is: else each
+// rewrites the other's on every run.
+func TestNotificationsLeftInOtherOrder(t *testing.T) {
+	repo := webappRepo(t, notifyingDefinition)
+	fs := repo.Fs()
+	writeFile(t, fs, asyncapiPath, socketSpec)
+
+	if err := runWebapp(t, repo); err != nil {
+		t.Fatal(err)
+	}
+
+	reordered, err := json.Marshal(spec(t, fs)) // a map's members in another order, no newline
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if string(reordered) == readFile(t, fs, asyncapiPath) {
+		t.Fatal("the reordered spec is what devtool wrote")
+	}
+
+	writeFile(t, fs, asyncapiPath, string(reordered))
+
+	if err := runWebapp(t, repo); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readFile(t, fs, asyncapiPath); got != string(reordered) {
+		t.Errorf("devtool rewrote a spec that already said the same:\n%s", got)
+	}
+}
+
 // A spec with a notification of the app's own has it replaced, in its place,
 // and an operation already sending it is the one that does.
 func TestNotificationsReplaced(t *testing.T) {
