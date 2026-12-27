@@ -506,6 +506,10 @@ func calls(file string, src []byte, contracts map[string]*contract) []Problem {
 			}
 
 			switch {
+			case p == nil && t.named && c.rest != "":
+				if !fits(a.value, c.rest) {
+					bad("takes parameter %q as %s, and is given %s%s", a.name, c.rest, describe(a.value), quoteHint(c.rest))
+				}
 			case p == nil && t.named:
 				bad("has no parameter %q", a.name)
 			case p == nil:

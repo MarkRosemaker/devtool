@@ -22,7 +22,7 @@ github.com/MarkRosemaker/golangci-json
 # github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261227005613-2f6ee6bd0fe7
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261227050355-63d8797f8e00
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261225195723-4425e0802645
@@ -37,7 +37,7 @@ github.com/MarkRosemaker/openapi
 # github.com/MarkRosemaker/ordmap v0.0.0-20261225195847-e4f9f0e8393b
 ## explicit; go 1.27
 github.com/MarkRosemaker/ordmap
-# github.com/MarkRosemaker/tmplkit v0.0.0-20261225222643-8845014502dd
+# github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/tmplkit
 # github.com/MarkRosemaker/yaml v0.0.0-20261225195930-8cb7071901cd

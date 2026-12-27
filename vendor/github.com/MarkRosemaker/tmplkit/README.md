@@ -89,6 +89,10 @@ height  int    optional
 */}}
 ```
 
+A shortcode that writes whatever attributes a call gives it, as one that
+ranges over `.Params` does, declares `... string`: any other parameter by
+name, of that type.
+
 Vet checks the shortcode calls in a module's pages against those contracts
 where the module holds its content folder too:
 
