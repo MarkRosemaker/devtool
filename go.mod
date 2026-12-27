@@ -3,6 +3,7 @@ module github.com/MarkRosemaker/devtool
 go 1.27.0
 
 require (
+	github.com/MarkRosemaker/asyncapi v0.0.0-20261225200151-04cbaeaaccae
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261225195728-05e439f67ab5
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261226014248-3354be4300f9
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f

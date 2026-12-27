@@ -3,14 +3,12 @@ package maintain
 import (
 	"bytes"
 	_ "embed"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
 	"slices"
 
-	"github.com/MarkRosemaker/ordmap"
+	"github.com/MarkRosemaker/asyncapi"
 	"github.com/spf13/afero"
 )
 
@@ -32,9 +30,6 @@ var (
 	//go:embed notification.gen.go.tmpl
 	notificationGoSrc []byte
 )
-
-// object is a JSON object, its members in order, each left as it is written.
-type object = ordmap.OrderedMap[string, jsontext.Value]
 
 // settleNotifications keeps the standard notification in the spec of a web
 // app with "notifications" set, and the code sending it, or removes that code
@@ -97,127 +92,85 @@ func removeGenerated(fs afero.Fs, name string) error {
 }
 
 // withNotification is spec with the standard notification: its schemas and
-// message in the components, the message on the spec's one channel, and an
-// operation sending it, unless one does already. All else stays as it is.
+// message in the components, set over the app's of those names in their
+// place, the message on the spec's one channel, and an operation sending it,
+// unless one does already. The spec is read and written by the asyncapi
+// library, as asyncapi-flatten reads and writes it, so the two write the same.
 func withNotification(spec []byte) ([]byte, error) {
-	var std struct {
-		Schemas   object         `json:"schemas"`
-		Message   jsontext.Value `json:"message"`
-		Operation object         `json:"operation"`
-	}
-	if err := json.Unmarshal(notificationSpec, &std); err != nil {
-		return nil, err
+	std, err := asyncapi.LoadFromDataJSON(notificationSpec)
+	if err != nil {
+		return nil, fmt.Errorf("devtool's notification.json: %w", err)
 	}
 
-	var doc object
-	if err := json.Unmarshal(spec, &doc); err != nil {
-		return nil, err
-	}
-
-	channels, err := member(doc, "channels")
+	doc, err := asyncapi.LoadFromDataJSON(spec)
 	if err != nil {
 		return nil, err
 	}
 
-	if len(channels) != 1 {
-		return nil, fmt.Errorf("the notification goes on the socket's one channel, and there are %d", len(channels))
+	if len(doc.Channels) != 1 {
+		return nil, fmt.Errorf("the notification goes on the socket's one channel, and there are %d", len(doc.Channels))
 	}
 
-	var channel string
-	for name := range channels {
-		channel = name
+	var (
+		name    string
+		channel *asyncapi.Channel
+	)
+	for n, c := range doc.Channels {
+		name, channel = n, c.Value
 	}
 
-	components, err := member(doc, "components")
-	if err != nil {
+	if channel == nil {
+		return nil, fmt.Errorf("channels.%s: no channel", name)
+	}
+
+	for n, s := range std.Components.Schemas.ByIndex() {
+		if had, ok := doc.Components.Schemas[n]; ok {
+			had.Value, had.Ref = s.Value, s.Ref
+		} else {
+			doc.Components.Schemas.Set(n, s)
+		}
+	}
+
+	putMessage(&doc.Components.Messages, "notification", std.Components.Messages["notification"])
+	putMessage(&channel.Messages, "notification", &asyncapi.MessageRef{Ref: ref("#/components/messages/notification")})
+
+	if !sent(doc.Operations, name) {
+		op := *std.Operations["sendNotification"].Value
+		op.Channel = &asyncapi.ChannelRef{Ref: ref("#/channels/" + name)}
+		op.Messages = asyncapi.MessageRefList{{Ref: ref("#/channels/" + name + "/messages/notification")}}
+		doc.Operations.Set("sendNotification", &asyncapi.OperationRef{Value: &op})
+	}
+
+	var out bytes.Buffer
+	if err := doc.WriteJSON(&out); err != nil {
 		return nil, err
 	}
 
-	schemas, err := member(components, "schemas")
-	if err != nil {
-		return nil, err
+	return out.Bytes(), nil
+}
+
+// putMessage sets name in ms to m, in its place where ms has it, else last.
+func putMessage(ms *asyncapi.Messages, name string, m *asyncapi.MessageRef) {
+	if had, ok := (*ms)[name]; ok {
+		had.Value, had.Ref = m.Value, m.Ref
+
+		return
 	}
 
-	for name, v := range std.Schemas.ByIndex() {
-		put(schemas, name, v)
-	}
-
-	messages, err := member(components, "messages")
-	if err != nil {
-		return nil, err
-	}
-
-	put(messages, "notification", std.Message)
-
-	on, err := member(channels, channel)
-	if err != nil {
-		return nil, err
-	}
-
-	onMessages, err := member(on, "messages")
-	if err != nil {
-		return nil, err
-	}
-
-	put(onMessages, "notification", ref("#/components/messages/notification"))
-
-	operations, err := member(doc, "operations")
-	if err != nil {
-		return nil, err
-	}
-
-	if !sent(operations, channel) {
-		op := std.Operation
-		put(op, "channel", ref("#/channels/"+channel))
-		put(op, "messages", must(json.Marshal([]map[string]string{{"$ref": "#/channels/" + channel + "/messages/notification"}})))
-		put(operations, "sendNotification", must(json.Marshal(&op)))
-	}
-
-	for _, set := range []struct {
-		in   object
-		name string
-		v    object
-	}{
-		{on, "messages", onMessages},
-		{channels, channel, on},
-		{components, "schemas", schemas},
-		{components, "messages", messages},
-		{doc, "channels", channels},
-		{doc, "components", components},
-		{doc, "operations", operations},
-	} {
-		put(set.in, set.name, must(json.Marshal(&set.v)))
-	}
-
-	out, err := json.Marshal(&doc, jsontext.WithIndent("  "))
-	if err != nil {
-		return nil, err
-	}
-
-	return append(out, '\n'), nil
+	ms.Set(name, m)
 }
 
 // sent reports whether one of operations sends the notification on channel.
-func sent(operations object, channel string) bool {
-	for _, v := range operations {
-		var op struct {
-			Action  string `json:"action"`
-			Channel struct {
-				Ref string `json:"$ref"`
-			} `json:"channel"`
-			Messages []struct {
-				Ref string `json:"$ref"`
-			} `json:"messages"`
-		}
-		if json.Unmarshal(v.V, &op) != nil || op.Action != "send" || op.Channel.Ref != "#/channels/"+channel {
+func sent(operations asyncapi.Operations, channel string) bool {
+	for _, o := range operations {
+		op := o.Value
+		if op == nil || op.Action != asyncapi.OperationActionSend || op.Channel == nil || op.Channel.Ref == nil ||
+			op.Channel.Ref.Identifier != "#/channels/"+channel {
 			continue
 		}
 
-		if slices.ContainsFunc(op.Messages, func(m struct {
-			Ref string `json:"$ref"`
-		},
-		) bool {
-			return m.Ref == "#/channels/"+channel+"/messages/notification"
+		if slices.ContainsFunc(op.Messages, func(m *asyncapi.MessageRef) bool {
+			return m.Ref != nil && m.Ref.Identifier == "#/channels/"+channel+"/messages/notification"
 		}) {
 			return true
 		}
@@ -226,46 +179,7 @@ func sent(operations object, channel string) bool {
 	return false
 }
 
-// member is the object at name in o, empty where o has none.
-func member(o object, name string) (object, error) {
-	v, ok := o[name]
-	if !ok {
-		return object{}, nil
-	}
-
-	var m object
-	if err := json.Unmarshal(v.V, &m); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-
-	if m == nil {
-		m = object{}
-	}
-
-	return m, nil
-}
-
-// put sets name in o to v, in its place where o has it, else last.
-func put(o object, name string, v jsontext.Value) {
-	if had, ok := o[name]; ok {
-		had.V = v
-		o[name] = had
-
-		return
-	}
-
-	o.Set(name, v)
-}
-
 // ref is a JSON reference to at.
-func ref(at string) jsontext.Value {
-	return must(json.Marshal(map[string]string{"$ref": at}))
-}
-
-func must[T any](v T, err error) T {
-	if err != nil {
-		panic(err)
-	}
-
-	return v
+func ref(at string) *asyncapi.Reference {
+	return &asyncapi.Reference{Identifier: at}
 }

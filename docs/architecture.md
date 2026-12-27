@@ -322,18 +322,20 @@ only with the icons `frontend/android-chrome-192x192.png` and
 `android-chrome-512x512.png` and both colours, so the task sets `"pwa": true`
 once all four are there and refuses to go on while it is set and one is
 missing, naming which. With `"notifications": true`, it keeps the standard
-`notification` message in `api/asyncapi.json`, from `notification.json`: its
-schemas and message, set over whatever the app had under those names, in
-their place; the message on the spec's one channel; and a `sendNotification`
-operation, unless one sends it already. All else in the spec stays as it
-was, in its order. It writes `pkg/ws/notification.gen.go` beside the code
-`asyncapi-codegen` generates: constructors for each level, `WithTag`,
-`WithURL`, and `Hub.Notify`, which sends the notification to every page and
-pushes it with the library's `push.Pusher`. Unset, it removes that file. A
-spec with no channel or more than one, and a `notification.gen.go` of the
-app's own, are refused. The switch is the app's, for the code its own
-helpers would clash with to move over first. It comes before `AGENTS.md`,
-which reads its `go:generate` lines.
+`notification` message in `api/asyncapi.json`, from `notification.json`, an
+AsyncAPI document of its own: its schemas and message, set over whatever the
+app had under those names, in their place; the message on the spec's one
+channel; and a `sendNotification` operation, unless one sends it already. It
+reads and writes the spec with the `asyncapi` library, as `asyncapi-flatten`
+does after it in `go generate`, so the two write it the same and neither
+rewrites the other's; all else in the spec stays as it was. It writes
+`pkg/ws/notification.gen.go` beside the code `asyncapi-codegen` generates:
+constructors for each level, `WithTag`, `WithURL`, and `Hub.Notify`, which
+sends the notification to every page and pushes it with the library's
+`push.Pusher`. Unset, it removes that file. A spec with no channel or more
+than one, and a `notification.gen.go` of the app's own, are refused. The
+switch is the app's, for the code its own helpers would clash with to move
+over first. It comes before `AGENTS.md`, which reads its `go:generate` lines.
 
 The generated Makefile runs on Windows as well, in `cmd.exe` or Git Bash:
 the binary takes `go env GOEXE` as its extension, the PATH it extends keeps

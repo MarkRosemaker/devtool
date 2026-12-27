@@ -1,6 +1,7 @@
 package maintain
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"go/format"
 	"go/parser"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MarkRosemaker/asyncapi"
 	"github.com/spf13/afero"
 )
 
@@ -125,6 +127,35 @@ func TestNotificationsKept(t *testing.T) {
 	}
 }
 
+// The spec is written as the asyncapi library writes it, as asyncapi-flatten
+// does after it in go generate: loading what devtool wrote and writing it
+// again changes nothing, so neither rewrites the other's.
+func TestNotificationsWrittenAsTheLibraryWrites(t *testing.T) {
+	repo := webappRepo(t, notifyingDefinition)
+	fs := repo.Fs()
+	writeFile(t, fs, asyncapiPath, socketSpec)
+
+	if err := runWebapp(t, repo); err != nil {
+		t.Fatal(err)
+	}
+
+	written := readFile(t, fs, asyncapiPath)
+
+	doc, err := asyncapi.LoadFromDataJSON([]byte(written))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var again bytes.Buffer
+	if err := doc.WriteJSON(&again); err != nil {
+		t.Fatal(err)
+	}
+
+	if again.String() != written {
+		t.Errorf("the library writes the spec otherwise:\n%s", again.String())
+	}
+}
+
 // A spec with a notification of the app's own has it replaced, in its place,
 // and an operation already sending it is the one that does.
 func TestNotificationsReplaced(t *testing.T) {
@@ -140,7 +171,10 @@ func TestNotificationsReplaced(t *testing.T) {
     }
   },
   "components": {
-    "messages": {"notification": {"payload": {"$ref": "#/components/schemas/Notification"}}},
+    "messages": {
+      "notification": {"payload": {"$ref": "#/components/schemas/Notification"}},
+      "later": {"payload": {"$ref": "#/components/schemas/Later"}}
+    },
     "schemas": {
       "Notification": {"type": "object", "properties": {"title": {"type": "string"}, "silent": {"type": "boolean"}}},
       "Later": {"type": "string"}
@@ -170,6 +204,11 @@ func TestNotificationsReplaced(t *testing.T) {
 	written := readFile(t, fs, asyncapiPath)
 	if i, j := strings.Index(written, `"Notification"`), strings.Index(written, `"Later"`); j < i {
 		t.Error("the notification moved from its place")
+	}
+
+	if _, messages, _ := strings.Cut(written, `"messages": {
+      "notification"`); !strings.Contains(messages, `"later"`) {
+		t.Error("the notification message moved from its place")
 	}
 }
 

@@ -1,5 +1,7 @@
 cloud.google.com/go v0.123.0 h1:2NAUJwPR47q+E35uaJeYoNhuNEM9kM8SjgRgdeOJUSE=
 cloud.google.com/go v0.123.0/go.mod h1:xBoMV08QcqUGuPW65Qfm1o9Y4zKZBpGS+7bImXLTAZU=
+github.com/MarkRosemaker/asyncapi v0.0.0-20261225200151-04cbaeaaccae h1:Fxdv/kJgB8tPpvshU+mTpdKMCoXgcMLDMW7W/TtHs7Y=
+github.com/MarkRosemaker/asyncapi v0.0.0-20261225200151-04cbaeaaccae/go.mod h1:CWm+g5nvM4N7HOyGwkXzBcE4tOrF/XVO8cIJ+GyGPY0=
 github.com/MarkRosemaker/cassette v0.0.0-20261226115925-4ceb65d8930b h1:zu1CBCCbK8i/+L2SAS+LxV8OKm0bmLyi6Mwa9F3jHf0=
 github.com/MarkRosemaker/cassette v0.0.0-20261226115925-4ceb65d8930b/go.mod h1:+tYTEhp85L3uCGvQfFS8FTKSDW677O2htRDrdYjZYyg=
 github.com/MarkRosemaker/devtool-engine v0.0.0-20261225195728-05e439f67ab5 h1:if/i8Jst2zKtPESIekx0P2tcEv7Hfmb/uHtjXwFJnSM=
