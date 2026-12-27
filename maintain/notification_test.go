@@ -1,6 +1,7 @@
 package maintain
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"go/format"
 	"go/parser"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MarkRosemaker/asyncapi"
 	"github.com/spf13/afero"
 )
 
@@ -125,10 +127,10 @@ func TestNotificationsKept(t *testing.T) {
 	}
 }
 
-// A spec that says what devtool would write, in another order and with no
-// final newline, as asyncapi-flatten writes it, is left as it is: else each
-// rewrites the other's on every run.
-func TestNotificationsLeftInOtherOrder(t *testing.T) {
+// The spec is written as the asyncapi library writes it, as asyncapi-flatten
+// does after it in go generate: loading what devtool wrote and writing it
+// again changes nothing, so neither rewrites the other's.
+func TestNotificationsWrittenAsTheLibraryWrites(t *testing.T) {
 	repo := webappRepo(t, notifyingDefinition)
 	fs := repo.Fs()
 	writeFile(t, fs, asyncapiPath, socketSpec)
@@ -137,23 +139,20 @@ func TestNotificationsLeftInOtherOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reordered, err := json.Marshal(spec(t, fs)) // a map's members in another order, no newline
+	written := readFile(t, fs, asyncapiPath)
+
+	doc, err := asyncapi.LoadFromDataJSON([]byte(written))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if string(reordered) == readFile(t, fs, asyncapiPath) {
-		t.Fatal("the reordered spec is what devtool wrote")
-	}
-
-	writeFile(t, fs, asyncapiPath, string(reordered))
-
-	if err := runWebapp(t, repo); err != nil {
+	var again bytes.Buffer
+	if err := doc.WriteJSON(&again); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := readFile(t, fs, asyncapiPath); got != string(reordered) {
-		t.Errorf("devtool rewrote a spec that already said the same:\n%s", got)
+	if again.String() != written {
+		t.Errorf("the library writes the spec otherwise:\n%s", again.String())
 	}
 }
 
@@ -172,7 +171,10 @@ func TestNotificationsReplaced(t *testing.T) {
     }
   },
   "components": {
-    "messages": {"notification": {"payload": {"$ref": "#/components/schemas/Notification"}}},
+    "messages": {
+      "notification": {"payload": {"$ref": "#/components/schemas/Notification"}},
+      "later": {"payload": {"$ref": "#/components/schemas/Later"}}
+    },
     "schemas": {
       "Notification": {"type": "object", "properties": {"title": {"type": "string"}, "silent": {"type": "boolean"}}},
       "Later": {"type": "string"}
@@ -202,6 +204,11 @@ func TestNotificationsReplaced(t *testing.T) {
 	written := readFile(t, fs, asyncapiPath)
 	if i, j := strings.Index(written, `"Notification"`), strings.Index(written, `"Later"`); j < i {
 		t.Error("the notification moved from its place")
+	}
+
+	if _, messages, _ := strings.Cut(written, `"messages": {
+      "notification"`); !strings.Contains(messages, `"later"`) {
+		t.Error("the notification message moved from its place")
 	}
 }
 
