@@ -116,6 +116,31 @@ devtool:
         the two showcase links, the library and the specification on its own, and the
         post, which it also copies to the clipboard where there is one. A repository
         public already is left as it is. It needs GITHUB_TOKEN.
+    sweep [DIR]:
+      short: Free the disk space taken by clones GitHub already holds
+      long: |-
+        sweep looks at every clone in DIR, laid out as OWNER/NAME, by default
+        $GOPATH/src/github.com. It fetches each from GitHub, then lists those left
+        alone for --stale-days that are safe to remove, and removes them with
+        --remove. Safe means nothing would be lost: no uncommitted or untracked
+        change, no stash, no other worktree, no commit GitHub lacks (a branch merged
+        squashed counts as merged), and no file git ignores that a build does not make
+        again, such as a .env. It lists, for every clone kept, what keeps it, then the
+        ignored files a build makes again, such as node_modules, and the largest .git
+        folders, which --gc shrinks with "git gc --prune=now --aggressive".
+      flags:
+        remove:
+          usage: remove the clones that are safe to remove; without it, they are only listed
+          default: false
+        gc:
+          usage: run "git gc --prune=now --aggressive" in each clone kept
+          default: false
+        stale-days:
+          usage: how many days a clone has to be left alone to be removed
+          default: 180
+        min-mb:
+          usage: the size in MB from which a .git folder or a rebuilt ignored file is listed
+          default: 10
     reviewed:
       short: Record now as when this repository was last reviewed
       long: |-
