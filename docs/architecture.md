@@ -63,6 +63,22 @@ on every run. It reaches GitHub only through `repoSource`, which opens a
 repository and lists an owner's, so its tests stand in local repositories for
 GitHub's.
 
+**`internal/sweep`** is the clones on the owner's own machine, under
+`$GOPATH/src/github.com/OWNER/NAME`, which it removes to free disk space. It
+removes only a clone that loses nothing: it fetches origin, which has to be on
+github.com, and finds no uncommitted or untracked change, stash, other
+worktree, or commit on a branch or a detached HEAD that origin lacks. A branch
+whose commits origin lacks counts as merged where its change, squashed into
+one commit (`git commit-tree`), is already on origin's default branch
+(`git cherry`), as it is once its pull request merged squashed. An ignored
+file keeps the clone unless its path names something a build or a tool makes
+again, such as `node_modules`, `dist` or `.DS_Store` (`rebuilt`). A clone is
+left alone since its newest file outside `.git` and what is rebuilt changed,
+or since HEAD's last reflog entry, read from the entry since `git gc`
+rewrites the file. The files are read before any git command runs, since `git
+status` can rewrite the index. Its tests stand a folder of bare repositories
+in for github.com, through git's `insteadOf`.
+
 A run times each repository's steps from its own events, a step inside
 another counted as part of it (`steps.go`), and records them in
 `last_run.json` beside `config.json`, which is not committed, for each

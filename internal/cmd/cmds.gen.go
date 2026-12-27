@@ -189,6 +189,16 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// sweepCmd is the sweep command.
+	sweepCmd = &cobra.Command{
+		Use:           "sweep [DIR]",
+		Short:         "Free the disk space taken by clones GitHub already holds",
+		Long:          "sweep looks at every clone in DIR, laid out as OWNER/NAME, by default\n$GOPATH/src/github.com. It fetches each from GitHub, then lists those left\nalone for --stale-days that are safe to remove, and removes them with\n--remove. Safe means nothing would be lost: no uncommitted or untracked\nchange, no stash, no other worktree, no commit GitHub lacks (a branch merged\nsquashed counts as merged), and no file git ignores that a build does not make\nagain, such as a .env. It lists, for every clone kept, what keeps it, then the\nignored files a build makes again, such as node_modules, and the largest .git\nfolders, which --gc shrinks with \"git gc --prune=now --aggressive\".",
+		RunE:          runSweepCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// testCmd is the test command.
 	testCmd = &cobra.Command{
 		Use:           "test",
@@ -240,6 +250,7 @@ func init() {
 	devtoolCmd.AddCommand(reviewedCmd)
 	devtoolCmd.AddCommand(reviewsCmd)
 	devtoolCmd.AddCommand(selfUpdateCmd)
+	devtoolCmd.AddCommand(sweepCmd)
 	devtoolCmd.AddCommand(testCmd)
 	devtoolCmd.AddCommand(updateCmd)
 	devtoolCmd.AddCommand(versionCmd)
@@ -286,6 +297,15 @@ func init() {
 	selfUpdateCmd.PersistentFlags().Bool("direct", true, "ask the repository rather than the module proxy, whose answer to \"what is the latest version\" is cached and can be minutes stale")
 
 	if err := viper.BindPFlags(selfUpdateCmd.PersistentFlags()); err != nil {
+		panic(err)
+	}
+
+	sweepCmd.PersistentFlags().Bool("gc", false, "run \"git gc --prune=now --aggressive\" in each clone kept")
+	sweepCmd.PersistentFlags().Int("min-mb", 10, "the size in MB from which a .git folder or a rebuilt ignored file is listed")
+	sweepCmd.PersistentFlags().Bool("remove", false, "remove the clones that are safe to remove; without it, they are only listed")
+	sweepCmd.PersistentFlags().Int("stale-days", 180, "how many days a clone has to be left alone to be removed")
+
+	if err := viper.BindPFlags(sweepCmd.PersistentFlags()); err != nil {
 		panic(err)
 	}
 

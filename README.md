@@ -37,6 +37,11 @@ anything that is not on the remote yet.
   [docs/api-libraries.md](docs/api-libraries.md) describes.
 - **Reviews:** `devtool reviews` lists which repository is next to be gone
   over, as [docs/review.md](docs/review.md) describes.
+- **Disk space:** `devtool sweep` removes the clones under
+  `$GOPATH/src/github.com` left alone for half a year that GitHub holds every
+  commit of, once `--remove` says so. It lists what keeps the others, such as
+  uncommitted changes, commits not pushed or ignored files like a `.env`, and
+  the largest `.git` folders, which `--gc` shrinks.
 
 ## Additional Information
 
