@@ -82,7 +82,8 @@ func tasks(
 // deprecated, the templates formatted after that, what devtool owns, then its
 // modules, a lint of the templates and a vet of them with the modules as
 // updated, and last the golden output of a repository that has none. A Fae Site is brought up to date with Notion before its
-// modules, since faesite writes the configuration that imports them. Go's
+// modules, since faesite writes the configuration that imports them, and built and published on its deploy branch after
+// everything else. Go's
 // fixers, linters and generators have no Go code to work on.
 //
 // Formatting, linting and vetting are no repairs: they fix no build. A
@@ -116,7 +117,7 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 		}
 	}
 
-	return append(tasks,
+	tasks = append(tasks,
 		engine.Task{Name: "update dependencies", Short: "deps", Run: func(ctx context.Context) error {
 			return maintain.UpdateHugoDependencies(ctx, repo.Fs(), hugo)
 		}, Repair: true},
@@ -124,6 +125,12 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 		engine.Task{Name: "vet templates", Short: "vet", Run: withHugo(maintain.VetHugo), Pure: true},
 		goldenTask(repo, hugo),
 	)
+
+	if kind == maintain.KindFaesite {
+		tasks = append(tasks, deployTask(repo, hugo))
+	}
+
+	return tasks
 }
 
 // faesiteTask keeps a Fae Site in step with its Notion workspace, with the

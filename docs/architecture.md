@@ -929,6 +929,17 @@ before Hugo, and is maintained as one with what follows, besides:
   environment.
 - **Tools.** faesite, pinned and installed like Hugo, by the update task
   that runs before it.
+- **Deploy.** The last task, `deploy the build`, builds the site with
+  hugorepo's `BuildSite`, in a copy and with the Hugo the repository pins,
+  and makes the build the whole of the branch `deploy`: one commit with no
+  parent, force-pushed over the last, since a build's files change at every
+  run and their history would outgrow the site's own. A host serves the
+  branch as it is and builds nothing. The commit is made with git's
+  plumbing, an index of its own and the build as the work tree, so the
+  checkout stays as it is. The clone keeps the commit it pushed as
+  `refs/devtool/deploy`, and pushes nothing where the remote's branch is
+  that commit and the build's files are its files. A site that fails any
+  task before, or does not build, keeps the build it had.
 
 `internal/run` reads the kind with `maintain.KindOf` each time it needs it,
 not once at opening: a run opens a repository before it pulls it, and a new

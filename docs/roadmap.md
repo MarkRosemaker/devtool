@@ -117,8 +117,10 @@ even a Hugo one, cannot be maintained yet.
 ## Hugo sites
 
 A Fae Site is the one site devtool maintains, and it is tested and given its
-minify setting as a module is: through an example site it does not have. Its
-build, and `config/production/minify.yaml`, belong at its root.
+minify setting as a module is: through an example site it does not have. It
+is built only by its last task, for its deploy branch, so the test going in
+and the test after the run build nothing, and it has no
+`config/production/minify.yaml` at its root.
 
 
 ## Dart Sass and the Sass migrator on Windows
