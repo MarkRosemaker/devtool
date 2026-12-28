@@ -762,6 +762,7 @@ func New() (*finnhub.Client, error) {
 		{"only in a test", map[string]string{"service/finnhub_test.go": client}, false},
 		{"only in vendor", map[string]string{"vendor/x/finnhub.go": client}, false},
 		{"not a go-api-libs client", map[string]string{"main.go": "package main\n\nvar _ = x.WithDebugFile(\"a\")\n"}, false},
+		{"both only named in strings", map[string]string{"main.go": "package main\n\nvar _ = []string{`\"github.com/go-api-libs/`, \"x.WithDebugFile(\"}\n"}, false},
 		{"an API library", map[string]string{
 			"client.go":    client,
 			DefinitionPath: `{"kind": "apilib"}`,

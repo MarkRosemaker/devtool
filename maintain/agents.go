@@ -6,6 +6,8 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
 	"os"
 	"path"
 	"path/filepath"
@@ -314,8 +316,9 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 }
 
 // hasDebugClients reports whether a Go file here, tests, vendor and testdata
-// aside, imports a go-api-libs library and creates a client of it with
-// WithDebugFile.
+// aside, imports a go-api-libs library and calls a WithDebugFile, as creating
+// its client in debug mode does. The import is read, not searched for, so
+// this file, which names both, does not count.
 func hasDebugClients(fs afero.Fs) (bool, error) {
 	err := afero.Walk(fs, ".", func(p string, info os.FileInfo, err error) error {
 		switch {
@@ -336,8 +339,19 @@ func hasDebugClients(fs afero.Fs) (bool, error) {
 			return err
 		}
 
-		if bytes.Contains(src, []byte(`"github.com/go-api-libs/`)) && bytes.Contains(src, []byte("WithDebugFile(")) {
-			return errGoFound
+		if !bytes.Contains(src, []byte(".WithDebugFile(")) {
+			return nil
+		}
+
+		f, err := parser.ParseFile(token.NewFileSet(), p, src, parser.ImportsOnly)
+		if err != nil {
+			return nil // not Go this tool can read; make ready says so elsewhere
+		}
+
+		for _, imp := range f.Imports {
+			if strings.HasPrefix(strings.Trim(imp.Path.Value, `"`), "github.com/go-api-libs/") {
+				return errGoFound
+			}
 		}
 
 		return nil
