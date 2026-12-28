@@ -342,6 +342,11 @@ each other, the fake keeps an account in memory, such as folders, files and
 uploads, rather than canned answers. Leave the version bump to the six-hourly
 dependency run, unless the work that uses it cannot go on without it.
 
+What the client writes to that file later, answers the specification does
+not describe, is actioned as the
+[action-interactions skill](../.claude/skills/action-interactions/SKILL.md)
+says: the library learns each answer, then the code that uses it adapts.
+
 Where the library replaces a client already in use, prove they behave alike:
 run both against fakes of the same kind, have each fake log every call that
 changes it, and compare the logs; then read back through the old client what
