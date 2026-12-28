@@ -21,8 +21,8 @@ generated, and it wins over this where they differ.
   by hand. The generated `TestClient_Interactions` replays them through the
   client.
 - `make record`, one command that records every call the library makes, run
-  by whoever holds the credentials: until the recordings are made and good,
-  and no longer (see [After recording](#after-recording)).
+  by whoever holds the credentials: until the recordings are made, and no
+  longer (see [After recording](#after-recording)).
 - `README/usage.md`: installing, authenticating (the variables `NewClient`
   reads), and one example per operation.
 - `make ready` passing, in one pull request the owner merges.
@@ -220,15 +220,14 @@ it holds:
   operations to record, with which key, and what to tidy up in the account
   afterwards. A library whose calls nobody can make yet, for want of an
   account, has the entry and no test.
-- **Recorded, and the owner is content with it.** `record_test.go` and
-  `AGENTS/recording.md` are deleted, the roadmap entry with them, and devtool
-  drops `make record` from the Makefile. The recordings stay, and
+- **Recorded.** Once a recording is made, the test passing, the recordings
+  masked and read for anything personal, and the library generated from
+  them, `record_test.go` and `AGENTS/recording.md` are deleted, the roadmap
+  entry with them, and devtool drops `make record` from the Makefile. Do it
+  then, without asking: the owner's rule. The recordings stay, and
   `TestClient_Interactions` goes on replaying them. A test that calls the
   real API serves nothing once its answers are committed, and it is written
   again, from this guide, the day an operation is added.
-
-Whether the recordings are good is the owner's to say: ask, do not assume it
-from a green run.
 
 ## 5. Read the recording first
 
