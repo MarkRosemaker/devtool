@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"text/template"
@@ -113,6 +114,11 @@ type agentsData struct {
 	// APIClients is true where Go code here may call an API: any Go
 	// repository but an API library, which is the client itself.
 	APIClients bool
+
+	// DebugFiles is true where Go code here creates a go-api-libs client with
+	// WithDebugFile, so the owner may hand over the answers it wrote down
+	// to be actioned, as devtool's action-interactions skill says.
+	DebugFiles bool
 
 	// Hugo is true for a Hugo module or theme, whose templates, example site
 	// and golden output have rules of their own.
@@ -275,6 +281,11 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		return agentsData{}, err
 	}
 
+	debugFiles, err := hasDebugClients(fs)
+	if err != nil {
+		return agentsData{}, err
+	}
+
 	return agentsData{
 		Generated:        generated,
 		Fragments:        fragments,
@@ -296,9 +307,50 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		Workflow:         workflow,
 		NoGo:             !hasGo,
 		APIClients:       hasGo && def.Kind != KindAPILib,
+		DebugFiles:       debugFiles && def.Kind != KindAPILib,
 		Hugo:             def.Kind == KindHugo,
 		Branch:           branch,
 	}, nil
+}
+
+// hasDebugClients reports whether a Go file here, tests, vendor and testdata
+// aside, imports a go-api-libs library and creates a client of it with
+// WithDebugFile.
+func hasDebugClients(fs afero.Fs) (bool, error) {
+	err := afero.Walk(fs, ".", func(p string, info os.FileInfo, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case info.IsDir():
+			if base := path.Base(p); base == "vendor" || base == "testdata" || (strings.HasPrefix(base, ".") && base != ".") {
+				return filepath.SkipDir
+			}
+
+			return nil
+		case !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go"):
+			return nil
+		}
+
+		src, err := afero.ReadFile(fs, p)
+		if err != nil {
+			return err
+		}
+
+		if bytes.Contains(src, []byte(`"github.com/go-api-libs/`)) && bytes.Contains(src, []byte("WithDebugFile(")) {
+			return errGoFound
+		}
+
+		return nil
+	})
+
+	switch {
+	case errors.Is(err, errGoFound):
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("looking for go-api-libs clients in debug mode: %w", err)
+	default:
+		return false, nil
+	}
 }
 
 // defaultBranchOf is the default branch of the repository whose clone fs
