@@ -166,6 +166,10 @@ shows them in its own way:
   action chosen; the app's CSS restyles the `webapp-dialog*` classes. A write
   the generated `api.js` sends that fails, a change not saved, is shown in it,
   as is a change the server refused once the page was back online.
+- **`Webapp.markdown`:** `render(text, {entity, depth})` makes prose a user
+  or a model wrote into a `div.prose` of nodes, never HTML, for the app's CSS
+  to style; a web link opens in a new tab. Render such text with it rather
+  than with a renderer of the app's own.
 
 Where `window.ENV` is `"development"`, they ping and dial nothing. The
 library's `docs/architecture.md` has each in full.
