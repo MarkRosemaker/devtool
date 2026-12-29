@@ -10,8 +10,8 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: "**/go.sum"
@@ -20,7 +20,7 @@ jobs:
       # pins stay the same.
       - id: pins
         run: echo "key=$(jq -c '{devtoolVersion, tools}' devtool.json | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/go/bin
           key: tools-${{ runner.os }}-${{ steps.pins.outputs.key }}
