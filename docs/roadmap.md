@@ -49,13 +49,6 @@ go-api-libs library. What it takes:
   notion's `README/description.md` has none; the api-library skill could ask
   for one in its report.
 
-## A test's Postgres on Windows
-
-`<name>test` starts Postgres on Linux and macOS only. zonky builds it for
-Windows too; what is missing there is stopping the server when the test
-binary ends, which a shell waiting on a pipe does elsewhere (a job object
-would), and running it unprivileged where the test is an administrator.
-
 ## A test's temporary directory on macOS
 
 `TestGenerateFails` in `internal/run` fails about every second run on macOS,

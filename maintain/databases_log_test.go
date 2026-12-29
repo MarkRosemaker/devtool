@@ -5,9 +5,10 @@ import (
 	"testing"
 )
 
-// TestQueriesAreLogged: every query a database runs is logged by name and
-// duration, in a transaction too, and never with its arguments, which are
-// the data the database holds.
+// TestQueriesAreLogged: every query a database runs is logged, in a
+// transaction too. The logging is the webapp library's, which also keeps
+// a query's arguments out of the log; open.go only has every query go
+// through it.
 func TestQueriesAreLogged(t *testing.T) {
 	b, err := render(openTmpl, struct {
 		Package, Repo, Driver, Per string
@@ -21,18 +22,8 @@ func TestQueriesAreLogged(t *testing.T) {
 	sqlite := string(b)
 
 	for _, want := range []string{
-		"return &DB{Queries: New(logged{db}), db: db}, nil",
-		"if err := fn(New(logged{tx})); err != nil {",
-		"type logged struct{ DBTX }",
-		"func (l logged) ExecContext(",
-		"func (l logged) QueryContext(",
-		"func (l logged) QueryRowContext(",
-		"logQuery(ctx, query, start, row.Err())",
-		"const slowQuery = 250 * time.Millisecond",
-		"errors.Is(err, sql.ErrNoRows)",
-		`slog.String("database", "user")`,
-		`strings.CutPrefix(query, "-- name: ")`,
-		"strings.ToLower(words[0])",
+		`return &DB{Queries: New(sqlite.Logged("user", db)), db: db}, nil`,
+		`return fn(New(sqlite.Logged("user", tx)))`,
 	} {
 		if !strings.Contains(sqlite, want) {
 			t.Errorf("open.go lacks %q:\n%s", want, sqlite)
@@ -43,14 +34,8 @@ func TestQueriesAreLogged(t *testing.T) {
 		t.Error("a transaction's queries bypass the logging")
 	}
 
-	for name, src := range map[string]string{"SQLite": sqlite, "Postgres": openPostgresText} {
-		_, logging, ok := strings.Cut(src, "func logQuery(")
-		if !ok {
-			t.Fatalf("%s has no logQuery", name)
-		}
-
-		if strings.Contains(logging, "args") || strings.Contains(logging, "data.Args") {
-			t.Errorf("%s logs a query's arguments:\n%s", name, logging)
-		}
+	// A Postgres pool logs through the tracer postgres.Open gives it.
+	if !strings.Contains(openPostgresText, "postgres.Open(ctx, dsn,") {
+		t.Errorf("open.go opens the pool without the webapp library's tracer:\n%s", openPostgresText)
 	}
 }

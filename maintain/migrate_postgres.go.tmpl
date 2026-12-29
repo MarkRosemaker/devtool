@@ -3,17 +3,12 @@
 package {{.Package}}
 
 import (
-	"cmp"
 	"context"
 	"embed"
-	"errors"
-	"fmt"
-	"io/fs"
-	"slices"
-	"strconv"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/MarkRosemaker/webapp/database/postgres"
 )
 
 // Migrations are this database's up-migrations, named the way golang-migrate
@@ -22,136 +17,9 @@ import (
 //go:embed migrations/*.up.sql
 var Migrations embed.FS
 
-// migrateLock is the advisory lock a migration holds, so two servers starting
-// together do not apply the same one twice. It is taken per transaction, so
-// that it is let go of with the transaction, however that ends.
-const migrateLock = int64(0x6465766d696772) // "devmigr"
-
-// Migrate applies the migrations the database has not had yet, in order,
-// each in a transaction of its own, over conn: a connection straight to the
-// server, not through a pooler. [Open] makes one.
-//
-// The version is kept where golang-migrate keeps it, so a database it
-// migrated carries on from where it was.
+// Migrate applies the migrations the database has not had yet, in order, over
+// conn, a connection straight to the server, as [postgres.Migrate] does.
+// [Open] makes one.
 func Migrate(ctx context.Context, conn *pgx.Conn) error {
-	all, err := migrations()
-	if err != nil {
-		return err
-	}
-
-	lock, err := lockOf(ctx, conn)
-	if err != nil {
-		return err
-	}
-
-	for _, m := range all {
-		if err := apply(ctx, conn, m, lock); err != nil {
-			return fmt.Errorf("migration %s: %w", m.file, err)
-		}
-	}
-
-	return nil
-}
-
-// lockOf is the advisory lock migrating conn's schema holds: migrateLock,
-// but a lock of its own for a test's schema. Each test migrates a schema of
-// its own on the one server, and a single lock would have tests that run in
-// parallel migrate one at a time. Any other schema keeps migrateLock, so a
-// server never takes a lock its predecessor did not.
-func lockOf(ctx context.Context, conn *pgx.Conn) (int64, error) {
-	var lock int64
-
-	err := conn.QueryRow(ctx, `SELECT CASE WHEN starts_with(current_schema(), $2::text)
-		THEN $1::bigint # hashtext(current_schema()) ELSE $1::bigint END`,
-		migrateLock, TestSchemaPrefix).Scan(&lock)
-	if err != nil {
-		return 0, fmt.Errorf("choosing the migration lock: %w", err)
-	}
-
-	return lock, nil
-}
-
-type migration struct {
-	version int64
-	file    string
-}
-
-func migrations() ([]migration, error) {
-	files, err := fs.Glob(Migrations, "migrations/*.up.sql")
-	if err != nil {
-		return nil, err
-	}
-
-	all := make([]migration, 0, len(files))
-
-	for _, f := range files {
-		prefix, _, _ := strings.Cut(strings.TrimPrefix(f, "migrations/"), "_")
-
-		version, err := strconv.ParseInt(prefix, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("%s does not start with a version: %w", f, err)
-		}
-
-		all = append(all, migration{version: version, file: f})
-	}
-
-	slices.SortFunc(all, func(a, b migration) int { return cmp.Compare(a.version, b.version) })
-
-	return all, nil
-}
-
-// apply applies m unless the database has it already, which it asks under
-// lock, in the same transaction.
-func apply(ctx context.Context, conn *pgx.Conn, m migration, lock int64) error {
-	body, err := Migrations.ReadFile(m.file)
-	if err != nil {
-		return err
-	}
-
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck // a no-op once committed
-
-	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, lock); err != nil {
-		return err
-	}
-
-	// Under the lock: two servers creating it at once collide even with IF NOT EXISTS.
-	if _, err := tx.Exec(ctx,
-		`CREATE TABLE IF NOT EXISTS schema_migrations (version bigint NOT NULL PRIMARY KEY, dirty boolean NOT NULL)`); err != nil {
-		return fmt.Errorf("creating schema_migrations: %w", err)
-	}
-
-	current, dirty := int64(-1), false
-
-	err = tx.QueryRow(ctx, `SELECT version, dirty FROM schema_migrations LIMIT 1`).Scan(&current, &dirty)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("reading the schema version: %w", err)
-	}
-
-	if dirty {
-		return fmt.Errorf("migration %d failed part-way and has to be repaired by hand", current)
-	}
-
-	if m.version <= current {
-		return nil
-	}
-
-	// Sent as it is, so a migration may hold several statements.
-	if _, err := tx.Exec(ctx, string(body), pgx.QueryExecModeSimpleProtocol); err != nil {
-		return err
-	}
-
-	if _, err := tx.Exec(ctx, `DELETE FROM schema_migrations`); err != nil {
-		return err
-	}
-
-	if _, err := tx.Exec(ctx,
-		`INSERT INTO schema_migrations (version, dirty) VALUES ($1, $2)`, m.version, false); err != nil {
-		return err
-	}
-
-	return tx.Commit(ctx)
+	return postgres.Migrate(ctx, conn, Migrations)
 }
