@@ -14,7 +14,7 @@ require (
 	github.com/MarkRosemaker/openapi v0.0.0-20261225200151-8625f2a93c67
 	github.com/MarkRosemaker/ordmap v0.0.0-20261225195847-e4f9f0e8393b
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51
-	github.com/go-api-libs/freepublicapis v0.0.0-20261228231838-eb7b21cfc9ae
+	github.com/go-api-libs/freepublicapis v0.0.0-20261229051420-6c097886e898
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
