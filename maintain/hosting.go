@@ -2,12 +2,19 @@ package maintain
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 )
 
-// Hosts finds where a repository runs.
+// ErrRefused is a host that would not answer with the key it was given. It
+// stops what is recorded, and is no failure: what was found is kept.
+var ErrRefused = errors.New("the host refused the key")
+
+// Hosts finds where a repository runs. An error that is ErrRefused is a
+// refusal; any other is a failure.
 type Hosts interface {
 	// RenderService is the service on Render built from github.com/owner/name,
 	// and its dashboard's address, or "" where there is none.
@@ -19,7 +26,8 @@ type Hosts interface {
 }
 
 // recordHosting writes into devtool.json where a web app or a site runs,
-// once: what is recorded is never asked again.
+// once: what is recorded is never asked again. A host that refuses its key
+// is warned of, and asked again next time.
 func recordHosting(ctx context.Context, repo engine.Repo, hosts Hosts) error {
 	def, _, err := LoadDefinition(repo.Fs())
 	if err != nil {
@@ -32,10 +40,27 @@ func recordHosting(ctx context.Context, repo engine.Repo, hosts Hosts) error {
 
 	changed := false
 
+	// What was found is kept whatever stops the asking.
+	save := func(err error) error {
+		if errors.Is(err, ErrRefused) {
+			slog.WarnContext(ctx, "where it runs is not all recorded", slog.String("error", err.Error()))
+
+			err = nil
+		}
+
+		if changed {
+			if serr := SaveDefinition(repo.Fs(), def); serr != nil {
+				return errors.Join(err, fmt.Errorf("recording where it runs: %w", serr))
+			}
+		}
+
+		return err
+	}
+
 	if def.Render == nil {
 		id, dashboard, err := hosts.RenderService(ctx, repo.Owner(), repo.Name())
 		if err != nil {
-			return err
+			return save(err)
 		}
 
 		if id != "" {
@@ -54,7 +79,7 @@ func recordHosting(ctx context.Context, repo engine.Repo, hosts Hosts) error {
 	if def.Neon == nil && def.Render != nil && len(vars) > 0 {
 		project, err := hosts.NeonProject(ctx, def.Render.Service, vars)
 		if err != nil {
-			return err
+			return save(err)
 		}
 
 		if project != "" {
@@ -62,13 +87,5 @@ func recordHosting(ctx context.Context, repo engine.Repo, hosts Hosts) error {
 		}
 	}
 
-	if !changed {
-		return nil
-	}
-
-	if err := SaveDefinition(repo.Fs(), def); err != nil {
-		return fmt.Errorf("recording where it runs: %w", err)
-	}
-
-	return nil
+	return save(nil)
 }

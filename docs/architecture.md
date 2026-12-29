@@ -74,7 +74,10 @@ variables, as `open.go` names them, that is set on the service: its host names
 a Neon compute endpoint, `-pooler` aside, which one listing per run of every
 project's endpoints, with `NEON_API_KEY`, maps to its project. A web app
 Render does not build, or a database not on Neon, stays unrecorded and is
-asked about on the next run.
+asked about on the next run. So does what a host refuses the key for
+(`maintain.ErrRefused`, a 401 or 403): the run warns of it and goes on,
+keeping what it found before, as it does the service where any other failure
+stops it at the database.
 
 **`internal/diagnose`** is `devtool diagnose`: how a web app is doing, for
 whoever corrects it. Where `devtool.json` names its service on Render, it

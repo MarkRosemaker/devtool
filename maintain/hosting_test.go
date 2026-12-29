@@ -3,6 +3,7 @@ package maintain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +12,7 @@ import (
 )
 
 // fakeHosts knows a service and a database by name, and counts what it was
-// asked.
+// asked. err is its answer where it knows no service, and to Neon.
 type fakeHosts struct {
 	services map[string]string // service by owner/name
 	projects map[string]string // project by variable
@@ -27,7 +28,7 @@ func (h *fakeHosts) RenderService(_ context.Context, owner, name string) (string
 		return "", "", h.err
 	}
 
-	return id, "https://dashboard.render.com/web/" + id, h.err
+	return id, "https://dashboard.render.com/web/" + id, nil
 }
 
 func (h *fakeHosts) NeonProject(_ context.Context, service string, vars []string) (string, error) {
@@ -152,16 +153,36 @@ func TestRecordHostingNowhere(t *testing.T) {
 }
 
 func TestRecordHostingFails(t *testing.T) {
-	refused := errors.New("refused")
+	failed := errors.New("failed")
+	refused := fmt.Errorf("%w: 403 Forbidden", ErrRefused)
 
-	for _, h := range []*fakeHosts{
-		{err: refused},
-		{services: map[string]string{"user/gorepo": "srv-1"}, err: refused},
+	const def = `{"kind": "webapp", "resources": {"databases": [{"name": "tasks", "type": "postgres"}]}}`
+
+	for _, tc := range []struct {
+		name    string
+		hosts   *fakeHosts
+		wantErr error
+		render  bool
+	}{
+		{"render failed", &fakeHosts{err: failed}, failed, false},
+		{"neon failed", &fakeHosts{services: map[string]string{"user/gorepo": "srv-1"}, err: failed}, failed, true},
+		{"render refused", &fakeHosts{err: refused}, nil, false},
+		{"neon refused", &fakeHosts{services: map[string]string{"user/gorepo": "srv-1"}, err: refused}, nil, true},
 	} {
-		repo := hostingRepo(t, `{"kind": "webapp", "resources": {"databases": [{"name": "tasks", "type": "postgres"}]}}`)
+		repo := hostingRepo(t, def)
 
-		if err := recordHosting(t.Context(), repo, h); !errors.Is(err, refused) {
-			t.Errorf("got %v, want the refusal", err)
+		if err := recordHosting(t.Context(), repo, tc.hosts); !errors.Is(err, tc.wantErr) || (tc.wantErr == nil) != (err == nil) {
+			t.Errorf("%s: got %v, want %v", tc.name, err, tc.wantErr)
+		}
+
+		// The service found is kept whatever stopped the asking.
+		got, _, err := LoadDefinition(repo.Fs())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if (got.Render != nil) != tc.render || got.Neon != nil {
+			t.Errorf("%s: recorded %+v and %+v", tc.name, got.Render, got.Neon)
 		}
 	}
 }

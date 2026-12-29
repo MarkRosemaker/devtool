@@ -4,12 +4,16 @@ package hosting
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
 
+	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/go-api-libs/api"
 	"github.com/go-api-libs/neon/pkg/neon"
 	"github.com/go-api-libs/render/pkg/render"
 )
@@ -68,7 +72,7 @@ func (f *Finder) RenderService(ctx context.Context, owner, name string) (id, das
 	f.servicesOnce.Do(func() { f.services, f.servicesErr = f.listServices(ctx) })
 
 	if f.servicesErr != nil {
-		return "", "", fmt.Errorf("listing the services on Render: %w", f.servicesErr)
+		return "", "", fmt.Errorf("listing the services on Render: %w", refusal(f.servicesErr))
 	}
 
 	s, ok := f.services[strings.ToLower(owner+"/"+name)]
@@ -125,7 +129,7 @@ func (f *Finder) NeonProject(ctx context.Context, service string, vars []string)
 	for cursor := ""; ; {
 		page, err := f.render.GetEnvVarsForService(ctx, service, &render.GetEnvVarsForServiceParams{Limit: 100, Cursor: cursor})
 		if err != nil {
-			return "", fmt.Errorf("reading the service's variables on Render: %w", err)
+			return "", fmt.Errorf("reading the service's variables on Render: %w", refusal(err))
 		}
 
 		for _, v := range page {
@@ -142,7 +146,7 @@ func (f *Finder) NeonProject(ctx context.Context, service string, vars []string)
 	f.endpointsOnce.Do(func() { f.endpoints, f.endpointsErr = f.listEndpoints(ctx) })
 
 	if f.endpointsErr != nil {
-		return "", fmt.Errorf("listing the databases on Neon: %w", f.endpointsErr)
+		return "", fmt.Errorf("listing the databases on Neon: %w", refusal(f.endpointsErr))
 	}
 
 	for _, name := range vars {
@@ -204,4 +208,17 @@ func (f *Finder) listEndpoints(ctx context.Context) (map[string]string, error) {
 	}
 
 	return endpoints, nil
+}
+
+// refusal is err, marked as maintain.ErrRefused where the host answered that
+// the key may not read it.
+func refusal(err error) error {
+	if e, ok := errors.AsType[*api.Error](err); ok && e.Response != nil {
+		switch e.Response.StatusCode {
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return fmt.Errorf("%w: %w", maintain.ErrRefused, err)
+		}
+	}
+
+	return err
 }

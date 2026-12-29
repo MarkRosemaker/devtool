@@ -2,11 +2,15 @@ package hosting_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/MarkRosemaker/devtool/internal/hosting"
+	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/go-api-libs/api/server"
 	"github.com/go-api-libs/neon/pkg/neon"
 	"github.com/go-api-libs/neon/pkg/neon/neontest"
 	"github.com/go-api-libs/render/pkg/render"
@@ -204,6 +208,27 @@ func TestRefused(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "listing the services on Render") {
 			t.Fatalf("got %v, want the refusal said", err)
 		}
+	}
+}
+
+type refusingVars struct{ *fakeRender }
+
+func (refusingVars) GetEnvVarsForService(context.Context, string, *render.GetEnvVarsForServiceParams) (render.EnvVarWithCursors, error) {
+	return nil, server.NewError(http.StatusForbidden, errors.New("forbidden"))
+}
+
+// TestRefusedKey: a key the host refuses is marked so, and other failures are not.
+func TestRefusedKey(t *testing.T) {
+	f := hosting.New(rendertest.NewClient(t, refusingVars{&fakeRender{}}), neontest.NewClient(t, &fakeNeon{}))
+
+	_, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"})
+	if !errors.Is(err, maintain.ErrRefused) || !strings.Contains(err.Error(), "reading the service's variables on Render: the host refused the key: ") {
+		t.Errorf("got %v, want the refusal marked", err)
+	}
+
+	// 501, as the unimplemented fake answers, is a failure.
+	if _, _, err := hosting.New(rendertest.NewClient(t, refusing{}), nil).RenderService(t.Context(), "alice", "app"); err == nil || errors.Is(err, maintain.ErrRefused) {
+		t.Errorf("got %v, want a failure that is no refusal", err)
 	}
 }
 
