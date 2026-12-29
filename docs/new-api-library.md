@@ -309,7 +309,7 @@ pull request there, and bump it here once merged; a workaround in a library
 is a fix not made. The chain runs cassette, the `openapi-*` tools,
 openapi-codegen, the library, then the code that uses it: merge in that
 order, one pull request per repository, and check a tool's change against
-every library with `devtool downstream` before it merges. Where another
+every library with `devtool downstream --clone-missing` before it merges. Where another
 agent owns the tool, write it a handover. opendrive needed four:
 
 | Repository | What it learned |

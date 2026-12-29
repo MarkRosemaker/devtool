@@ -159,6 +159,7 @@ func TestDownstream(t *testing.T) {
 
 	for name, tc := range map[string]struct {
 		vendor   bool
+		check    Check
 		failOn   string
 		wantErr  string
 		wantRuns []string
@@ -178,6 +179,14 @@ func TestDownstream(t *testing.T) {
 			"TMP/lib: go mod vendor",
 			"TMP/lib: go generate ./...",
 			"TMP/lib: go test ./...",
+			"lib: git worktree remove --force TMP/lib",
+		}},
+		"compile only": {check: Compile, wantRuns: []string{
+			"lib: git worktree add --detach TMP/lib HEAD",
+			"TMP/lib: go mod edit -replace github.com/x/codegen=/src/codegen",
+			"TMP/lib: go mod tidy",
+			"TMP/lib: go generate ./...",
+			"TMP/lib: go vet ./...",
 			"lib: git worktree remove --force TMP/lib",
 		}},
 		"tests fail": {failOn: "go test ./...", wantErr: "go test ./...: failing", wantRuns: []string{
@@ -213,7 +222,12 @@ func TestDownstream(t *testing.T) {
 				return nil, nil
 			}
 
-			res := Downstream(t.Context(), run, dir, "lib", tmp, r)
+			check := tc.check
+			if check == nil {
+				check = Test
+			}
+
+			res := Downstream(t.Context(), run, dir, "lib", tmp, r, check)
 
 			if !reflect.DeepEqual(runs, tc.wantRuns) {
 				t.Fatalf("ran\n%s\nwant\n%s", strings.Join(runs, "\n"), strings.Join(tc.wantRuns, "\n"))
@@ -238,5 +252,38 @@ func write(t *testing.T, path, content string) {
 
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMissing(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "cloned", "go.mod"), "module m\n")
+	write(t, filepath.Join(dir, "file"), "")
+
+	got := Missing(dir, []string{"never", "cloned", "file"})
+	if !reflect.DeepEqual(got, []string{"never", "file"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestClone(t *testing.T) {
+	t.Parallel()
+
+	var got string
+
+	run := func(_ context.Context, d, name string, args ...string) ([]byte, error) {
+		got = d + ": " + strings.Join(append([]string{name}, args...), " ")
+		return []byte("output"), errors.New("refused")
+	}
+
+	out, err := Clone(t.Context(), run, "/tmp/clones", "go-api-libs", "lib")
+	if want := "/tmp/clones: git clone --quiet --depth 1 https://github.com/go-api-libs/lib.git lib"; got != want {
+		t.Errorf("ran %q, want %q", got, want)
+	}
+
+	if err == nil || string(out) != "output" {
+		t.Errorf("got %q, %v: want what git said and its error", out, err)
 	}
 }

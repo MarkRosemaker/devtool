@@ -125,10 +125,20 @@ devtool:
         and runs its tests: what a change to a tool does to the libraries, before it
         merges. Each library is worked on in a worktree of its own, which is removed
         afterwards, so the clones are left as they are. It fails if any library fails.
+        With --config, it names the go-api-libs repositories the portfolio lists that
+        --dir has no clone of, as those went unchecked; with --clone-missing too, it
+        clones them for the run and checks those that are libraries depending on
+        MODULE compile-only: regenerated and vetted, their tests not run.
       flags:
         dir:
           usage: where go-api-libs' repositories are cloned
           default: ''
+        config:
+          usage: the list of repositories, the portfolio's config.json, to name the libraries --dir lacks
+          default: ''
+        clone-missing:
+          usage: clone the libraries --dir lacks for the run, and check them compile-only; needs --config
+          default: false
     publish OWNER/NAME:
       short: Make an API library public and print its showcase post
       long: |-
