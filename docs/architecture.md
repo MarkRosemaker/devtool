@@ -337,9 +337,21 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
   (`unexplained`): a script every page runs before its own, through
   Playwright's `addInitScript`, so it watches a page the app's `serve` gives
   as well, and a button disabled after the page loaded.
+
+  A recorded answer is the one to the same path and query, failing that to
+  the same path, and failing that to one of its shape (`/api/wants/3` for
+  any want). A recording made against a running app, with
+  `http://localhost:8081` before the path, counts by its path and query.
+  The harness runs without a network (`outside`): a script from unpkg.com
+  comes from `smoke/node_modules`, at the version the page asks for, Google's
+  fonts get an empty answer, and a request to any other host fails the test.
+  Every tab, the first and those the app opens, is watched alike, through
+  the browser context, which `app.context` gives.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
-  under `tools`, below. The file is merged, so whatever else the test
-  depends on stays.
+  under `tools`, below, and each package `frontend/index.html` loads from
+  unpkg.com at the version it loads (`unpkgScripts`), which the harness
+  serves from `smoke/node_modules`. The file is merged, so whatever else the
+  test depends on stays.
 - **`smoke/smoke.js`:** the app's own, written once from
   `smoke_starter.js` where there is none. It opens the app, and the app adds
   its screens and checks.

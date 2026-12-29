@@ -6,7 +6,11 @@
 // fails the test on anything a page throws or logs as an error, on a request
 // the API has no recorded answer for, on a file frontend/ does not have, on two
 // of the page's scripts declaring the same name, and on a disabled button that
-// says nothing on hover of why.
+// says nothing on hover of why. It runs without a network: a script the page
+// loads from unpkg.com is served from smoke/node_modules, where devtool pins
+// each one frontend/index.html loads, Google's fonts are left out, and a
+// request to any other host fails the test. Every tab the app opens is watched
+// as its first.
 //
 // smoke.js, beside it, is the app's own: which screens to open, and what to
 // check on them.
@@ -20,6 +24,7 @@
 //
 // app.open(path)                    opens a page and waits for it to settle
 // app.page                          the Playwright page, for anything else
+// app.context                       its context, for the tabs the app opens
 // app.say(type, payload)            a socket message, as if the server sent it,
 //                                   a moment for the page to render it, and
 //                                   then settles
@@ -36,7 +41,10 @@
 // api(request)    an answer of the test's own for a request to /api, as
 //                 {status, body}, or nothing to use the recorded one; request
 //                 is {method, url, path, recorded}, recorded being the answer
-//                 the interactions give, or nothing
+//                 the interactions give, or nothing. A recorded answer is the
+//                 one to the same path and query, failing that to the same
+//                 path, and failing that to one of its shape; a recorded URL
+//                 with a host counts by its path and query.
 // serve(request)  the same for any other path, as {status, type, body}
 // viewport        the page's size, {width: 1280, height: 900} by default
 
@@ -51,6 +59,9 @@ const interactionsFile = path.join(root, 'api', 'interactions.json');
 
 // The webapp library's scripts, from the copy of it the app vendors.
 const shell = path.join(root, 'vendor', 'github.com', 'MarkRosemaker', 'webapp', 'shell');
+
+// The packages the page loads from unpkg.com, as devtool installs them.
+const modules = path.join(__dirname, 'node_modules');
 
 // shared are the library's scripts a page gets, in the order its shell.go adds
 // them. The socket's is without its client, which app.say stands in for, and
@@ -106,22 +117,73 @@ const TYPES = {
   '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
 };
 
+// recordings are the recorded interactions, each with where it asked: its
+// path and query, without the host a recording made against a running app has.
 function recordings() {
   if (!fs.existsSync(interactionsFile)) return [];
 
-  return JSON.parse(fs.readFileSync(interactionsFile, 'utf8'));
+  return JSON.parse(fs.readFileSync(interactionsFile, 'utf8')).map((r) => {
+    const u = new URL(r.request.url, 'http://recorded');
+
+    return { ...r, at: u.pathname + u.search, path: decodeURIComponent(u.pathname) };
+  });
 }
 
 // shaped is a path with its numbers taken out: /api/wants/3 answers for any want.
 const shaped = (p) => p.replace(/\/\d+(?=\/|$)/g, '/N');
 
-// recordedFor is the recorded answer to a request: the same path first, and
-// failing that one of its shape.
-function recordedFor(recorded, method, p) {
-  const ofPath = (r) => r.request.url.split('?')[0];
+// recordedFor is the recorded answer to a request: the same path and query
+// first, then the same path, and failing that one of its shape.
+function recordedFor(recorded, method, url, p) {
+  const asked = (r) => (r.request.method || 'GET') === method;
 
-  return recorded.find((r) => r.request.method === method && ofPath(r) === p) ||
-    recorded.find((r) => r.request.method === method && shaped(ofPath(r)) === shaped(p));
+  return recorded.find((r) => asked(r) && r.at === url) ||
+    recorded.find((r) => asked(r) && r.path === p) ||
+    recorded.find((r) => asked(r) && shaped(r.path) === shaped(p));
+}
+
+// fromModules answers a request to unpkg.com, for <package>@<version>/<file>,
+// from smoke/node_modules, which must hold that version: devtool pins it in
+// smoke/package.json from frontend/index.html.
+function fromModules(url, wrong) {
+  const m = /^\/((?:@[^/]+\/)?[^@/]+)@([^/]+)\/(.+)$/.exec(url.pathname);
+  if (!m) return wrong.push(url.href + ': not a package, version and file, as the harness serves unpkg.com') && null;
+
+  const [, pkg, version, file] = m;
+  const dir = path.join(modules, ...pkg.split('/'));
+  const manifest = path.join(dir, 'package.json');
+  if (!fs.existsSync(manifest)) return wrong.push(url.href + ': smoke/node_modules has no ' + pkg + '; run make tools') && null;
+
+  const installed = JSON.parse(fs.readFileSync(manifest, 'utf8')).version;
+  if (installed !== version) return wrong.push(url.href + ': smoke/node_modules has ' + pkg + ' ' + installed + '; run make tools') && null;
+
+  const at = path.join(dir, file);
+  if (!at.startsWith(dir + path.sep) || !fs.existsSync(at)) return wrong.push(url.href + ': ' + pkg + ' ' + version + ' has no such file') && null;
+
+  return fs.readFileSync(at);
+}
+
+// outside answers what the page asks of another host than the harness's, as
+// it runs without a network.
+function outside(route, wrong) {
+  const url = new URL(route.request().url());
+
+  switch (url.hostname) {
+    case 'unpkg.com': {
+      const body = fromModules(url, wrong);
+      if (!body) return route.abort();
+
+      return route.fulfill({ body, contentType: TYPES[path.extname(url.pathname)] || 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
+    case 'fonts.googleapis.com':
+      return route.fulfill({ body: '', contentType: 'text/css', headers: { 'Access-Control-Allow-Origin': '*' } });
+    case 'fonts.gstatic.com':
+      return route.fulfill({ status: 204 });
+    default:
+      wrong.push(route.request().method() + ' ' + url.href + ': outside the smoke test, which runs without a network');
+
+      return route.abort();
+  }
 }
 
 function server(options, wrong) {
@@ -129,16 +191,18 @@ function server(options, wrong) {
 
   return http.createServer((req, res) => {
     const p = decodeURIComponent(req.url.split('?')[0]);
+    // An answer with no body, such as a 204, has no type, as a server gives it.
     const send = (status, type, body) => {
-      res.writeHead(status, { 'Content-Type': type });
+      res.writeHead(status, body === undefined ? {} : { 'Content-Type': type });
       res.end(body);
     };
+    const json = (body) => (body === undefined ? undefined : JSON.stringify(body));
 
     if (p.startsWith('/api/')) {
-      const found = recordedFor(recorded, req.method, p);
+      const found = recordedFor(recorded, req.method, req.url, p);
       const own = options.api && options.api({ method: req.method, url: req.url, path: p, recorded: found && found.response });
 
-      if (own) return send(own.status || 200, 'application/json', JSON.stringify(own.body));
+      if (own) return send(own.status || 200, 'application/json', json(own.body));
 
       if (!found) {
         wrong.push(req.method + ' ' + p + ': api/interactions.json records no answer for it');
@@ -146,7 +210,7 @@ function server(options, wrong) {
         return send(404, 'application/json', JSON.stringify({ code: 404, message: 'Not Found' }));
       }
 
-      return send(found.response.statusCode || 200, 'application/json', JSON.stringify(found.response.body));
+      return send(found.response.statusCode || 200, 'application/json', json(found.response.body));
     }
 
     // The page, the app's own or frontend/'s, gets the shared scripts.
@@ -197,19 +261,30 @@ async function run(fn, options = {}) {
   const base = 'http://127.0.0.1:' + srv.address().port;
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: options.viewport || { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: options.viewport || { width: 1280, height: 900 } });
 
   let where = '/';
   const opened = [];
 
-  page.on('pageerror', (e) => wrong.push(where + ': ' + e.message));
-  page.on('console', (m) => {
-    // A refused request is told by the server above, with what it was.
-    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) wrong.push(where + ': ' + m.text());
-  });
-  page.on('dialog', (d) => d.accept());
-  await page.exposeFunction('smokeUnexplained', (what) => wrong.push(where + ': a disabled button says nothing on hover of why it is disabled: ' + what));
-  await page.addInitScript(unexplained);
+  // Every tab, the first and those the app opens, is watched alike, and once.
+  const watched = new WeakSet();
+  const watch = (tab) => {
+    if (watched.has(tab)) return;
+    watched.add(tab);
+    tab.on('pageerror', (e) => wrong.push(where + ': ' + e.message));
+    tab.on('console', (m) => {
+      // A refused request is told by the server above, or by outside, with what it was.
+      if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) wrong.push(where + ': ' + m.text());
+    });
+    tab.on('dialog', (d) => d.accept());
+  };
+  context.on('page', watch);
+  await context.exposeFunction('smokeUnexplained', (what) => wrong.push(where + ': a disabled button says nothing on hover of why it is disabled: ' + what));
+  await context.addInitScript(unexplained);
+  await context.route((url) => !url.href.startsWith(base + '/'), (route) => outside(route, wrong));
+
+  const page = await context.newPage();
+  watch(page);
 
   // The requests in flight, by when each began, and when one last began or ended: what settle() waits on.
   const inFlight = new Map();
@@ -219,6 +294,7 @@ async function run(fn, options = {}) {
 
   const app = {
     page,
+    context,
 
     async settle() {
       // Quiet for half a second, as Playwright's networkidle, which answers at once on a page that has loaded, is only
