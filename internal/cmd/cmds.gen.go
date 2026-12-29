@@ -53,7 +53,7 @@ var (
 	downstreamCmd = &cobra.Command{
 		Use:           "downstream MODULE=DIR",
 		Short:         "Regenerate and test every API library against a local checkout of a tool",
-		Long:          "downstream regenerates each API library cloned in --dir with MODULE replaced by\nthe checkout at DIR, such as github.com/MarkRosemaker/openapi-codegen=../openapi-codegen,\nand runs its tests: what a change to a tool does to the libraries, before it\nmerges. Each library is worked on in a worktree of its own, which is removed\nafterwards, so the clones are left as they are. It fails if any library fails.",
+		Long:          "downstream regenerates each API library cloned in --dir with MODULE replaced by\nthe checkout at DIR, such as github.com/MarkRosemaker/openapi-codegen=../openapi-codegen,\nand runs its tests: what a change to a tool does to the libraries, before it\nmerges. Each library is worked on in a worktree of its own, which is removed\nafterwards, so the clones are left as they are. It fails if any library fails.\nWith --config, it names the go-api-libs repositories the portfolio lists that\n--dir has no clone of, as those went unchecked; with --clone-missing too, it\nclones them for the run and checks those that are libraries depending on\nMODULE compile-only: regenerated and vetted, their tests not run.",
 		RunE:          runDownstreamCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -289,6 +289,8 @@ func init() {
 		panic(err)
 	}
 
+	downstreamCmd.PersistentFlags().Bool("clone-missing", false, "clone the libraries --dir lacks for the run, and check them compile-only; needs --config")
+	downstreamCmd.PersistentFlags().String("config", "", "the list of repositories, the portfolio's config.json, to name the libraries --dir lacks")
 	downstreamCmd.PersistentFlags().String("dir", "", "where go-api-libs' repositories are cloned")
 
 	if err := viper.BindPFlags(downstreamCmd.PersistentFlags()); err != nil {

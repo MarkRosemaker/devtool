@@ -39,6 +39,16 @@ func ParseReplacement(s string) (Replacement, error) {
 	return Replacement{Module: module, Dir: abs}, nil
 }
 
+// Check is the step that judges a regenerated library.
+type Check []string
+
+var (
+	// Test runs the library's tests.
+	Test = Check{"go", "test", "./..."}
+	// Compile vets the library, which compiles its tests too without running them.
+	Compile = Check{"go", "vet", "./..."}
+)
+
 // Result is how one library fared.
 type Result struct {
 	Repo string
@@ -88,9 +98,27 @@ func Libraries(dir, module string) ([]string, error) {
 	return repos, nil
 }
 
+// Missing are the repositories of repos that have no clone in dir, in repos' order.
+func Missing(dir string, repos []string) []string {
+	var missing []string
+
+	for _, repo := range repos {
+		if fi, err := os.Stat(filepath.Join(dir, repo)); err != nil || !fi.IsDir() {
+			missing = append(missing, repo)
+		}
+	}
+
+	return missing
+}
+
+// Clone clones owner/repo from GitHub into dir/repo, its last commit only, as Downstream needs no more.
+func Clone(ctx context.Context, run Run, dir, owner, repo string) ([]byte, error) {
+	return run(ctx, dir, "git", "clone", "--quiet", "--depth", "1", "https://github.com/"+owner+"/"+repo+".git", repo)
+}
+
 // Downstream regenerates the library cloned at dir/repo with r standing in for its module, in a worktree of its
-// HEAD under tmp that it removes afterwards, and runs its tests, so the clone is left as it is.
-func Downstream(ctx context.Context, run Run, dir, repo, tmp string, r Replacement) Result {
+// HEAD under tmp that it removes afterwards, and judges it with check, so the clone is left as it is.
+func Downstream(ctx context.Context, run Run, dir, repo, tmp string, r Replacement, check Check) Result {
 	clone := filepath.Join(dir, repo)
 	wt := filepath.Join(tmp, repo)
 
@@ -109,7 +137,7 @@ func Downstream(ctx context.Context, run Run, dir, repo, tmp string, r Replaceme
 		steps = append(steps, []string{"go", "mod", "vendor"})
 	}
 
-	steps = append(steps, []string{"go", "generate", "./..."}, []string{"go", "test", "./..."})
+	steps = append(steps, []string{"go", "generate", "./..."}, check)
 
 	for _, s := range steps {
 		if out, err := run(ctx, wt, s[0], s[1:]...); err != nil {

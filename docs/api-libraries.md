@@ -62,14 +62,22 @@ own beyond what is written by hand. What it cannot do is name things:
 
 ```sh
 devtool downstream --dir ~/go/src/github.com/go-api-libs \
+  --config ~/go/src/github.com/MarkRosemaker/portfolio/config.json --clone-missing \
   github.com/MarkRosemaker/openapi-codegen=../openapi-codegen
 ```
 
-regenerates every library that depends on the tool with the local checkout in
-its place, in a worktree of its own, and runs its tests. Run it on every
-change to openapi-enrich or openapi-codegen before it merges: a change their
-golden tests pass can still break a library, as keeping trailing slashes broke
-yahoo-finance.
+regenerates every library cloned in `--dir` that depends on the tool with the
+local checkout in its place, in a worktree of its own, and runs its tests. Run
+it on every change to openapi-enrich or openapi-codegen before it merges: a
+change their golden tests pass can still break a library, as keeping trailing
+slashes broke yahoo-finance.
+
+A library not cloned in `--dir` is not checked. `--config` names those the
+portfolio lists, so that a pull request says which libraries it checked and
+which it did not. `--clone-missing` clones them for the run and checks them
+compile-only: regenerated and vetted, their tests not run, which is enough to
+catch code of their own that a changed generated type breaks. A library that
+cannot be cloned is named, and the run fails.
 
 ## 6. One session per library
 
