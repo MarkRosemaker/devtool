@@ -15,8 +15,8 @@ require (
 	github.com/MarkRosemaker/ordmap v0.0.0-20261225195847-e4f9f0e8393b
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51
 	github.com/go-api-libs/freepublicapis v0.0.0-20261229051420-6c097886e898
-	github.com/go-api-libs/neon v0.0.0-20261229051341-d43da6dc8e28
-	github.com/go-api-libs/render v0.0.0-20261229131548-ab68031658d9
+	github.com/go-api-libs/neon v0.0.0-20261229170332-47ee39c03a35
+	github.com/go-api-libs/render v0.0.0-20261229170339-562171ff6b56
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
