@@ -73,8 +73,9 @@ one holding the database named by the first of the web app's Postgres
 variables, as `open.go` names them, that is set on the service: its host names
 a Neon compute endpoint, `-pooler` aside, which one listing per run of every
 project's endpoints, with `NEON_API_KEY`, maps to its project. A web app
-Render does not build, or a database not on Neon, stays unrecorded and is
-asked about on the next run.
+Render does not build, a database not on Neon, or a service whose variables
+Render refuses the key (403 Forbidden) stays unrecorded and is asked about on
+the next run.
 
 **`internal/diagnose`** is `devtool diagnose`: how a web app is doing, for
 whoever corrects it. Where `devtool.json` names its service on Render, it

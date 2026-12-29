@@ -4,12 +4,15 @@ package hosting
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
 
+	"github.com/go-api-libs/api"
 	"github.com/go-api-libs/neon/pkg/neon"
 	"github.com/go-api-libs/render/pkg/render"
 )
@@ -124,6 +127,11 @@ func (f *Finder) NeonProject(ctx context.Context, service string, vars []string)
 
 	for cursor := ""; ; {
 		page, err := f.render.GetEnvVarsForService(ctx, service, &render.GetEnvVarsForServiceParams{Limit: 100, Cursor: cursor})
+		if forbidden(err) {
+			// A key may list the services yet be refused their variables: nothing is found, and the next run asks again.
+			return "", nil
+		}
+
 		if err != nil {
 			return "", fmt.Errorf("reading the service's variables on Render: %w", err)
 		}
@@ -152,6 +160,13 @@ func (f *Finder) NeonProject(ctx context.Context, service string, vars []string)
 	}
 
 	return "", nil
+}
+
+// forbidden reports whether Render answered 403 Forbidden.
+func forbidden(err error) bool {
+	var e *api.Error
+
+	return errors.As(err, &e) && e.Response != nil && e.Response.StatusCode == http.StatusForbidden
 }
 
 // endpoint is the Neon compute endpoint a database URL connects to, such as

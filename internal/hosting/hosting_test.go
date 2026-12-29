@@ -3,10 +3,12 @@ package hosting_test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/MarkRosemaker/devtool/internal/hosting"
+	"github.com/go-api-libs/api/server"
 	"github.com/go-api-libs/neon/pkg/neon"
 	"github.com/go-api-libs/neon/pkg/neon/neontest"
 	"github.com/go-api-libs/render/pkg/render"
@@ -190,6 +192,34 @@ func TestWithoutNeon(t *testing.T) {
 
 	if got, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"}); got != "" || err != nil {
 		t.Errorf("%q, %v; want nothing", got, err)
+	}
+}
+
+// refusingVars answers a service's variables with code and the API's own error.
+type refusingVars struct {
+	render.UnimplementedService
+
+	code int
+}
+
+func (f refusingVars) GetEnvVarsForService(context.Context, string, *render.GetEnvVarsForServiceParams) (render.EnvVarWithCursors, error) {
+	return nil, &server.Reply{Code: f.code, Body: render.APIError{Message: "forbidden"}}
+}
+
+// TestVariablesRefused: variables Render refuses the key find nothing, as it refuses them every key that may not see
+// them; any other failure is said.
+func TestVariablesRefused(t *testing.T) {
+	fn := &fakeNeon{endpoints: map[string][]string{"proj-a": {"ep-cool-darkness-123456"}}}
+
+	f := hosting.New(rendertest.NewClient(t, refusingVars{code: http.StatusForbidden}), neontest.NewClient(t, fn))
+	if got, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"}); got != "" || err != nil {
+		t.Errorf("%q, %v; want nothing", got, err)
+	}
+
+	f = hosting.New(rendertest.NewClient(t, refusingVars{code: http.StatusInternalServerError}), neontest.NewClient(t, fn))
+	if _, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"}); err == nil ||
+		!strings.Contains(err.Error(), "reading the service's variables on Render") {
+		t.Errorf("got %v, want the failure said", err)
 	}
 }
 
