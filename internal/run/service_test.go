@@ -45,8 +45,10 @@ type fakeSource struct {
 	tasks       map[string]func(r *fakeRepo) []engine.Task
 	opened      map[string]*fakeRepo
 	onPull      map[string]func()
-	pushErr     map[string]error // the first push's, once
-	pullErr     map[string]error // the first pull's, once
+	pushErr     map[string]error  // the first push's, once
+	pullErr     map[string]error  // the first pull's, once
+	tips        map[string]string // where main is on GitHub, unknown where absent
+	tipErr      map[string]error
 	ran         []string
 }
 
@@ -74,6 +76,8 @@ func newFakeSource(t *testing.T) *fakeSource {
 		onPull:      map[string]func(){},
 		pushErr:     map[string]error{},
 		pullErr:     map[string]error{},
+		tips:        map[string]string{},
+		tipErr:      map[string]error{},
 	}
 }
 
@@ -207,6 +211,14 @@ func (r *fakeRepo) SetDescription(_ context.Context, descr string) error {
 }
 
 func (r *fakeRepo) SetTopics(context.Context, []string) error { return nil }
+
+// tip is where the test put main on GitHub, "" where it put it nowhere.
+func (r *fakeRepo) tip(context.Context) (string, error) {
+	r.src.mu.Lock()
+	defer r.src.mu.Unlock()
+
+	return r.src.tips[r.key], r.src.tipErr[r.key]
+}
 
 // ExecCommand answers go version itself: run for real, with HOME a temporary
 // directory, it fetches a toolchain and records telemetry into it after the

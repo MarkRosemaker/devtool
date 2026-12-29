@@ -782,3 +782,66 @@ func TestGoldenOutputOnMainIsClosedOnceItMatches(t *testing.T) {
 		t.Errorf("closed with %q", comment)
 	}
 }
+
+// tracking gives the clone at dir a main that tracks GitHub's, as a pull
+// leaves it, and returns the commit both are at.
+func tracking(t *testing.T, dir string) string {
+	t.Helper()
+
+	gitRun(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	gitRun(t, dir, "branch", "--quiet", "--set-upstream-to=origin/main", "main")
+
+	return gitRun(t, dir, "rev-parse", "HEAD")
+}
+
+// A failure found on a main that moved during the run is left to the next
+// run, which tests the commit there now: a fix may have merged meanwhile, as
+// lso's did while a run failed without it. One found on the main still there
+// is filed, and so is one where it cannot be asked where main is now, or
+// the commit the run tested is not known.
+func TestAFailureOnAMainThatMovedIsLeftToTheNextRun(t *testing.T) {
+	svc, src, rec := appWithEvents(t, "")
+	dir := filepath.Join(src.base, "alice", "app")
+	tested := tracking(t, dir)
+	moved := strings.Repeat("f", 40)
+
+	for _, c := range []struct {
+		name      string
+		tip       string
+		err       error
+		untracked bool
+		filed     bool
+	}{
+		{name: "main moved", tip: moved},
+		{name: "main is where it was", tip: tested, filed: true},
+		{name: "main cannot be asked", err: errors.New("connection refused"), filed: true},
+		// Last, as it leaves the clone tracking nothing.
+		{name: "the commit tested is not known", tip: moved, untracked: true, filed: true},
+	} {
+		if c.untracked {
+			gitRun(t, dir, "branch", "--unset-upstream", "main")
+		}
+
+		src.issues["alice/app"] = nil
+		src.tips["alice/app"], src.tipErr["alice/app"] = c.tip, c.err
+		src.coverErrs["alice/app"] = []error{testsFail(failingOutput)}
+
+		if err := svc.Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+
+		issues := src.issues["alice/app"]
+		if filed := len(issues) == 1; filed != c.filed || len(issues) > 1 {
+			t.Errorf("%s: filed %d issues, want filed %t", c.name, len(issues), c.filed)
+			continue
+		}
+
+		if c.filed && !c.untracked && !strings.Contains(issues[0].GetBody(), "/commit/"+tested+")") {
+			t.Errorf("%s: the issue does not name %s, the commit tested:\n%s", c.name, tested, issues[0].GetBody())
+		}
+	}
+
+	if got := issueEvents(rec); len(got) != 3 {
+		t.Errorf("issue events = %q, want the three filed", got)
+	}
+}

@@ -219,7 +219,10 @@ main once it builds, golden output main differed from once it matches, since
 the golden build is the same every time, coverage once it is back at its
 floor, and any other failure once a run succeeds. Tests failing
 on main are left for a person to close, since one run passing does not show
-that a test failing now and then is fixed. Each issue filed or closed
+that a test failing now and then is fixed. A run that fails files nothing
+where `main` has moved on GitHub since it pulled: the commit there now may
+not fail the same way, as when a fix merges while the run is under way, and
+the next run tests it and files what is left. Each issue filed or closed
 is told to the stream as `issue_filed` or `issue_closed`, for patchpal to link. `GITHUB_TOKEN`
 needs permission to write issues and labels for this; a failure to file is
 logged, never the run's.

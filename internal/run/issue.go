@@ -533,8 +533,10 @@ func (s *Service) reportIssues(ctx context.Context, u *unit, spec engine.Spec, r
 	if res.Err != nil {
 		once()
 
-		r, ok, err := reportOf(res, spec, run)
-		if err != nil {
+		if tip := movedFrom(ctx, u.repo, run.Commit); tip != "" {
+			log.InfoContext(ctx, "filed nothing: main moved during the run, and the next run tests it",
+				"tested", run.Commit, "main", tip, "error", res.Err)
+		} else if r, ok, err := reportOf(res, spec, run); err != nil {
 			log.WarnContext(ctx, "could not write an issue", "error", err)
 		} else if ok {
 			issue, err := fileReport(ctx, u.repo, r)
@@ -558,6 +560,32 @@ func (s *Service) reportIssues(ctx context.Context, u *unit, spec engine.Spec, r
 	if err != nil {
 		log.WarnContext(ctx, "could not close the issues the run found fixed", "error", err)
 	}
+}
+
+// movedFrom returns the commit repo's default branch is at on GitHub where it
+// has moved on from tested, the commit the run found it at, and "" where it
+// has not or either is not known. A failure the run found may be gone from
+// the commit there now, as when a fix merges while the run that failed
+// without it is under way: the run files nothing, and the next one, which
+// tests the new commit, files what is left.
+func movedFrom(ctx context.Context, repo maintainedRepo, tested string) string {
+	if tested == unknown {
+		return ""
+	}
+
+	tip, err := repo.tip(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "could not ask where main is now, so the failure is filed as found",
+			"repo", repo.String(), "error", err)
+
+		return ""
+	}
+
+	if tip == tested {
+		return ""
+	}
+
+	return tip
 }
 
 // fileReport files r on repo, or refreshes the open issue it was filed as,
@@ -662,11 +690,14 @@ func closeFixed(ctx context.Context, repo maintainedRepo, spec engine.Spec, res 
 	return closed, nil
 }
 
-// commandOutput is what a command says in the repository, or "unknown".
+// unknown is what [commandOutput] gives where the command failed.
+const unknown = "unknown"
+
+// commandOutput is what a command says in the repository, or [unknown].
 func commandOutput(ctx context.Context, repo maintainedRepo, name string, args ...string) string {
 	out, err := repo.ExecCommand(ctx, name, args...)
 	if err != nil {
-		return "unknown"
+		return unknown
 	}
 
 	return strings.TrimSpace(string(out))
