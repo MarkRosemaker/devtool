@@ -81,7 +81,8 @@ service where any other failure stops it at the database.
 **`internal/diagnose`** is `devtool diagnose`: how a web app is doing, for
 whoever corrects it. Where `devtool.json` names its service on Render, it
 reads the last three deploys, the events Render recorded and up to 2000 lines
-of the logs, newest first in pages of 100, then turns them oldest first.
+of the logs, newest first in pages of 100 (each page oldest first, whatever
+Render's documentation says), then sorts them by time.
 Otherwise the app runs on its owner's machine: it reads the files the app
 wrote under `logs/` (`MarkRosemaker/logutil`), those changed since `--since`
 and the newest always, asks the app's `/health` at the port in `devtool.json`,
