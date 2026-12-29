@@ -129,6 +129,11 @@ The library serves the rest, the same way in every web app:
   `android-chrome-512x512.png`, `themeColor` and `backgroundColor`. devtool
   sets `"pwa": true` once all four are there, and while it is set refuses to
   run without them.
+- **The icons:** where `icons/icon.svg` holds the app's mark, `make icons`
+  draws them all from it with `smoke/icons.cjs`, which devtool rewrites every
+  run. Edit the mark, run `make icons`, and commit what it draws.
+  [devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/icons.md)
+  gives the style the owner's apps share.
 - **Sign-in:** `"auth": true` lets only the one user in, in the cloud.
 - **The server:** it listens on `$PORT` where the host sets it. On a signal
   it finishes the requests in flight before `setup`'s closing function runs.
@@ -231,6 +236,16 @@ An answer the interactions do not record, such as a refusal, comes from the
 under `tools`, and maintained runs move it to the latest release. devtool
 writes it into `smoke/package.json` and keeps anything else the test depends
 on there.
+
+### Diagnosing it
+
+Where the app misbehaves, or to see how it is doing before changing it,
+start from `devtool diagnose`, as devtool's
+[diagnose skill](https://github.com/MarkRosemaker/devtool/blob/main/.claude/skills/diagnose/SKILL.md)
+says: its warnings and errors grouped, and the lines leading up to the
+latest. It runs on the owner's machine alone, which you have no access
+to and never ask for: ask the owner to run `devtool diagnose` in the app's
+folder and paste what it copies.
 
 ## Keeping the documents true
 

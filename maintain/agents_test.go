@@ -823,3 +823,41 @@ func TestTheDefaultBranch(t *testing.T) {
 		})
 	}
 }
+
+// TestGenerateAgentsDiagnosing: a web app's AGENTS.md says who runs devtool
+// diagnose: the agent where the app is on Render, the owner where it runs on
+// their machine.
+func TestGenerateAgentsDiagnosing(t *testing.T) {
+	for _, tc := range []struct{ def, want, not string }{
+		{
+			def:  `{"kind": "webapp", "webapp": {"port": 8080, "auth": true}, "render": {"service": "srv-1", "dashboard": "d"}}`,
+			want: "It runs on Render, so run it yourself, here",
+			not:  "owner's machine",
+		},
+		{
+			def:  `{"kind": "webapp", "webapp": {"port": 8080, "auth": true}}`,
+			want: "names no service\non Render yet: ask the owner for the logs.",
+			not:  "run it yourself",
+		},
+		{
+			def:  `{"kind": "webapp", "webapp": {"port": 8080}}`,
+			want: "It runs on the owner's machine alone, which you have no access\nto and never ask for",
+			not:  "run it yourself",
+		},
+	} {
+		fs := afero.NewMemMapFs()
+		writeFile(t, fs, DefinitionPath, tc.def)
+
+		got := generateAgentsAndRead(t, fs)
+		if !strings.Contains(got, "### Diagnosing it") || !strings.Contains(got, tc.want) || strings.Contains(got, tc.not) {
+			t.Errorf("%s: AGENTS.md lacks %q, or says %q", tc.def, tc.want, tc.not)
+		}
+	}
+
+	fs := afero.NewMemMapFs()
+	writeFile(t, fs, DefinitionPath, `{"kind": "library"}`)
+
+	if got := generateAgentsAndRead(t, fs); strings.Contains(got, "Diagnosing") {
+		t.Error("a library's AGENTS.md says how to diagnose a web app")
+	}
+}

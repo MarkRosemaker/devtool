@@ -92,9 +92,11 @@ relies on them.
 
 ## 4. Installed, and notifying
 
-- **Icons.** Draw one mark as `icons/icon.svg` and render the files the
-  generated `AGENTS.md` names from it, with a `make icons` target in `mk/`,
-  as the Playhouse does. Show the owner the mark before the pull request.
+- **Icons.** Draw one mark as `icons/icon.svg`; devtool then adds
+  `make icons`, which renders the files the generated `AGENTS.md` names.
+  [icons.md](icons.md) gives the style the owner's apps share, the files, and
+  how to find the mark with the owner: show candidates beside the family
+  before any pull request.
 - **Notifications reach the owner alone.** The generated `AGENTS.md` says why
   `hub.Notify` does not do where a program may connect, and what to do
   instead. The Playhouse's `internal/listeners` is that, with a test double

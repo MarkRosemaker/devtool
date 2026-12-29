@@ -76,6 +76,21 @@ project's endpoints, with `NEON_API_KEY`, maps to its project. A web app
 Render does not build, or a database not on Neon, stays unrecorded and is
 asked about on the next run.
 
+**`internal/diagnose`** is `devtool diagnose`: how a web app is doing, for
+whoever corrects it. Where `devtool.json` names its service on Render, it
+reads the last three deploys, the events Render recorded and up to 2000 lines
+of the logs, newest first in pages of 100, then turns them oldest first.
+Otherwise the app runs on its owner's machine: it reads the files the app
+wrote under `logs/` (`MarkRosemaker/logutil`), those changed since `--since`
+and the newest always, asks the app's `/health` at the port in `devtool.json`,
+and copies the summary to the clipboard. An agent has no access to that
+machine, so the owner runs it and pastes what it copied. Each line is read
+as slog's JSON, or as a message where it is not. Warnings and errors are
+grouped by level, message and error with every run of digits taken as one,
+so an error naming a port or an ID groups with the same one naming another.
+The generated `AGENTS.md` of a web app says who runs it, and devtool's
+`diagnose` skill how to act on it.
+
 **`internal/sweep`** is the clones on the owner's own machine, under
 `$GOPATH/src/github.com/OWNER/NAME`, which it removes to free disk space. It
 removes only a clone that loses nothing: it fetches origin, which has to be on

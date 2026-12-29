@@ -96,6 +96,27 @@ devtool:
         made from where a schema is rather than what it holds, such as ListUserOkItem or
         ItemListElementItemItem, for a reviewer to rename after what they hold. It
         changes nothing, and finding names is no failure.
+    diagnose:
+      short: Sum up how this web app is doing, for whoever corrects it
+      long: |-
+        diagnose sums up the web app you are standing in: how it stands, its warnings
+        and errors grouped by what they say, with how often and when, and the lines
+        leading up to the latest. Where devtool.json names its service on Render, it
+        reads the last deploys, what Render saw and the logs from Render, with
+        RENDER_API_KEY. Otherwise the app runs on this machine: it reads the files the
+        app wrote under logs/, asks its health check, and copies the summary to the
+        clipboard, for its owner to paste where it is needed. --log reads the files
+        given instead.
+      flags:
+        since:
+          usage: how far back to read, such as 2h or 7d
+          default: 24h
+        log:
+          usage: a log file to read instead, as the app wrote it; give one per file
+          default: []
+        lines:
+          usage: how many lines leading up to the latest warning or error to show
+          default: 30
     downstream MODULE=DIR:
       short: Regenerate and test every API library against a local checkout of a tool
       long: |-

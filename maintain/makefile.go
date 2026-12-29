@@ -130,6 +130,10 @@ type repoShape struct {
 	// frontend in a real browser.
 	Smoke bool
 
+	// Icons is true for a web app with icons/icon.svg, whose icons
+	// smoke/icons.cjs draws.
+	Icons bool
+
 	// Benchmarks is true where some test file defines one, so a bench
 	// target is worth having.
 	Benchmarks bool
@@ -264,6 +268,14 @@ func houseTargets(shape repoShape) []makeTarget {
 			Comment: "Renders the frontend in a browser, failing on any console error or uncaught exception.",
 			Recipe:  []string{"cd " + smokeDir + " && node " + smokeScript},
 		}}
+	}
+
+	if shape.Icons {
+		smoke = append(smoke, makeTarget{
+			Name:    iconsTarget,
+			Comment: "Draws frontend/'s icons again from " + iconSource + ", with the smoke test's Playwright.",
+			Recipe:  []string{"cd " + smokeDir + " && node " + iconRenderer},
+		})
 	}
 
 	var bench []makeTarget
@@ -682,6 +694,10 @@ func readRepoShape(fs afero.Fs, name string) (repoShape, error) {
 	}
 
 	shape.Smoke = hasSmoke(def)
+
+	if shape.Icons, err = hasIcons(fs, def); err != nil {
+		return repoShape{}, err
+	}
 
 	if def.Kind == KindAPILib {
 		if shape.Record, err = recordPackage(fs); err != nil {
