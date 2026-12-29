@@ -403,12 +403,15 @@ func size(path string, visit func(string, fs.DirEntry, fs.FileInfo) bool) (int64
 	var total int64
 
 	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+		var info fs.FileInfo
+		if err == nil {
+			info, err = d.Info()
 		}
 
-		info, err := d.Info()
-		if err != nil {
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && p != path:
+			return nil // gone since its folder was listed, as git's lock files come and go
+		case err != nil:
 			return err
 		}
 
