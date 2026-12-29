@@ -37,6 +37,11 @@ anything that is not on the remote yet.
   [docs/api-libraries.md](docs/api-libraries.md) describes.
 - **Reviews:** `devtool reviews` lists which repository is next to be gone
   over, as [docs/review.md](docs/review.md) describes.
+- **Diagnosing a web app:** `devtool diagnose` sums up how one is doing,
+  from Render or from the log files it writes locally: its warnings and errors
+  grouped, and the lines leading up to the latest. The
+  [diagnose skill](.claude/skills/diagnose/SKILL.md) is how an agent acts on
+  it.
 - **Disk space:** `devtool sweep` removes the clones under
   `$GOPATH/src/github.com` left alone for half a year that GitHub holds every
   commit of, once `--remove` says so. It lists what keeps the others, such as

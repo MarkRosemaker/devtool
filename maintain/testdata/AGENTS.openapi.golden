@@ -232,6 +232,16 @@ under `tools`, and maintained runs move it to the latest release. devtool
 writes it into `smoke/package.json` and keeps anything else the test depends
 on there.
 
+### Diagnosing it
+
+Where the app misbehaves, or to see how it is doing before changing it,
+start from `devtool diagnose`, as devtool's
+[diagnose skill](https://github.com/MarkRosemaker/devtool/blob/main/.claude/skills/diagnose/SKILL.md)
+says: its warnings and errors grouped, and the lines leading up to the
+latest. It runs on the owner's machine alone, which you have no access
+to and never ask for: ask the owner to run `devtool diagnose` in the app's
+folder and paste what it copies.
+
 ## Keeping the documents true
 
 - Say what is, concisely. Not what was or how it came to be: that is git's.

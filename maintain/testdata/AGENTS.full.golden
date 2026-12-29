@@ -303,6 +303,15 @@ under `tools`, and maintained runs move it to the latest release. devtool
 writes it into `smoke/package.json` and keeps anything else the test depends
 on there.
 
+### Diagnosing it
+
+Where the app misbehaves, or to see how it is doing before changing it,
+start from `devtool diagnose`, as devtool's
+[diagnose skill](https://github.com/MarkRosemaker/devtool/blob/main/.claude/skills/diagnose/SKILL.md)
+says: its warnings and errors grouped, and the lines leading up to the
+latest. It runs in the cloud, but `devtool.json` names no service
+on Render yet: ask the owner for the logs.
+
 ## Keeping the documents true
 
 - Say what is, concisely. Not what was or how it came to be: that is git's.

@@ -39,6 +39,16 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// diagnoseCmd is the diagnose command.
+	diagnoseCmd = &cobra.Command{
+		Use:           "diagnose",
+		Short:         "Sum up how this web app is doing, for whoever corrects it",
+		Long:          "diagnose sums up the web app you are standing in: how it stands, its warnings\nand errors grouped by what they say, with how often and when, and the lines\nleading up to the latest. Where devtool.json names its service on Render, it\nreads the last deploys, what Render saw and the logs from Render, with\nRENDER_API_KEY. Otherwise the app runs on this machine: it reads the files the\napp wrote under logs/, asks its health check, and copies the summary to the\nclipboard, for its owner to paste where it is needed. --log reads the files\ngiven instead.",
+		RunE:          runDiagnoseCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// downstreamCmd is the downstream command.
 	downstreamCmd = &cobra.Command{
 		Use:           "downstream MODULE=DIR",
@@ -235,6 +245,7 @@ func init() {
 	viper.AutomaticEnv()
 
 	devtoolCmd.AddCommand(candidatesCmd)
+	devtoolCmd.AddCommand(diagnoseCmd)
 	devtoolCmd.AddCommand(downstreamCmd)
 	devtoolCmd.AddCommand(hugoCmd)
 	hugoCmd.AddCommand(hugoDepsCmd)
@@ -267,6 +278,14 @@ func init() {
 	candidatesCmd.PersistentFlags().Int("min-health", 80, "the least health, in percent, an API is listed with")
 
 	if err := viper.BindPFlags(candidatesCmd.PersistentFlags()); err != nil {
+		panic(err)
+	}
+
+	diagnoseCmd.PersistentFlags().Int("lines", 30, "how many lines leading up to the latest warning or error to show")
+	diagnoseCmd.PersistentFlags().StringArray("log", []string{}, "a log file to read instead, as the app wrote it; give one per file")
+	diagnoseCmd.PersistentFlags().String("since", "24h", "how far back to read, such as 2h or 7d")
+
+	if err := viper.BindPFlags(diagnoseCmd.PersistentFlags()); err != nil {
 		panic(err)
 	}
 
