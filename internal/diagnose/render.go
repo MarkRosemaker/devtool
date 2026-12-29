@@ -105,7 +105,8 @@ func renderLogs(ctx context.Context, c *render.Client, owner, service string, si
 		params.StartTime, params.EndTime = page.NextStartTime, page.NextEndTime
 	}
 
-	slices.Reverse(entries)
+	// Render gives the newest page first, each oldest first.
+	slices.SortStableFunc(entries, func(a, b Entry) int { return a.Time.Compare(b.Time) })
 
 	return entries, nil
 }

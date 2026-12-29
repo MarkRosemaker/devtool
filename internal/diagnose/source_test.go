@@ -236,6 +236,9 @@ func (f *fakeRender) ListLogs(_ context.Context, p render.ListLogsParams) (*rend
 		page.HasMore, page.NextStartTime, page.NextEndTime = true, p.StartTime.Add(time.Second), page.Logs[n-1].Timestamp
 	}
 
+	// As Render does: the newest page first, and each page oldest first.
+	slices.Reverse(page.Logs)
+
 	return &page, nil
 }
 

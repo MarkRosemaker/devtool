@@ -4,12 +4,17 @@ package hosting
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"sync"
 
+	"github.com/MarkRosemaker/devtool/maintain"
+	"github.com/go-api-libs/api"
 	"github.com/go-api-libs/neon/pkg/neon"
 	"github.com/go-api-libs/render/pkg/render"
 )
@@ -29,35 +34,40 @@ type Finder struct {
 	services     map[string]render.Service // by repository, as owner/name in lower case
 	servicesErr  error
 
-	endpointsOnce sync.Once
-	endpoints     map[string]string // project by compute endpoint
-	endpointsErr  error
+	projectsOnce sync.Once
+	projects     map[string][]string // project IDs by name, in lower case
+	projectsErr  error
 }
 
-// FromEnv is a finder with the keys in the environment, or nil where Render's
-// is not set: Neon's alone finds nothing, since a database is found through
-// its service's variables.
+// FromEnv is a finder with the keys in the environment, each asking only
+// its own host, or nil where neither is set.
 func FromEnv() (*Finder, error) {
-	if os.Getenv(RenderKeyEnv) == "" {
-		return nil, nil //nolint:nilnil // no key, no finder
+	var (
+		r   *render.Client
+		n   *neon.Client
+		err error
+	)
+
+	if os.Getenv(RenderKeyEnv) != "" {
+		if r, err = render.NewClient(); err != nil {
+			return nil, err
+		}
 	}
 
-	r, err := render.NewClient()
-	if err != nil {
-		return nil, err
-	}
-
-	var n *neon.Client
 	if os.Getenv(NeonKeyEnv) != "" {
 		if n, err = neon.NewClient(); err != nil {
 			return nil, err
 		}
 	}
 
+	if r == nil && n == nil {
+		return nil, nil //nolint:nilnil // no key, no finder
+	}
+
 	return New(r, n), nil
 }
 
-// New is a finder asking these clients; n may be nil.
+// New is a finder asking these clients; either may be nil.
 func New(r *render.Client, n *neon.Client) *Finder {
 	return &Finder{render: r, neon: n}
 }
@@ -65,10 +75,14 @@ func New(r *render.Client, n *neon.Client) *Finder {
 // RenderService is the service built from github.com/owner/name, with its
 // dashboard's address, or "" where Render builds none from it.
 func (f *Finder) RenderService(ctx context.Context, owner, name string) (id, dashboard string, err error) {
+	if f.render == nil {
+		return "", "", nil
+	}
+
 	f.servicesOnce.Do(func() { f.services, f.servicesErr = f.listServices(ctx) })
 
 	if f.servicesErr != nil {
-		return "", "", fmt.Errorf("listing the services on Render: %w", f.servicesErr)
+		return "", "", fmt.Errorf("listing the services on Render: %w", refusal(f.servicesErr))
 	}
 
 	s, ok := f.services[strings.ToLower(owner+"/"+name)]
@@ -112,70 +126,41 @@ func gitHubRepo(repo string) (string, bool) {
 	return strings.ToLower(strings.TrimSuffix(strings.Trim(u.Path, "/"), ".git")), true
 }
 
-// NeonProject is the Neon project of the first of the variables, set on the
-// service, that holds a database on Neon, or "" where none does or there is
-// no key for Neon.
-func (f *Finder) NeonProject(ctx context.Context, service string, vars []string) (string, error) {
+// NeonProject is the Neon project named as the app is, in any case, or ""
+// where none is, or more than one.
+func (f *Finder) NeonProject(ctx context.Context, name string) (string, error) {
 	if f.neon == nil {
 		return "", nil
 	}
 
-	set := map[string]string{}
+	f.projectsOnce.Do(func() { f.projects, f.projectsErr = f.listProjects(ctx) })
 
-	for cursor := ""; ; {
-		page, err := f.render.GetEnvVarsForService(ctx, service, &render.GetEnvVarsForServiceParams{Limit: 100, Cursor: cursor})
-		if err != nil {
-			return "", fmt.Errorf("reading the service's variables on Render: %w", err)
-		}
-
-		for _, v := range page {
-			set[v.EnvVar.Key] = v.EnvVar.Value
-		}
-
-		if len(page) < 100 {
-			break
-		}
-
-		cursor = string(page[len(page)-1].Cursor)
+	if f.projectsErr != nil {
+		return "", fmt.Errorf("listing the projects on Neon: %w", refusal(f.projectsErr))
 	}
 
-	f.endpointsOnce.Do(func() { f.endpoints, f.endpointsErr = f.listEndpoints(ctx) })
-
-	if f.endpointsErr != nil {
-		return "", fmt.Errorf("listing the databases on Neon: %w", f.endpointsErr)
+	ids := f.projects[strings.ToLower(name)]
+	if len(ids) > 1 {
+		slog.WarnContext(ctx, "more than one project on Neon is named as the app: none is recorded",
+			slog.String("app", name), slog.Any("projects", ids))
 	}
 
-	for _, name := range vars {
-		if project, ok := f.endpoints[endpoint(set[name])]; ok {
-			return project, nil
-		}
+	if len(ids) != 1 {
+		return "", nil
 	}
 
-	return "", nil
+	return ids[0], nil
 }
 
-// endpoint is the Neon compute endpoint a database URL connects to, such as
-// ep-cool-darkness-123456 for one at ep-cool-darkness-123456-pooler.….neon.tech.
-func endpoint(dbURL string) string {
-	u, err := url.Parse(dbURL)
-	if err != nil {
-		return ""
-	}
-
-	label, _, _ := strings.Cut(u.Hostname(), ".")
-
-	return strings.TrimSuffix(label, "-pooler")
-}
-
-// listEndpoints maps each compute endpoint of every project, in each of the
-// organizations the key sees, to its project.
-func (f *Finder) listEndpoints(ctx context.Context) (map[string]string, error) {
+// listProjects maps the name of every project, in each of the organizations
+// the key sees, in lower case, to their IDs.
+func (f *Finder) listProjects(ctx context.Context) (map[string][]string, error) {
 	orgs, err := f.neon.GetCurrentUserOrganizations(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	endpoints := map[string]string{}
+	named := map[string][]string{}
 
 	for _, org := range orgs.Organizations {
 		for cursor := ""; ; {
@@ -185,14 +170,8 @@ func (f *Finder) listEndpoints(ctx context.Context) (map[string]string, error) {
 			}
 
 			for _, p := range projects.Projects {
-				eps, err := f.neon.ListProjectEndpoints(ctx, p.ID)
-				if err != nil {
-					return nil, err
-				}
-
-				for _, ep := range eps.Endpoints {
-					endpoints[ep.ID] = p.ID
-				}
+				name := strings.ToLower(p.Name)
+				named[name] = append(named[name], p.ID)
 			}
 
 			if len(projects.Projects) < 400 || projects.Pagination.Cursor == "" {
@@ -203,5 +182,18 @@ func (f *Finder) listEndpoints(ctx context.Context) (map[string]string, error) {
 		}
 	}
 
-	return endpoints, nil
+	return named, nil
+}
+
+// refusal is err, marked as maintain.ErrRefused where the host answered that
+// the key may not read it.
+func refusal(err error) error {
+	if e, ok := errors.AsType[*api.Error](err); ok && e.Response != nil {
+		switch e.Response.StatusCode {
+		case http.StatusUnauthorized, http.StatusForbidden:
+			return fmt.Errorf("%w: %w", maintain.ErrRefused, err)
+		}
+	}
+
+	return err
 }
