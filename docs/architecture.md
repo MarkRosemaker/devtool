@@ -424,8 +424,8 @@ writes `"type": "sqlite"` into the file. A database named `foo` is package `foo`
 | `migrations/<version>_<title>.up.sql` | the schema, written by hand; the first is the initial state |
 | `queries/*.sql` | sqlc queries, written by hand |
 | `sqlc.yaml`, `generate.go` | written by devtool: sqlc's configuration, and the directive that runs it there |
-| `migrate.go` | written by devtool: the migrations embedded, and `Migrate` to apply them |
-| `open.go` | written by devtool: `DB`, which is every query plus `WithTx` and `Close`; `Open`, which creates, configures and migrates a database file and returns one; and `Path`, `~/.<repo>/<name>.db`, or for a database declared `"per": "world"`, `Path(world)`, `~/.<repo>/<world>/<name>.db` |
+| `migrate.go` | written by devtool: the migrations embedded, and `Migrate` to apply them, through the webapp library |
+| `open.go` | written by devtool: `DB`, which is every query plus `WithTx` and `Close`; `Open`, which has the webapp library create, configure and migrate a database file and returns one; and `Path`, `~/.<repo>/<name>.db`, or for a database declared `"per": "world"`, `Path(world)`, `~/.<repo>/<world>/<name>.db` |
 | `db.go`, `models.go`, `*.sql.go` | written by sqlc, through `go generate` |
 
 A database declared with no migrations gets an example: a first migration
@@ -442,6 +442,16 @@ the example's types need, then `go mod tidy`, and `go mod vendor` where the
 repository vendors, so this is the one part of a run that reaches the
 network.
 
+`open.go` and `migrate.go` are a few lines each. What they do is the webapp
+library's, in its `database/sqlite` and `database/postgres` packages, tested
+there once: they hand it the database's name, its driver, path or address,
+and its embedded migrations. So a fix to opening, migrating or logging a
+database reaches every app with the next dependency bump, as the rest of the
+library does. devtool requires the webapp library at least at
+`webappDatabase`, the first release with those packages, running `go get`
+for it where `go.mod` has an older one, and settles the module whenever it
+writes either file anew.
+
 Everything sits in one package directory because `go:embed` cannot reach
 outside it, and because `go generate` runs a directive in its own package's
 directory: there, sqlc finds `sqlc.yaml` unasked, with paths relative to it.
@@ -453,8 +463,8 @@ word; the database; and how long it took. Never its arguments, which are the
 data the database holds. A query is logged at debug level, and at warning
 level where it failed or took longer than `slowQuery`, 250ms; a row that is
 not there is an answer, not a failure. A SQLite database's `open.go` hands
-sqlc's `Queries` a `logged` wrapper around the `*sql.DB` or the transaction,
-and a Postgres one sets pgx's `Tracer` on the pool. Migrations, on a
+sqlc's `Queries` the webapp library's `sqlite.Logged` around the `*sql.DB` or
+the transaction; `postgres.Open` sets pgx's `Tracer` on the pool. Migrations, on a
 connection of their own, are not logged.
 
 sqlc is a tool like golangci-lint. devtool pins it in `tools` wherever a
@@ -511,14 +521,15 @@ A database declared `"type": "postgres"` lives on a server, reached at a
 `LIFEFLOW_DATABASE_URL`, and after the database too where a repository has
 more than one, `LIFEFLOW_TASKS_DATABASE_URL`; `open.go` has it as `EnvURL`.
 A test never reads a URL. `<name>test/`, generated beside the package, is
-how it opens the database: `Open(t)` starts the test binary's own Postgres
-the first time (`server.go`), gives the test a schema of its own
-(`TestSchemaPrefix` and a hash of its name), migrates it through
-`search_path`, and drops it when the test ends. It opens the schema with
+how it opens the database: `Open(t)` has the webapp library's
+`postgrestest.URL(t)` start the test binary's own Postgres the first time,
+give the test a schema of its own
+(`TestSchemaPrefix` and a hash of its name) and drop it when the test ends,
+and migrates it through `search_path`. It opens the schema with
 the package's `OpenURL`, at its address, rather than by setting `EnvURL`,
 which is the whole process's: `t.Setenv` would keep every test that opens
 the database from running in parallel. The server is zonky's build
-of Postgres 17 (`testPostgresVersion`, the major version Neon runs) from
+of Postgres 17 (the major version Neon runs, pinned in the webapp library) from
 Maven Central, checked against its SHA-256, unpacked once into the user's
 cache, and started on a free port of `127.0.0.1` in a temporary folder. It
 allows ten connections for each test that may run in parallel

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"go/format"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ func databaseRepo(t *testing.T) *fakeRepo {
 	repo := &fakeRepo{}
 	fs := repo.Fs()
 
-	writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire modernc.org/sqlite v1.0.0\n")
+	writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire (\n\tmodernc.org/sqlite v1.0.0\n\t"+webappModule+" "+webappDatabase+"\n)\n")
 	writeFile(t, fs, DefinitionPath, `{"resources": {"databases": [{"name": "user"}]}}`+"\n")
 	writeFile(t, fs, "databases/user/migrations/001_initial.up.sql",
 		"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL);\n")
@@ -50,9 +51,13 @@ func TestDatabasesWritesTheFiles(t *testing.T) {
 			"db_type: \"DATE\"\n            nullable: true\n            go_type:\n              import: \"cloud.google.com/go/civil\"\n              type: \"Date\"\n              pointer: true",
 		},
 		"databases/user/generate.go": {"package user\n", "//go:generate sqlc generate\n"},
-		"databases/user/migrate.go":  {"package user\n", "//go:embed migrations/*.up.sql", "func Migrate("},
+		"databases/user/migrate.go": {
+			"package user\n", "//go:embed migrations/*.up.sql", "func Migrate(",
+			"return sqlite.Migrate(ctx, db, Migrations)",
+		},
 		"databases/user/open.go": {
-			"package user\n", `_ "modernc.org/sqlite"`, `sql.Open("sqlite", "file:"+path+"?"+options)`, "_txlock=immediate",
+			"package user\n", `_ "modernc.org/sqlite"`, `"github.com/MarkRosemaker/webapp/database/sqlite"`,
+			"sqlite.Open(ctx, sqlite.Config{", `Name:       "user",`, `Driver:     "sqlite",`, "Migrations: Migrations,",
 			`filepath.Join(home, ".gorepo", "user.db")`, "type DB struct",
 			"func Open(ctx context.Context, path string) (*DB, error)",
 			"func (d *DB) Close() error", "func (d *DB) WithTx(",
@@ -89,34 +94,19 @@ func TestPostgresDatabase(t *testing.T) {
 		"databases/user/generate.go": {"package user\n", "//go:generate sqlc generate\n"},
 		"databases/user/migrate.go": {
 			"package user\n", "//go:embed migrations/*.up.sql", "func Migrate(ctx context.Context, conn *pgx.Conn) error",
-			"pg_advisory_xact_lock", "schema_migrations", "pgx.QueryExecModeSimpleProtocol",
-			"func lockOf(ctx context.Context, conn *pgx.Conn) (int64, error)", "hashtext(current_schema())",
-			"apply(ctx, conn, m, lock)",
+			"return postgres.Migrate(ctx, conn, Migrations)",
 		},
 		"databases/user/open.go": {
 			"package user\n", "func Open(ctx context.Context) (*DB, error)", "return OpenURL(ctx, dsn)",
-			"func OpenURL(ctx context.Context, dsn string) (*DB, error)", "pool.Ping(ctx)",
-			`const EnvURL = "GOREPO_DATABASE_URL"`, "if testing.Testing() {", "func testOnly(dsn string) error",
-			"migrateAt(ctx, direct(dsn))", `strings.CutSuffix(label, "-pooler")`,
-			"cfg.MaxConns, cfg.MinConns = maxConns, 0", "pgx.QueryExecModeExec",
-			"func (d *DB) Close()", "func (d *DB) WithTx(",
-			"cfg.ConnConfig.Tracer = queryTracer{}", "func (queryTracer) TraceQueryStart(",
-			"func (queryTracer) TraceQueryEnd(", "logQuery(ctx, query, start, data.Err)",
-			"const slowQuery = 250 * time.Millisecond", "errors.Is(err, pgx.ErrNoRows)",
-			`slog.String("database", "user")`,
+			"func OpenURL(ctx context.Context, dsn string) (*DB, error)",
+			`const EnvURL = "GOREPO_DATABASE_URL"`, "const TestSchemaPrefix = postgres.TestSchemaPrefix",
+			`postgres.Open(ctx, dsn, postgres.Config{Name: "user", Migrations: Migrations})`,
+			"func (d *DB) Close()", "func (d *DB) WithTx(", "postgres.WithTx(ctx, d.pool,",
 		},
 		"databases/user/usertest/usertest.go": {
-			"package usertest\n", `"example.com/app/databases/user"`, "func Open(t testing.TB) *user.DB",
-			"server()", "user.TestSchemaPrefix", `q.Set("search_path", schema)`, "user.OpenURL(ctx, u.String())",
-			`"DROP SCHEMA IF EXISTS " + schema + " CASCADE"`,
-		},
-		"databases/user/usertest/server.go": {
-			"package usertest\n", `const pgVersion = "17.11.0"`, `{"linux-amd64", "0dd7b72b`,
-			`{"darwin-arm64v8", "a1c2786a`, "Credential: &syscall.Credential{Uid: nobody",
-			`read -r _; kill -INT "$pid"`, "http.StatusTooManyRequests", "maven-central.storage-download.googleapis.com",
-			// Room for every test that may run in parallel, or the server refuses them.
-			`fmt.Sprintf("max_connections=%d", maxConnections())`, `flag.Lookup("test.parallel")`,
-			"return max(100, parallel*connsPerTest)",
+			"package usertest\n", `"example.com/app/databases/user"`, "func Open(tb testing.TB) *user.DB",
+			`"github.com/MarkRosemaker/webapp/database/postgres/postgrestest"`,
+			"user.OpenURL(context.WithoutCancel(tb.Context()), postgrestest.URL(tb))", "tb.Cleanup(db.Close)",
 		},
 	} {
 		got := readFile(t, fs, file)
@@ -144,6 +134,23 @@ func TestPostgresDatabase(t *testing.T) {
 	// environment would keep every test that opens it running one at a time.
 	if strings.Contains(readFile(t, fs, "databases/user/usertest/usertest.go"), "Setenv") {
 		t.Error("usertest.Open sets the environment, so no test that opens the database can run in parallel")
+	}
+
+	// The server an earlier devtool wrote beside the test package is the
+	// webapp library's now, and goes; one a person wrote there stays.
+	for header, kept := range map[string]bool{
+		"// Code generated by MarkRosemaker/devtool. DO NOT EDIT.\n": false,
+		"// A server of our own.\n":                                  true,
+	} {
+		writeFile(t, fs, "databases/user/usertest/server.go", header+"\npackage usertest\n")
+
+		if err := runDatabases(t, repo); err != nil {
+			t.Fatal(err)
+		}
+
+		if got, _ := afero.Exists(fs, "databases/user/usertest/server.go"); got != kept {
+			t.Errorf("server.go beginning %q kept %v, want %v", header, got, kept)
+		}
 	}
 }
 
@@ -364,13 +371,9 @@ func TestAnEncryptedDatabaseIsOpenedWithAKey(t *testing.T) {
 	got := readFile(t, repo.Fs(), "databases/user/open.go")
 	for _, want := range []string{
 		"func Open(ctx context.Context, path, key string) (*DB, error)",
-		`"?vfs=adiantum&textkey="+url.QueryEscape(key)+"&"+options`,
 		`_ "github.com/ncruces/go-sqlite3/vfs/adiantum"`,
-		"\t\"net/url\"\n",
-		// Each connection derives the key as it opens: a pool kept open derives it once a connection.
-		"const poolSize = 8",
-		"db.SetMaxIdleConns(poolSize)",
-		"db.SetConnMaxIdleTime(0)",
+		`Driver:     "sqlite3",`,
+		"Key:        key,",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("open.go lacks %q:\n%s", want, got)
@@ -388,8 +391,8 @@ func TestAPlainDatabaseKeepsTheDefaultPool(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := readFile(t, repo.Fs(), "databases/user/open.go"); strings.Contains(got, "poolSize") {
-		t.Errorf("open.go sizes the pool:\n%s", got)
+	if got := readFile(t, repo.Fs(), "databases/user/open.go"); strings.Contains(got, "Key:") {
+		t.Errorf("open.go opens a plain database with a key, which sizes its pool:\n%s", got)
 	}
 }
 
@@ -429,10 +432,6 @@ func TestOpenIsGo(t *testing.T) {
 
 		if !bytes.Equal(formatted, b) {
 			t.Errorf("encrypted=%v: not gofmt'd:\n%s", encrypted, b)
-		}
-
-		if !encrypted && bytes.Contains(b, []byte(`"net/url"`)) {
-			t.Error("an unencrypted open.go imports net/url, which it does not use")
 		}
 	}
 }
@@ -487,7 +486,7 @@ func TestADatabaseDeclaredAloneIsScaffolded(t *testing.T) {
 		{
 			name:       "sqlite",
 			definition: `{"resources": {"databases": [{"name": "data", "type": "sqlite"}]}}`,
-			gets:       []string{"modernc.org/sqlite"},
+			gets:       []string{webappModule + "@" + webappDatabase, "modernc.org/sqlite"},
 			migration: []string{
 				"This is an example", "002_<title>.up.sql", "CREATE TABLE notes (",
 				"id INTEGER PRIMARY KEY,", "-- int64", "DATE,", "-- *civil.Date", "created_at DATETIME NOT NULL", "-- time.Time",
@@ -498,7 +497,7 @@ func TestADatabaseDeclaredAloneIsScaffolded(t *testing.T) {
 		{
 			name:       "encrypted, vendored",
 			definition: `{"resources": {"databases": [{"name": "data", "type": "sqlite", "encrypted": true}]}}`,
-			gets:       []string{ncrucesModule},
+			gets:       []string{webappModule + "@" + webappDatabase, ncrucesModule},
 			vendor:     true,
 			migration:  []string{"CREATE TABLE notes ("},
 			queries:    []string{"VALUES (?, ?, ?, ?, ?, ?, ?)"},
@@ -507,7 +506,7 @@ func TestADatabaseDeclaredAloneIsScaffolded(t *testing.T) {
 		{
 			name:       "postgres",
 			definition: `{"resources": {"databases": [{"name": "data", "type": "postgres"}]}}`,
-			gets:       []string{pgxModule, xzModule},
+			gets:       []string{webappModule + "@" + webappDatabase, pgxModule},
 			migration:  []string{"id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY", "uuid NOT NULL", "-- *time.Time", "timestamptz NOT NULL"},
 			queries:    []string{"VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", "WHERE id = $1;"},
 			open:       []string{"func Open(ctx context.Context) (*DB, error)"},
@@ -580,8 +579,20 @@ func TestTheExampleIsWrittenOnce(t *testing.T) {
 		t.Error("example queries beside the database's own migration")
 	}
 
+	// open.go, written anew, imports the webapp library's package, which the
+	// module is settled for; once written, nothing more is run.
+	if got := strings.Join(repo.commands, "; "); got != "go generate -mod=mod ./databases/...; go mod tidy" {
+		t.Errorf("open.go written anew ran %q", got)
+	}
+
+	repo.commands = nil
+
+	if err := runDatabases(t, repo); err != nil {
+		t.Fatal(err)
+	}
+
 	if len(repo.commands) != 0 {
-		t.Errorf("ran %q with the driver already in go.mod", repo.commands)
+		t.Errorf("ran %q with the driver already in go.mod and open.go as devtool writes it", repo.commands)
 	}
 
 	t.Run("its own queries, kept, with an example migration", func(t *testing.T) {
@@ -606,7 +617,7 @@ func TestTheExampleIsWrittenOnce(t *testing.T) {
 	t.Run("with the driver already there, the example still needs tidying", func(t *testing.T) {
 		repo := &fakeRepo{}
 		fs := repo.Fs()
-		writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire modernc.org/sqlite v1.0.0\n")
+		writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire (\n\tmodernc.org/sqlite v1.0.0\n\t"+webappModule+" "+webappDatabase+"\n)\n")
 		writeFile(t, fs, DefinitionPath, `{"resources": {"databases": [{"name": "data"}]}}`)
 
 		if err := runDatabases(t, repo); err != nil {
@@ -623,7 +634,7 @@ func TestTheExampleIsWrittenOnce(t *testing.T) {
 	t.Run("the example, once edited, stays as edited", func(t *testing.T) {
 		repo := &fakeRepo{}
 		fs := repo.Fs()
-		writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire modernc.org/sqlite v1.0.0\n")
+		writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire (\n\tmodernc.org/sqlite v1.0.0\n\t"+webappModule+" "+webappDatabase+"\n)\n")
 		writeFile(t, fs, DefinitionPath, `{"resources": {"databases": [{"name": "data"}]}}`)
 
 		if err := runDatabases(t, repo); err != nil {
@@ -650,7 +661,7 @@ func TestPostgresOpenSettlesTheModule(t *testing.T) {
 	repo := databaseRepo(t)
 	fs := repo.Fs()
 
-	writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire (\n\t"+pgxModule+" v5.7.0\n\t"+xzModule+" v0.5.12\n)\n")
+	writeFile(t, fs, "go.mod", "module example.com/app\n\ngo 1.27\n\nrequire (\n\t"+pgxModule+" v5.7.0\n\t"+webappModule+" "+webappDatabase+"\n)\n")
 	writeFile(t, fs, "vendor/modules.txt", "")
 	writeFile(t, fs, DefinitionPath, `{"resources": {"databases": [{"name": "user", "type": "postgres"}]}}`+"\n")
 	writeFile(t, fs, "databases/user/open.go", "// Code generated by MarkRosemaker/devtool. DO NOT EDIT.\n\npackage user\n")
@@ -676,5 +687,28 @@ func TestPostgresOpenSettlesTheModule(t *testing.T) {
 
 	if len(repo.commands) != 0 {
 		t.Errorf("an open.go as devtool writes it ran %q", repo.commands)
+	}
+}
+
+// A web app on a webapp library older than its database packages is moved
+// up to the first release with them, which open.go calls; one on that
+// release or later is left where it is.
+func TestADatabaseNeedsTheWebappLibrarysPackages(t *testing.T) {
+	for version, gets := range map[string]bool{
+		"v0.0.0-20250101000000-abcdefabcdef": true,
+		webappDatabase:                       false,
+		"v0.1.0":                             false,
+	} {
+		repo := databaseRepo(t)
+		writeFile(t, repo.Fs(), "go.mod",
+			"module example.com/app\n\ngo 1.27\n\nrequire (\n\tmodernc.org/sqlite v1.0.0\n\t"+webappModule+" "+version+"\n)\n")
+
+		if err := runDatabases(t, repo); err != nil {
+			t.Fatal(err)
+		}
+
+		if got := slices.Contains(repo.commands, "go get "+webappModule+"@"+webappDatabase); got != gets {
+			t.Errorf("on %s: go get the webapp library %v, want %v: ran %q", version, got, gets, repo.commands)
+		}
 	}
 }

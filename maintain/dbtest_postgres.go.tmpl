@@ -2,9 +2,10 @@
 
 // Package {{.Package}}test opens the {{.Package}} database for a test: on a
 // Postgres of the test binary's own, started in a temporary folder and gone
-// when the binary ends, in a schema of the test's own. Nothing needs setting
-// up, and it is the only way a test opens the database: inside a test binary,
-// {{.Package}}.Open refuses anything else, the live database above all.
+// when the binary ends, in a schema of the test's own, as
+// [postgrestest.URL] gives it. Nothing needs setting up, and it is the only
+// way a test opens the database: inside a test binary, {{.Package}}.Open
+// refuses anything else, the live database above all.
 //
 // It sets nothing that is the whole process's, so tests that open the
 // database may run in parallel, each in its own schema.
@@ -12,12 +13,9 @@ package {{.Package}}test
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"net/url"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/MarkRosemaker/webapp/database/postgres/postgrestest"
 
 	"{{.Module}}/databases/{{.Package}}"
 )
@@ -25,61 +23,16 @@ import (
 // Open opens the database in a schema of the test's own, empty and migrated,
 // and drops the schema when the test ends. The first test to call it in a
 // binary starts the server; the first run on a machine fetches Postgres.
-func Open(t testing.TB) *{{.Package}}.DB {
-	t.Helper()
-
-	dsn, err := server()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// The server is this binary's own, so the test's name tells it apart.
-	sum := sha256.Sum256([]byte(t.Name()))
-	schema := {{.Package}}.TestSchemaPrefix + hex.EncodeToString(sum[:8])
+func Open(tb testing.TB) *{{.Package}}.DB {
+	tb.Helper()
 
 	// Not the test's own context: that is cancelled before the cleanup runs.
-	ctx := context.WithoutCancel(t.Context())
-
-	exec := func(sql string) error {
-		conn, err := pgx.Connect(ctx, dsn)
-		if err != nil {
-			return err
-		}
-		defer conn.Close(ctx) //nolint:errcheck // nothing is left to lose
-
-		_, err = conn.Exec(ctx, sql, pgx.QueryExecModeSimpleProtocol)
-
-		return err
-	}
-
-	// A schema left by a run that never cleaned up is dropped first.
-	if err := exec("DROP SCHEMA IF EXISTS " + schema + " CASCADE; CREATE SCHEMA " + schema); err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(func() {
-		if err := exec("DROP SCHEMA IF EXISTS " + schema + " CASCADE"); err != nil {
-			t.Error(err)
-		}
-	})
-
-	u, err := url.Parse(dsn)
+	db, err := {{.Package}}.OpenURL(context.WithoutCancel(tb.Context()), postgrestest.URL(tb))
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
-
-	// At the address, not through the environment: setting it would be the
-	// whole process's, and keep the test from running in parallel.
-	db, err := {{.Package}}.OpenURL(ctx, u.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(db.Close)
+	tb.Cleanup(db.Close)
 
 	return db
 }
