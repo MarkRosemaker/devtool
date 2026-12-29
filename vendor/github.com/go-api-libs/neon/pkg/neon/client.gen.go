@@ -1140,6 +1140,14 @@ func (c *Client) DeleteProject(ctx context.Context, projectID string) (*ProjectR
 // Updates the specified project.
 // Configurable properties include the project name, default compute settings, history retention period, and IP allowlist.
 //
+// For an organization-owned project, you need admin access to the organization, not just the project,
+// to include `allowed_ips`, `block_public_connections`, or `block_vpc_connections` in `project.settings`.
+// Use an organization-wide API key, an organization admin's personal API key, or an OAuth token
+// with project write access on behalf of an organization admin.
+//
+// With a project-scoped API key, including any of these fields causes the entire request to fail
+// with `404 Not Found`, even if the values are unchanged. Omit these fields when updating other settings.
+//
 //	PATCH /projects/{project_id}
 func (c *Client) UpdateProject(ctx context.Context, projectID string, body ProjectUpdateRequest) (*UpdateProjectOk, error) {
 	u := c.baseURL.JoinPath("projects", escapePathSegment(projectID))
@@ -1678,8 +1686,8 @@ func (c *Client) SetProjectMemberRole(ctx context.Context, projectID string, mem
 	if params != nil {
 		q := make(url.Values, 1)
 
-		if params.ConfirmSelfDemotion {
-			q["confirm_self_demotion"] = []string{strconv.FormatBool(params.ConfirmSelfDemotion)}
+		if params.ConfirmSelfDemotion != nil {
+			q["confirm_self_demotion"] = []string{strconv.FormatBool(*params.ConfirmSelfDemotion)}
 		}
 
 		u.RawQuery = q.Encode()
@@ -1777,8 +1785,8 @@ func (c *Client) RemoveProjectMemberRole(ctx context.Context, projectID string, 
 	if params != nil {
 		q := make(url.Values, 1)
 
-		if params.ConfirmSelfLockout {
-			q["confirm_self_lockout"] = []string{strconv.FormatBool(params.ConfirmSelfLockout)}
+		if params.ConfirmSelfLockout != nil {
+			q["confirm_self_lockout"] = []string{strconv.FormatBool(*params.ConfirmSelfLockout)}
 		}
 
 		u.RawQuery = q.Encode()
@@ -5665,8 +5673,8 @@ func (c *Client) GetConnectionURI(ctx context.Context, projectID string, params 
 
 	q["role_name"] = []string{params.RoleName}
 
-	if params.Pooled {
-		q["pooled"] = []string{strconv.FormatBool(params.Pooled)}
+	if params.Pooled != nil {
+		q["pooled"] = []string{strconv.FormatBool(*params.Pooled)}
 	}
 
 	u.RawQuery = q.Encode()
@@ -11251,8 +11259,8 @@ func (c *Client) GetConsumptionHistoryPerProject(ctx context.Context, params Get
 		q["org_id"] = []string{params.OrgID}
 	}
 
-	if params.IncludeV1Metrics {
-		q["include_v1_metrics"] = []string{strconv.FormatBool(params.IncludeV1Metrics)}
+	if params.IncludeV1Metrics != nil {
+		q["include_v1_metrics"] = []string{strconv.FormatBool(*params.IncludeV1Metrics)}
 	}
 
 	for _, v := range params.Metrics {

@@ -9881,7 +9881,7 @@ func parseListServicesArgs(req *http.Request) (params ListServicesParams, err er
 			return params, fmt.Errorf("invalid includePreviews: %w", err)
 		}
 
-		params.IncludePreviews = v
+		params.IncludePreviews = new(v)
 	}
 
 	if s := query.Get("cursor"); s != "" {
@@ -10973,7 +10973,7 @@ func parseGetHTTPLatencyArgs(req *http.Request) (params GetHTTPLatencyParams, er
 			return params, fmt.Errorf("invalid quantile: %w", err)
 		}
 
-		params.Quantile = float32(v)
+		params.Quantile = new(float32(v))
 	}
 
 	if s := query.Get("region"); s != "" {
@@ -12101,7 +12101,7 @@ func parseListPostgresArgs(req *http.Request) (params ListPostgresParams, err er
 			return params, fmt.Errorf("invalid includeReplicas: %w", err)
 		}
 
-		params.IncludeReplicas = v
+		params.IncludeReplicas = new(v)
 	}
 
 	if s := query.Get("cursor"); s != "" {
@@ -12435,7 +12435,7 @@ func parseListBuildSourcesArgs(req *http.Request) (params ListBuildSourcesParams
 			return params, fmt.Errorf("invalid includePreviews: %w", err)
 		}
 
-		params.IncludePreviews = v
+		params.IncludePreviews = new(v)
 	}
 
 	if s := query.Get("createdBefore"); s != "" {
@@ -12930,7 +12930,7 @@ func parseGetFlowRunStepArgs(req *http.Request) (flowRunID string, stepSeq int, 
 			return flowRunID, stepSeq, params, fmt.Errorf("invalid includeAttempts: %w", err)
 		}
 
-		params.IncludeAttempts = v
+		params.IncludeAttempts = new(v)
 	}
 	return flowRunID, stepSeq, params, nil
 }

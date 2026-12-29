@@ -16,7 +16,7 @@ const catalogLimit = 1000
 
 // catalog lists freepublicapis.com's APIs, the healthiest first, so that those past the limit are the least healthy.
 func catalog(ctx context.Context, c *freepublicapis.Client) (freepublicapis.ListedAPIs, error) {
-	apis, err := c.ListAPIs(ctx, &freepublicapis.ListAPIsParams{Limit: catalogLimit, Sort: freepublicapis.SortBest})
+	apis, err := c.ListAPIs(ctx, &freepublicapis.ListAPIsParams{Limit: new(catalogLimit), Sort: freepublicapis.SortBest})
 	if err != nil {
 		return nil, fmt.Errorf("asking freepublicapis.com for its APIs: %w", err)
 	}

@@ -132,13 +132,13 @@ type ListProjectMembersParams struct {
 // SetProjectMemberRoleParams holds the query parameters for SetProjectMemberRole.
 type SetProjectMemberRoleParams struct {
 	// Whether to go on where the member demotes themselves, which requires it.
-	ConfirmSelfDemotion bool
+	ConfirmSelfDemotion *bool
 }
 
 // RemoveProjectMemberRoleParams holds the query parameters for RemoveProjectMemberRole.
 type RemoveProjectMemberRoleParams struct {
 	// Whether to go on where members remove their own grant and would lose manage access, which requires it.
-	ConfirmSelfLockout bool
+	ConfirmSelfLockout *bool
 }
 
 // GetConnectionURIParams holds the query parameters for GetConnectionURI.
@@ -152,7 +152,7 @@ type GetConnectionURIParams struct {
 	// The role name
 	RoleName string
 	// Adds the `-pooler` option to the connection URI when set to `true`, creating a pooled connection URI.
-	Pooled bool
+	Pooled *bool
 }
 
 // ListProjectBranchesParams holds the query parameters for ListProjectBranches.
@@ -257,7 +257,7 @@ type GetConsumptionHistoryPerProjectParams struct {
 	// The field is deprecated and no longer has any effect: the only metric it used to add
 	// (`data_storage_bytes_hour`) is retired and always returns 0. Please use `metrics` instead.
 	// If `metrics` is specified, this field is ignored.
-	IncludeV1Metrics bool
+	IncludeV1Metrics *bool
 	// Specify a list of metrics to include in the response.
 	// If omitted, active_time, compute_time, written_data are returned.
 	// Possible values:
@@ -996,7 +996,7 @@ type BillingAccount struct {
 	// Monthly spending limit in cents for non-free plans. When set,
 	// notifications are sent at 80% and 100% of this limit. `null`
 	// means no limit is configured. Service suspension follows the saved spending limit setting.
-	SpendingLimitCents int64 `json:"spending_limit_cents,omitzero"`
+	SpendingLimitCents *int64 `json:"spending_limit_cents,omitzero"`
 }
 
 // unknownEnum reports whether v holds a value of an enum the specification does not list, a response debug mode
@@ -4410,7 +4410,9 @@ func (v *OperationsResponse) unknownEnum() bool {
 
 // OrgApiKeyCreateAllOf defines a model
 type OrgApiKeyCreateAllOf struct {
-	// If set, the API key can access only this project
+	// If set, the API key can access only this project. A project-scoped key doesn't inherit
+	// its creator's organization admin permissions. It can't change the project's IP allowlist
+	// or control access over the public internet or a VPC.
 	ProjectID string `json:"project_id,omitzero"`
 }
 
@@ -6340,11 +6342,11 @@ func (e SpendingLimitEnforcementStatus) Valid() bool {
 type SpendingLimitResponse struct {
 	// Monthly spending notification threshold in cents. `null` indicates
 	// that no threshold is currently configured.
-	SpendingLimitCents int64 `json:"spending_limit_cents"`
+	SpendingLimitCents *int64 `json:"spending_limit_cents"`
 	// Whether service suspension is enabled for the organization's spending limit.
 	SpendingLimitEnabled bool `json:"spending_limit_enabled,omitzero"`
 	// Latest observed cost of the current open invoice; null when unavailable.
-	CurrentUsageCents int64 `json:"current_usage_cents,omitzero"`
+	CurrentUsageCents *int64 `json:"current_usage_cents,omitzero"`
 	// When the current invoice cost was last successfully observed.
 	UsageObservedAt time.Time `json:"usage_observed_at,omitzero"`
 	// The current invoice's consumption-period identifier.
