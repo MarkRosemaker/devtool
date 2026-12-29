@@ -3,6 +3,7 @@ package maintain
 import (
 	"bytes"
 	"encoding/json/v2"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -62,7 +63,11 @@ func TestSmokeKeepsTheAppsOwn(t *testing.T) {
 
 	writeFile(t, fs, "smoke/smoke.js", own)
 	writeFile(t, fs, "smoke/harness.js", "// edited\n")
-	writeFile(t, fs, "smoke/package.json", `{"name": "garden-smoke", "dependencies": {"playwright": "1.0.0", "react": "18.3.1"}}`)
+	writeFile(t, fs, "smoke/package.json", `{"name": "garden-smoke", "dependencies": {"playwright": "1.0.0", "react": "18.2.0", "leaflet": "1.9.4"}}`)
+	writeFile(t, fs, "frontend/index.html", `<html><head>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"></script>
+</head><body></body></html>`)
 
 	runSmoke(t, repo)
 
@@ -75,7 +80,8 @@ func TestSmokeKeepsTheAppsOwn(t *testing.T) {
 	}
 
 	pkg := readFile(t, fs, "smoke/package.json")
-	for _, want := range []string{`"name": "garden-smoke"`, `"react": "18.3.1"`, `"playwright": "` + playwrightTool.Default + `"`} {
+	// The page's scripts at the versions it loads, what else the test had kept.
+	for _, want := range []string{`"name": "garden-smoke"`, `"react": "18.3.1"`, `"@babel/standalone": "7.29.0"`, `"leaflet": "1.9.4"`, `"playwright": "` + playwrightTool.Default + `"`} {
 		if !strings.Contains(pkg, want) {
 			t.Errorf("package.json lacks %s:\n%s", want, pkg)
 		}
@@ -117,7 +123,20 @@ func TestSmokeOnlyForWebapps(t *testing.T) {
 
 // fakePlaywright stands in for Playwright, recording what the harness asks of
 // the page, so the harness runs without a browser.
-const fakePlaywright = `const calls = [];
+// fakeContext stands in for Playwright's browser context, around the one page
+// a fake Playwright has: the harness opens its page, and watches every tab, in it.
+const fakeContext = `function fakeContext(page) {
+  return {
+    on() {},
+    async exposeFunction(name, fn) { return page.exposeFunction(name, fn); },
+    async addInitScript(fn) { return page.addInitScript(fn); },
+    async route() {},
+    async newPage() { return page; },
+  };
+}
+`
+
+const fakePlaywright = fakeContext + `const calls = [];
 const page = {
   async exposeFunction() {},
   async addInitScript() {},
@@ -127,7 +146,7 @@ const page = {
   async waitForTimeout(ms) { calls.push('waitForTimeout ' + ms); },
 };
 process.on('exit', () => console.log(JSON.stringify(calls)));
-module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+module.exports = { chromium: { async launch() { return { async newContext() { return fakeContext(page); }, async close() {} }; } } };
 `
 
 // TestSayWaitsForThePageToRender: a socket message is given a moment to be
@@ -170,7 +189,7 @@ func TestSayWaitsForThePageToRender(t *testing.T) {
 
 // fetchingPlaywright stands in for Playwright with a page that fetches what it
 // goes to, so a test sees what the harness serves; it prints each body fetched.
-const fetchingPlaywright = `const http = require('http');
+const fetchingPlaywright = fakeContext + `const http = require('http');
 const get = (url) => new Promise((done, fail) => http.get(url, (res) => {
   let body = '';
   res.on('data', (c) => { body += c; });
@@ -187,7 +206,7 @@ const page = {
   async get(path) { fetched[path] = await get(this.base + path); },
 };
 process.on('exit', () => console.log(JSON.stringify(fetched)));
-module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+module.exports = { chromium: { async launch() { return { async newContext() { return fakeContext(page); }, async close() {} }; } } };
 `
 
 // TestThePageGetsTheSharedScripts: the page, frontend/'s or the app's own, gets
@@ -257,7 +276,7 @@ func TestThePageGetsTheSharedScripts(t *testing.T) {
 
 // requestingPlaywright stands in for Playwright with a page whose requests a
 // test starts and ends itself, through page.begin and page.end.
-const requestingPlaywright = `const listeners = {};
+const requestingPlaywright = fakeContext + `const listeners = {};
 const page = {
   async exposeFunction() {},
   async addInitScript() {},
@@ -265,7 +284,7 @@ const page = {
   begin(r) { (listeners.request || []).forEach((fn) => fn(r)); },
   end(r) { (listeners.requestfinished || []).forEach((fn) => fn(r)); },
 };
-module.exports = { chromium: { async launch() { return { async newPage() { return page; }, async close() {} }; } } };
+module.exports = { chromium: { async launch() { return { async newContext() { return fakeContext(page); }, async close() {} }; } } };
 `
 
 // TestSettleWaitsForTheRequests: settle waits for a request a click starts to
@@ -462,5 +481,131 @@ func TestDisabledButtonsSayWhy(t *testing.T) {
 		if strings.Contains(string(out), "disabled: "+explained) {
 			t.Errorf("%s says on hover why it is disabled, yet failed the test:\n%s", explained, out)
 		}
+	}
+}
+
+// realHarness lays out an app with the harness, frontend/ and smoke/ as files gives them, on the real Playwright, and
+// runs smoke/open.js; it skips the test without node or Playwright.
+func realHarness(t *testing.T, files map[string]string) (string, error) {
+	t.Helper()
+
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("the harness runs in node, which is not installed:", err)
+	}
+
+	dir := t.TempDir()
+
+	resolve := exec.CommandContext(t.Context(), node, "-e", "process.stdout.write(require.resolve('playwright'))")
+	resolve.Dir = dir
+
+	playwright, err := resolve.Output()
+	if err != nil {
+		t.Skip("a real browser is needed, and Playwright is not installed:", err)
+	}
+
+	files["smoke/harness.js"] = string(smokeHarnessText)
+	files["smoke/node_modules/playwright/index.js"] = "module.exports = require(" + strconv.Quote(string(playwright)) + ");\n"
+
+	for name, content := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.CommandContext(t.Context(), node, "open.js")
+	cmd.Dir = filepath.Join(dir, "smoke")
+
+	out, err := cmd.CombinedOutput()
+
+	return string(out), err
+}
+
+// TestThePageRunsWithoutANetwork: a script from unpkg.com is served from smoke/node_modules, at the version the page
+// asks for, and Google's fonts are left out; another host, or a version not installed, fails the test.
+func TestThePageRunsWithoutANetwork(t *testing.T) {
+	page := func(scripts string) string {
+		return `<html><head><title>garden</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter">` + scripts + `</head>
+<body><p id="grown">not yet</p><script>document.getElementById('grown').textContent = window.sprout ? sprout() : 'no sprout';</script></body></html>`
+	}
+
+	sprout := map[string]string{
+		"smoke/node_modules/@seeds/sprout/package.json":   `{"name": "@seeds/sprout", "version": "1.2.3"}`,
+		"smoke/node_modules/@seeds/sprout/dist/sprout.js": "window.sprout = () => 'grown';",
+		"smoke/open.js": "require('./harness').run(async (app) => { await app.open('/'); });\n",
+	}
+
+	files := maps.Clone(sprout)
+	files["smoke/open.js"] = "require('./harness').run(async (app) => { await app.open('/'); await app.expectText('#grown', /^grown$/); });\n"
+	files["frontend/index.html"] = page(`<script src="https://unpkg.com/@seeds/sprout@1.2.3/dist/sprout.js" crossorigin="anonymous"></script>`)
+
+	if out, err := realHarness(t, files); err != nil {
+		t.Fatalf("the page did not get its script from smoke/node_modules: %v\n%s", err, out)
+	}
+
+	for _, tc := range []struct{ name, scripts, want string }{
+		{"another version", `<script src="https://unpkg.com/@seeds/sprout@1.2.4/dist/sprout.js"></script>`, "smoke/node_modules has @seeds/sprout 1.2.3; run make tools"},
+		{"another host", `<script src="https://cdn.example.com/sprout.js"></script>`, "https://cdn.example.com/sprout.js: outside the smoke test"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := maps.Clone(sprout)
+			files["frontend/index.html"] = page(tc.scripts)
+
+			out, err := realHarness(t, files)
+			if err == nil {
+				t.Fatalf("the test passed:\n%s", out)
+			}
+
+			if !strings.Contains(out, tc.want) {
+				t.Errorf("the failure does not say %q:\n%s", tc.want, out)
+			}
+		})
+	}
+}
+
+// TestRecordedByQuery: a request gets the answer recorded for its path and query, failing that for its path, and a
+// recording made against a running app, with its host, counts by its path; one with no body, such as a 204, has no
+// type; and a second tab the page opens is watched.
+func TestRecordedByQuery(t *testing.T) {
+	out, err := realHarness(t, map[string]string{
+		"api/interactions.json": `[
+{"request": {"method": "GET", "url": "http://localhost:8081/api/beds?bed=north"}, "response": {"body": {"bed": "north"}}},
+{"request": {"method": "GET", "url": "http://localhost:8081/api/beds?bed=south"}, "response": {"body": {"bed": "south"}}},
+{"request": {"method": "GET", "url": "/api/seeds"}, "response": {"body": {"seeds": 3}}},
+{"request": {"method": "DELETE", "url": "http://localhost:8081/api/seeds/3"}, "response": {"statusCode": 204}}
+]`,
+		"frontend/index.html": `<html><head><title>garden</title></head><body><p id="beds">none</p><script>
+Promise.all(['/api/beds?bed=south', '/api/beds?bed=north', '/api/beds?bed=east', '/api/seeds?fresh=1'].map((u) => fetch(u).then((r) => r.json())))
+  .then(async (all) => {
+    const gone = await fetch('/api/seeds/3', { method: 'DELETE' });
+    all.push(gone.status + ' ' + (gone.headers.get('Content-Type') || 'no type'));
+    document.getElementById('beds').textContent = JSON.stringify(all);
+  });
+</script></body></html>`,
+		"frontend/tab.html": `<html><body><script>throw new Error('the tab broke');</script></body></html>`,
+		"smoke/open.js": `require('./harness').run(async (app) => {
+  await app.open('/');
+  await app.expectText('#beds', /^\[\{"bed":"south"\},\{"bed":"north"\},\{"bed":"north"\},\{"seeds":3\},"204 no type"\]$/);
+  const [tab] = await Promise.all([app.context.waitForEvent('page'), app.page.evaluate(() => window.open('/tab.html'))]);
+  await tab.waitForLoadState();
+});
+`,
+	})
+	if err == nil {
+		t.Fatalf("the test passed, though the second tab threw:\n%s", out)
+	}
+
+	if strings.Contains(out, "#beds") {
+		t.Errorf("the answers are not by path and query:\n%s", out)
+	}
+
+	if !strings.Contains(out, "the tab broke") {
+		t.Errorf("the tab the page opened is not watched:\n%s", out)
 	}
 }
