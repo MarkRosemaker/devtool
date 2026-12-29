@@ -67,13 +67,8 @@ func mainAsDefault(
 // remoteBranches returns the default branch of the repository at url, and all
 // of its branches.
 func remoteBranches(ctx context.Context, url string, opts ...client.Option) (head string, branches []string, err error) {
-	remote := git.NewRemote(memory.NewStorage(), &config.RemoteConfig{Name: "origin", URLs: []string{url}})
-
-	refs, err := remote.ListContext(ctx, &git.ListOptions{ClientOptions: opts})
-	if errors.Is(err, transport.ErrEmptyRemoteRepository) {
-		// A repository with no branch yet: the run makes main.
-		return "", nil, nil
-	} else if err != nil {
+	refs, err := remoteRefs(ctx, url, opts...)
+	if err != nil {
 		return "", nil, err
 	}
 
@@ -87,6 +82,48 @@ func remoteBranches(ctx context.Context, url string, opts ...client.Option) (hea
 	}
 
 	return head, branches, nil
+}
+
+// remoteHead returns the commit the default branch of the repository at url is
+// at, "" where it has no branch yet.
+func remoteHead(ctx context.Context, url string, opts ...client.Option) (string, error) {
+	refs, err := remoteRefs(ctx, url, opts...)
+	if err != nil {
+		return "", err
+	}
+
+	// HEAD names the default branch, where the server says which it is, and
+	// is the commit itself where it does not.
+	head := plumbing.HEAD
+	at := make(map[plumbing.ReferenceName]plumbing.Hash, len(refs))
+
+	for _, ref := range refs {
+		switch {
+		case ref.Name() == plumbing.HEAD && ref.Type() == plumbing.SymbolicReference:
+			head = ref.Target()
+		case ref.Type() == plumbing.HashReference:
+			at[ref.Name()] = ref.Hash()
+		}
+	}
+
+	if hash, ok := at[head]; ok {
+		return hash.String(), nil
+	}
+
+	return "", nil
+}
+
+// remoteRefs lists the references of the repository at url: none where it has
+// no branch yet, which the run makes main.
+func remoteRefs(ctx context.Context, url string, opts ...client.Option) ([]*plumbing.Reference, error) {
+	remote := git.NewRemote(memory.NewStorage(), &config.RemoteConfig{Name: "origin", URLs: []string{url}})
+
+	refs, err := remote.ListContext(ctx, &git.ListOptions{ClientOptions: opts})
+	if errors.Is(err, transport.ErrEmptyRemoteRepository) {
+		return nil, nil
+	}
+
+	return refs, err
 }
 
 // onBranch reports whether the clone at path has branch checked out.

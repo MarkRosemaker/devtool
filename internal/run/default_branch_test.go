@@ -114,6 +114,66 @@ func TestRemoteBranches(t *testing.T) {
 	}
 }
 
+// TestRemoteHead: the commit of whichever branch is the default, none where
+// there is no branch yet.
+func TestRemoteHead(t *testing.T) {
+	dir := t.TempDir()
+	origin(t, dir, "session")
+
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	wt, err := repo.Worktree()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The session's branch moves on from main.
+	sig := &object.Signature{Name: "t", Email: "t@example.com"}
+
+	session, err := wt.Commit("second", &git.CommitOptions{Author: sig, Committer: sig, AllowEmptyCommits: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	main, err := repo.Reference(plumbing.NewBranchReferenceName("main"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := remoteHead(t.Context(), "file://"+dir); err != nil || got != session.String() {
+		t.Errorf("with session the default: %q, %v, want %s", got, err, session)
+	}
+
+	if err := repo.Storer.SetReference(plumbing.NewSymbolicReference(plumbing.HEAD, plumbing.NewBranchReferenceName("main"))); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := remoteHead(t.Context(), "file://"+dir); err != nil || got != main.Hash().String() {
+		t.Errorf("with main the default: %q, %v, want %s", got, err, main.Hash())
+	}
+
+	empty := t.TempDir()
+	if _, err := git.PlainInit(empty, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := remoteHead(t.Context(), "file://"+empty); err != nil || got != "" {
+		t.Errorf("an empty repository: %q, %v", got, err)
+	}
+
+	if _, err := remoteHead(t.Context(), "file://"+filepath.Join(dir, "missing")); err == nil {
+		t.Error("asked a repository that is not there")
+	}
+
+	// A repository opened without GitHub, as in tests, knows of none.
+	if got, err := (&repository{}).tip(t.Context()); err != nil || got != "" {
+		t.Errorf("a repository not on GitHub: %q, %v", got, err)
+	}
+}
+
 // TestMainBecomesTheDefault: a repository whose default branch is a session's
 // gets main as its default, and a clone left on the session's branch is
 // removed to be cloned afresh.

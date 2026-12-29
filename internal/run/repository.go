@@ -23,7 +23,13 @@ import (
 // to be carried here too: the task sequence reaches for gorepo operations the
 // engine has no business knowing about — "go mod tidy" is not a thing a
 // generic task runner should have heard of.
-type repository struct{ *gorepo.Repository }
+type repository struct {
+	*gorepo.Repository
+
+	// head is the commit the default branch is at on GitHub now, nil where
+	// that cannot be asked.
+	head func(context.Context) (string, error)
+}
 
 // The engine's requirements, checked at compile time. This line is what
 // replaces a class of bug: when Repo was a concrete type embedding an
@@ -42,6 +48,16 @@ func (r *repository) Fs() afero.Fs { return r.Repository.Fs }
 // Supplying the constant is this side's job.
 func (r *repository) HardReset() error { return r.GitReset(git.HardReset) }
 func (r *repository) Clean() error     { return r.GitClean() }
+
+// tip returns the commit the default branch is at on GitHub now, "" where
+// that is not known.
+func (r *repository) tip(ctx context.Context) (string, error) {
+	if r.head == nil {
+		return "", nil
+	}
+
+	return r.head(ctx)
+}
 
 // Push satisfies [engine.Repo], marking a refusal for the remote's branch
 // having moved with [engine.ErrRemoteMoved], so the engine starts the
@@ -75,6 +91,10 @@ type maintainedRepo interface {
 	Commit(paths []string, message string) error
 	sequence(version string, clean config.Clean) engine.Sequence
 	test() (func(context.Context) (float64, error), error)
+
+	// tip is the commit the default branch is at on GitHub now, "" where that
+	// is not known.
+	tip(ctx context.Context) (string, error)
 
 	// The issues a run files about the repository, and their labels.
 	FindOpenIssue(ctx context.Context, text string, labels ...string) (*github.Issue, error)
@@ -117,7 +137,9 @@ func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, e
 		return nil, err
 	}
 
-	head, branches, err := remoteBranches(ctx, g.remote+owner+"/"+name+".git", g.gitOpts...)
+	url := g.remote + owner + "/" + name + ".git"
+
+	head, branches, err := remoteBranches(ctx, url, g.gitOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("listing %s's branches on GitHub: %w", repo, err)
 	}
@@ -151,7 +173,9 @@ func (g gitHub) open(ctx context.Context, owner, name string) (maintainedRepo, e
 		return nil, err
 	}
 
-	return &repository{Repository: repo}, nil
+	return &repository{Repository: repo, head: func(ctx context.Context) (string, error) {
+		return remoteHead(ctx, url, g.gitOpts...)
+	}}, nil
 }
 
 // prefetch loads an owner's repository metadata in one request, so that opening
