@@ -40,7 +40,9 @@ var (
 // with the API answered from api/interactions.json and fails on any error a
 // page shows, rewritten every run; Playwright in smoke/package.json, beside
 // whatever else the test needs; and, where there is none, a smoke/smoke.js
-// that opens the app, for the app to add its screens to.
+// that opens the app, for the app to add its screens to. Where the app draws
+// its icons from icons/icon.svg, smoke/icons.cjs, which renders them with the
+// same Playwright.
 func SmokeTask(repo engine.Repo) engine.Task {
 	return engine.Task{
 		Name:  "smoke test",
@@ -80,6 +82,10 @@ func writeSmoke(fs afero.Fs, name string) error {
 		if err := afero.WriteFile(fs, script, smokeStarterText, 0o644); err != nil {
 			return err
 		}
+	}
+
+	if err := writeIcons(fs, def); err != nil {
+		return err
 	}
 
 	return writeSmokeWorkflow(fs)

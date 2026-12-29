@@ -51,29 +51,28 @@ others, render them side by side, as below.
 
 ## The files
 
-Each repository has the same three files:
+An app holds one file of its own, **`icons/icon.svg`**. It opens with a comment
+saying what the mark is, and holds a `<rect id="ground">` and a `<g id="mark">`.
+devtool does the rest wherever that file exists:
 
-- **`icons/icon.svg`** opens with a comment that says what the mark is and that
-  `make icons` draws `frontend/`'s icons from it. It holds a
-  `<rect id="ground">` and a `<g id="mark">`.
-- **`icons/render.js`** renders the icons with the smoke test's Playwright, which
-  `make tools` installs. It writes into `frontend/`:
+- **`smoke/icons.cjs`** is the renderer, which devtool rewrites every run. It
+  uses the smoke test's Playwright, which `make tools` installs, and writes into
+  `frontend/`:
   - `android-chrome-192x192.png`;
   - `android-chrome-512x512.png`;
   - `android-chrome-maskable-512x512.png`, with the mark shrunk to 0.7 so it
     stays inside the circle a launcher keeps;
   - `apple-touch-icon.png`;
   - `favicon.ico`, at 16, 32 and 48 px, with the ground's corners rounded for
-    the tab.
+    the tab;
+  - `favicon-16x16.png` and `favicon-32x32.png`, where the frontend has them.
+- **`make icons`** in the generated Makefile runs it. Edit the mark, run
+  `make icons`, and commit what it draws.
 
-  Copy it from the newest app that has one, and add any further files the
-  app's own `index.html` names, as LifeFlow's `favicon-16x16.png` and
-  `favicon-32x32.png`.
-- **`mk/icons.mk`** holds the `make icons` target.
-
-Where the mark meets the edge, as LifeFlow's sea does, the maskable icon's
-shrinking would leave it floating. Shrink it towards that edge instead (LifeFlow
-scales about the waterline). Draw the touching part wide enough that it still
+Where the mark meets the edge, as LifeFlow's sea does, shrinking it about the
+centre would leave that part floating. Name the point to shrink it about
+instead, as `<g id="mark" data-maskable-origin="8 13.4">` (LifeFlow's
+waterline). Draw the part that meets the edge wide enough that it still
 reaches the edges once shrunk.
 
 The browser installs the app only once those icons and `devtool.json`'s
