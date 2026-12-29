@@ -422,7 +422,7 @@ func envKey(repo, name string, only bool) string {
 
 // webappDatabase is the first release of the webapp library with its database
 // packages, which every database's open.go and migrate.go call.
-const webappDatabase = "v0.0.0-20261229160233-793558a7c0b8"
+const webappDatabase = "v0.0.0-20261229161718-2351748f0bc0"
 
 // requiresAtLeast reports whether go.mod requires module, written as
 // module@version where it has to be that version or later.
