@@ -10,7 +10,8 @@
 // loads from unpkg.com is served from smoke/node_modules, where devtool pins
 // each one frontend/index.html loads, Google's fonts are left out, and a
 // request to any other host fails the test. Every tab the app opens is watched
-// as its first.
+// as its first. A request to the app's own address, http://localhost with a
+// port, as a frontend that names it asks, is answered as one to the harness.
 //
 // smoke.js, beside it, is the app's own: which screens to open, and what to
 // check on them.
@@ -165,10 +166,21 @@ function fromModules(url, wrong) {
 
 // outside answers what the page asks of another host than the harness's, as
 // it runs without a network.
-function outside(route, wrong) {
+async function outside(route, wrong, base) {
   const url = new URL(route.request().url());
 
   switch (url.hostname) {
+    case 'localhost':
+    case '127.0.0.1': {
+      // The app's own address, which its frontend may name, as its API's server does: answered as the harness answers
+      // its own, and let in from the page's address, as the app's own page would be.
+      const allow = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': '*', 'Access-Control-Allow-Headers': '*' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: allow });
+
+      const res = await route.fetch({ url: base + url.pathname + url.search });
+
+      return route.fulfill({ response: res, headers: { ...res.headers(), ...allow } });
+    }
     case 'unpkg.com': {
       const body = fromModules(url, wrong);
       if (!body) return route.abort();
@@ -281,7 +293,7 @@ async function run(fn, options = {}) {
   context.on('page', watch);
   await context.exposeFunction('smokeUnexplained', (what) => wrong.push(where + ': a disabled button says nothing on hover of why it is disabled: ' + what));
   await context.addInitScript(unexplained);
-  await context.route((url) => !url.href.startsWith(base + '/'), (route) => outside(route, wrong));
+  await context.route((url) => !url.href.startsWith(base + '/'), (route) => outside(route, wrong, base));
 
   const page = await context.newPage();
   watch(page);

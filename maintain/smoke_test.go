@@ -571,7 +571,8 @@ func TestThePageRunsWithoutANetwork(t *testing.T) {
 
 // TestRecordedByQuery: a request gets the answer recorded for its path and query, failing that for its path, and a
 // recording made against a running app, with its host, counts by its path; one with no body, such as a 204, has no
-// type; and a second tab the page opens is watched.
+// type; a request to the app's own address, http://localhost:8081, is answered as one to the harness; and a second tab
+// the page opens is watched.
 func TestRecordedByQuery(t *testing.T) {
 	out, err := realHarness(t, map[string]string{
 		"api/interactions.json": `[
@@ -583,7 +584,10 @@ func TestRecordedByQuery(t *testing.T) {
 		"frontend/index.html": `<html><head><title>garden</title></head><body><p id="beds">none</p><script>
 Promise.all(['/api/beds?bed=south', '/api/beds?bed=north', '/api/beds?bed=east', '/api/seeds?fresh=1'].map((u) => fetch(u).then((r) => r.json())))
   .then(async (all) => {
-    const gone = await fetch('/api/seeds/3', { method: 'DELETE' });
+    // The app's own address, as a frontend that names it asks, with a body that needs the browser to ask first.
+    const named = await fetch('http://localhost:8081/api/beds?bed=north', { method: 'GET', headers: { 'Content-Type': 'application/json' } });
+    all.push(await named.json());
+    const gone = await fetch('http://localhost:8081/api/seeds/3', { method: 'DELETE' });
     all.push(gone.status + ' ' + (gone.headers.get('Content-Type') || 'no type'));
     document.getElementById('beds').textContent = JSON.stringify(all);
   });
@@ -591,7 +595,7 @@ Promise.all(['/api/beds?bed=south', '/api/beds?bed=north', '/api/beds?bed=east',
 		"frontend/tab.html": `<html><body><script>throw new Error('the tab broke');</script></body></html>`,
 		"smoke/open.js": `require('./harness').run(async (app) => {
   await app.open('/');
-  await app.expectText('#beds', /^\[\{"bed":"south"\},\{"bed":"north"\},\{"bed":"north"\},\{"seeds":3\},"204 no type"\]$/);
+  await app.expectText('#beds', /^\[\{"bed":"south"\},\{"bed":"north"\},\{"bed":"north"\},\{"seeds":3\},\{"bed":"north"\},"204 no type"\]$/);
   const [tab] = await Promise.all([app.context.waitForEvent('page'), app.page.evaluate(() => window.open('/tab.html'))]);
   await tab.waitForLoadState();
 });
