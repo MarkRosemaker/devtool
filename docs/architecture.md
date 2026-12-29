@@ -347,7 +347,10 @@ A web app's Makefile builds its root `main` package as `bin/<repo>`, and
   `http://localhost:8081` before the path, counts by its path and query.
   The harness runs without a network (`outside`): a script from unpkg.com
   comes from `smoke/node_modules`, at the version the page asks for, Google's
-  fonts get an empty answer, and a request to any other host fails the test.
+  fonts get an empty answer, a request to the app's own address,
+  `http://localhost` with a port, as a frontend that names its API's server
+  asks, is answered as one to the harness and let in from the page's, and a
+  request to any other host fails the test.
   Every tab, the first and those the app opens, is watched alike, through
   the browser context, which `app.context` gives.
 - **`smoke/package.json`:** Playwright at the version `devtool.json` pins
