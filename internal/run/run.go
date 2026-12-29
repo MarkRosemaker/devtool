@@ -23,6 +23,7 @@ import (
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/devtool/internal/config"
+	"github.com/MarkRosemaker/devtool/internal/hosting"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
@@ -76,6 +77,12 @@ func New(
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, fmt.Errorf("locating home directory: %w", err)
+	}
+
+	if f, err := hosting.FromEnv(); err != nil {
+		return nil, err
+	} else if f != nil {
+		hosts = f
 	}
 
 	base := filepath.Join(home, "go/src/github.com/")
