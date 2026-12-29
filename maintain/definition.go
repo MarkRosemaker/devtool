@@ -74,6 +74,11 @@ type Definition struct {
 	// Webapp is a web app's server, which [WebappTask] writes main.go for.
 	Webapp *Webapp `json:"webapp,omitzero"`
 
+	// Render and Neon are where a web app or a site runs, which a maintained
+	// run finds once, with the keys to both, and the README links.
+	Render *RenderService `json:"render,omitzero"`
+	Neon   *NeonProject   `json:"neon,omitzero"`
+
 	// APILib is what an API library's generate.go is written from.
 	APILib APILib `json:"apilib,omitzero"`
 
@@ -146,6 +151,22 @@ type Database struct {
 	Per string `json:"per,omitempty"`
 }
 
+// RenderService is the service on Render built from the repository.
+type RenderService struct {
+	Service   string `json:"service"`
+	Dashboard string `json:"dashboard"`
+}
+
+// NeonProject is the project on Neon holding the repository's databases.
+type NeonProject struct {
+	Project string `json:"project"`
+}
+
+// Console is the project's page in Neon's console.
+func (p NeonProject) Console() string {
+	return "https://console.neon.tech/app/projects/" + p.Project
+}
+
 // Webapp is how a web app is served and installed.
 type Webapp struct {
 	// Port is where it listens locally. In the cloud, $PORT wins.
@@ -181,6 +202,8 @@ func (d Definition) equal(o Definition) bool {
 		slices.Equal(d.Resources.Databases, o.Resources.Databases) &&
 		slices.Equal(d.Resources.Stores, o.Resources.Stores) &&
 		(d.Webapp == o.Webapp || d.Webapp != nil && o.Webapp != nil && *d.Webapp == *o.Webapp) &&
+		(d.Render == o.Render || d.Render != nil && o.Render != nil && *d.Render == *o.Render) &&
+		(d.Neon == o.Neon || d.Neon != nil && o.Neon != nil && *d.Neon == *o.Neon) &&
 		d.APILib.equal(o.APILib) &&
 		d.GoogleFont == o.GoogleFont
 }

@@ -137,11 +137,20 @@ github.com/fsnotify/fsnotify/internal
 # github.com/go-api-libs/api v0.0.0-20261226123448-1856d2935d0c
 ## explicit; go 1.27
 github.com/go-api-libs/api
+github.com/go-api-libs/api/send
 github.com/go-api-libs/api/server
-# github.com/go-api-libs/freepublicapis v0.0.0-20261228231838-eb7b21cfc9ae
+github.com/go-api-libs/api/union
+# github.com/go-api-libs/freepublicapis v0.0.0-20261229051420-6c097886e898
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
-github.com/go-api-libs/freepublicapis/pkg/freepublicapis/freepublicapistest
+# github.com/go-api-libs/neon v0.0.0-20261229051341-d43da6dc8e28
+## explicit; go 1.27.5
+github.com/go-api-libs/neon/pkg/neon
+github.com/go-api-libs/neon/pkg/neon/neontest
+# github.com/go-api-libs/render v0.0.0-20261229131548-ab68031658d9
+## explicit; go 1.27.5
+github.com/go-api-libs/render/pkg/render
+github.com/go-api-libs/render/pkg/render/rendertest
 # github.com/go-api-libs/types v0.0.0-20261225195729-b828d112b072
 ## explicit; go 1.27
 github.com/go-api-libs/types

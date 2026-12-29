@@ -18,6 +18,7 @@ import (
 	"github.com/MarkRosemaker/devtool-engine/event"
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/devtool/internal/config"
+	"github.com/MarkRosemaker/devtool/internal/hosting"
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
 	"github.com/google/go-github/v80/github"
@@ -897,6 +898,28 @@ func TestNewNeedsAToken(t *testing.T) {
 
 	if !svc.verbose || svc.version != "v1" || svc.cfg.Owner != "alice" || svc.repos == nil {
 		t.Errorf("service = %+v", svc)
+	}
+}
+
+// TestNewFindsHosting: with Render's key, a run finds where each web app
+// runs, and hands that to every update.
+func TestNewFindsHosting(t *testing.T) {
+	prev := hosts
+	t.Cleanup(func() { hosts = prev })
+
+	hosts = nil
+
+	t.Setenv(TokenEnv, "token")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv(hosting.RenderKeyEnv, "key")
+	t.Setenv(hosting.NeonKeyEnv, "")
+
+	if _, err := New(t.Context(), ConfigFile{}, &recorder{}, false, "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if hosts == nil || updateOptions(engine.Spec{}, "v1").Hosts != hosts {
+		t.Errorf("hosts = %v, options' = %v; want the finder", hosts, updateOptions(engine.Spec{}, "v1").Hosts)
 	}
 }
 
