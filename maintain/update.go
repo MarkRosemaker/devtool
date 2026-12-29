@@ -53,6 +53,10 @@ type UpdateOptions struct {
 	// run. Elsewhere the licence keeps the year it ends in, so that make
 	// verify writes the same on every machine, whatever the date.
 	AdvanceYear bool
+
+	// Hosts finds where a web app or a site runs, where devtool.json does not
+	// say yet; nil leaves it unsaid.
+	Hosts Hosts
 }
 
 // UpdateTask returns the one task that brings everything devtool owns up to
@@ -182,6 +186,12 @@ func runUpdate(ctx context.Context, repo engine.Repo, opts UpdateOptions) error 
 
 	if opts.Tools != nil {
 		if err := recordTools(ctx, repo, opts); err != nil {
+			return err
+		}
+	}
+
+	if opts.Hosts != nil {
+		if err := recordHosting(ctx, repo, opts.Hosts); err != nil {
 			return err
 		}
 	}

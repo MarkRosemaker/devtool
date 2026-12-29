@@ -137,5 +137,9 @@ The owner deploys; say exactly what to set. What the three apps use:
 - **Never ask for a key in the conversation.** The owner sets it on the host,
   and gives a session one through its environment's secrets.
 
+Once it is up, the next maintained run with `RENDER_API_KEY` and
+`NEON_API_KEY` records its service and its database in `devtool.json`, and
+the README links both.
+
 After it is up, check it as a caller would: `/health`, then a `GET` with the
 key you were given.

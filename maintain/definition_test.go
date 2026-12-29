@@ -67,6 +67,24 @@ func TestLoadDefinitionRefusesTypos(t *testing.T) {
 
 // TestDefinitionEqualComparesTheGoogleFont: a run that changes only the font
 // writes the file.
+func TestDefinitionEqualComparesWhereItRuns(t *testing.T) {
+	for _, tc := range []struct{ a, b Definition }{
+		{Definition{}, Definition{Render: &RenderService{Service: "srv-1"}}},
+		{Definition{Render: &RenderService{Service: "srv-1"}}, Definition{Render: &RenderService{Service: "srv-2"}}},
+		{Definition{}, Definition{Neon: &NeonProject{Project: "p"}}},
+		{Definition{Neon: &NeonProject{Project: "p"}}, Definition{Neon: &NeonProject{Project: "q"}}},
+	} {
+		if tc.a.equal(tc.b) || tc.b.equal(tc.a) {
+			t.Errorf("%+v and %+v are equal", tc.a, tc.b)
+		}
+	}
+
+	same := Definition{Render: &RenderService{Service: "srv-1"}, Neon: &NeonProject{Project: "p"}}
+	if !same.equal(Definition{Render: &RenderService{Service: "srv-1"}, Neon: &NeonProject{Project: "p"}}) {
+		t.Error("the same definition is not equal to itself")
+	}
+}
+
 func TestDefinitionEqualComparesTheGoogleFont(t *testing.T) {
 	if (Definition{Kind: KindHugo}).equal(Definition{Kind: KindHugo, GoogleFont: "Arimo"}) {
 		t.Error("definitions apart only in their Google font are equal")

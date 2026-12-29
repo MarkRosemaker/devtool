@@ -63,6 +63,19 @@ on every run. It reaches GitHub only through `repoSource`, which opens a
 repository and lists an owner's, so its tests stand in local repositories for
 GitHub's.
 
+**`internal/hosting`** finds where a web app or a Fae Site runs, for a
+maintained run with `RENDER_API_KEY` set: the update records it in
+`devtool.json` once (`render`, with the service's ID and dashboard, and
+`neon`, with the project), and asks no more once it is there. The README links
+both. The service is the one Render builds from the repository, matched on
+`Service.Repo` from one listing of the services per run. The project is the
+one holding the database named by the first of the web app's Postgres
+variables, as `open.go` names them, that is set on the service: its host names
+a Neon compute endpoint, `-pooler` aside, which one listing per run of every
+project's endpoints, with `NEON_API_KEY`, maps to its project. A web app
+Render does not build, or a database not on Neon, stays unrecorded and is
+asked about on the next run.
+
 **`internal/sweep`** is the clones on the owner's own machine, under
 `$GOPATH/src/github.com/OWNER/NAME`, which it removes to free disk space. It
 removes only a clone that loses nothing: it fetches origin, which has to be on

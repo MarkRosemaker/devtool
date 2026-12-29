@@ -219,6 +219,10 @@ func (repo *repository) sequence(version string, clean config.Clean) engine.Sequ
 // into the same directory. A test swaps it for a fake.
 var tools maintain.ToolOps = maintain.NewSharedTools(maintain.SystemTools{})
 
+// hosts finds where a web app or a site runs, where the keys to Render and
+// Neon are set; New sets it, and a test swaps it for a fake.
+var hosts maintain.Hosts
+
 // updateOptions is how a maintained run brings what devtool owns up to date:
 // with what only a maintained run does, the network asked about the latest
 // tools and the catalog, and LICENSE's years moved up to this one.
@@ -234,5 +238,6 @@ func updateOptions(spec engine.Spec, version string) maintain.UpdateOptions {
 		CheckLatest:    true,
 		RefreshCatalog: true,
 		AdvanceYear:    true,
+		Hosts:          hosts,
 	}
 }

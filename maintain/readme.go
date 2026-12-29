@@ -108,6 +108,11 @@ type readmeData struct {
 	// Go package for pkg.go.dev to document.
 	Hugo bool
 
+	// Render and Neon are where a web app runs, from devtool.json, for the
+	// badges linking its service and its database, or nil where unknown.
+	Render *RenderService
+	Neon   *NeonProject
+
 	// Reference is where a Hugo module's or theme's template reference is,
 	// for the badge row and the footer to link, or empty where it has none.
 	Reference string
@@ -880,6 +885,7 @@ func collectReadmeData(fs afero.Fs, owner, name string, private bool, coverage f
 	}
 
 	data.Hugo = def.Kind == KindHugo
+	data.Render, data.Neon = def.Render, def.Neon
 
 	if data.Hugo {
 		if ok, err := afero.Exists(fs, referencePath); err != nil {
