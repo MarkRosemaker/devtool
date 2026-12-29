@@ -448,6 +448,23 @@ An answer the interactions do not record, such as a refusal, comes from the
 under `tools`, and maintained runs move it to the latest release. devtool
 writes it into `smoke/package.json` and keeps anything else the test depends
 on there.
+
+### Diagnosing it
+
+Where the app misbehaves, or to see how it is doing before changing it,
+start from `devtool diagnose`, as devtool's
+[diagnose skill](https://github.com/MarkRosemaker/devtool/blob/main/.claude/skills/diagnose/SKILL.md)
+says: its warnings and errors grouped, and the lines leading up to the
+latest.
+{{- if .Render }} It runs on Render, so run it yourself, here: it reads the
+last deploys, what Render saw and the logs, with `RENDER_API_KEY` from your
+environment's secrets.
+{{- else if .Auth }} It runs in the cloud, but `devtool.json` names no service
+on Render yet: ask the owner for the logs.
+{{- else }} It runs on the owner's machine alone, which you have no access
+to and never ask for: ask the owner to run `devtool diagnose` in the app's
+folder and paste what it copies.
+{{- end }}
 {{ end }}
 ## Keeping the documents true
 

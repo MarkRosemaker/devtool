@@ -106,6 +106,10 @@ type agentsData struct {
 	// devtool keeps its notification message.
 	Webapp, Auth, Notifications bool
 
+	// Render is true where devtool.json names the app's service on Render,
+	// whose logs an agent then reads itself.
+	Render bool
+
 	// Workflow is true where [WorkflowTask] wrote the test workflow.
 	Workflow bool
 
@@ -301,6 +305,7 @@ func collectAgentsData(fs afero.Fs, repoName string) (agentsData, error) {
 		Roadmap:          roadmap,
 		Webapp:           def.Webapp != nil,
 		Auth:             def.Webapp != nil && def.Webapp.Auth,
+		Render:           def.Render != nil,
 		Notifications:    def.Webapp != nil && def.Webapp.Notifications,
 		Databases:        databaseNames(def, ""),
 		Stores:           agentsStores(def, repoName),
