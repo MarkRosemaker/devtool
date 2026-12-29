@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"text/tabwriter"
@@ -9,6 +10,19 @@ import (
 	"github.com/go-api-libs/freepublicapis/pkg/freepublicapis"
 	"github.com/spf13/cobra"
 )
+
+// catalogLimit is the most APIs freepublicapis.com lists in one answer. Asked for no number, it lists 100.
+const catalogLimit = 1000
+
+// catalog lists freepublicapis.com's APIs, the healthiest first, so that those past the limit are the least healthy.
+func catalog(ctx context.Context, c *freepublicapis.Client) (freepublicapis.ListedAPIs, error) {
+	apis, err := c.ListAPIs(ctx, &freepublicapis.ListAPIsParams{Limit: catalogLimit, Sort: freepublicapis.SortBest})
+	if err != nil {
+		return nil, fmt.Errorf("asking freepublicapis.com for its APIs: %w", err)
+	}
+
+	return apis, nil
+}
 
 // runCandidatesCmd lists the freepublicapis.com APIs the pipeline suits, best first, and the devtool new each starts
 // with.
@@ -36,9 +50,9 @@ func runCandidatesCmd(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	apis, err := c.ListAPIs(ctx, &freepublicapis.ListAPIsParams{Sort: freepublicapis.SortAll})
+	apis, err := catalog(ctx, c)
 	if err != nil {
-		return fmt.Errorf("asking freepublicapis.com for its APIs: %w", err)
+		return err
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
