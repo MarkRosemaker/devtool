@@ -64,20 +64,19 @@ repository and lists an owner's, so its tests stand in local repositories for
 GitHub's.
 
 **`internal/hosting`** finds where a web app or a Fae Site runs, for a
-maintained run with `RENDER_API_KEY` set: the update records it in
-`devtool.json` once (`render`, with the service's ID and dashboard, and
-`neon`, with the project), and asks no more once it is there. The README links
-both. The service is the one Render builds from the repository, matched on
-`Service.Repo` from one listing of the services per run. The project is the
-one holding the database named by the first of the web app's Postgres
-variables, as `open.go` names them, that is set on the service: its host names
-a Neon compute endpoint, `-pooler` aside, which one listing per run of every
-project's endpoints, with `NEON_API_KEY`, maps to its project. A web app
-Render does not build, or a database not on Neon, stays unrecorded and is
-asked about on the next run. So does what a host refuses the key for
-(`maintain.ErrRefused`, a 401 or 403): the run warns of it and goes on,
-keeping what it found before, as it does the service where any other failure
-stops it at the database.
+maintained run with `RENDER_API_KEY` or `NEON_API_KEY` set, each asking its
+own host alone: the update records it in `devtool.json` once (`render`, with
+the service's ID and dashboard, and `neon`, with the project), and asks no
+more once it is there. The README links both. The service is the one Render
+builds from the repository, matched on `Service.Repo` from one listing of the
+services per run. The project, for a web app with a Postgres database, is the
+one on Neon named as the repository is, in any case, from one listing per run
+of the projects in every organization the key sees; two named alike are
+warned of, and neither is recorded. A web app Render does not build, or no
+project named as it, stays unrecorded and is asked about on the next run. So
+does what a host refuses the key for (`maintain.ErrRefused`, a 401 or 403):
+the run warns of it and goes on, keeping what it found before, as it does the
+service where any other failure stops it at the database.
 
 **`internal/diagnose`** is `devtool diagnose`: how a web app is doing, for
 whoever corrects it. Where `devtool.json` names its service on Render, it

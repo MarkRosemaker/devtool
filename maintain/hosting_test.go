@@ -15,7 +15,7 @@ import (
 // asked. err is its answer where it knows no service, and to Neon.
 type fakeHosts struct {
 	services map[string]string // service by owner/name
-	projects map[string]string // project by variable
+	projects map[string]string // project by the app's name
 	err      error
 	asked    []string
 }
@@ -31,16 +31,10 @@ func (h *fakeHosts) RenderService(_ context.Context, owner, name string) (string
 	return id, "https://dashboard.render.com/web/" + id, nil
 }
 
-func (h *fakeHosts) NeonProject(_ context.Context, service string, vars []string) (string, error) {
-	h.asked = append(h.asked, "neon "+service+" "+strings.Join(vars, ","))
+func (h *fakeHosts) NeonProject(_ context.Context, name string) (string, error) {
+	h.asked = append(h.asked, "neon "+name)
 
-	for _, v := range vars {
-		if p, ok := h.projects[v]; ok {
-			return p, h.err
-		}
-	}
-
-	return "", h.err
+	return h.projects[name], h.err
 }
 
 func hostingRepo(t *testing.T, def string) *fakeRepo {
@@ -53,13 +47,12 @@ func hostingRepo(t *testing.T, def string) *fakeRepo {
 }
 
 func TestRecordHosting(t *testing.T) {
-	hosts := &fakeHosts{
-		services: map[string]string{"user/gorepo": "srv-1"},
-		projects: map[string]string{"GOREPO_TASKS_DATABASE_URL": "proj-1"},
-	}
+	hosts := &fakeHosts{}
 
 	for _, tc := range []struct {
 		name, def string
+		services  map[string]string
+		projects  map[string]string
 		render    *RenderService
 		neon      *NeonProject
 		asked     []string
@@ -70,7 +63,20 @@ func TestRecordHosting(t *testing.T) {
 			def:    `{"kind": "webapp", "resources": {"databases": [{"name": "local", "type": "sqlite"}, {"name": "tasks", "type": "postgres"}]}}`,
 			render: &RenderService{Service: "srv-1", Dashboard: "https://dashboard.render.com/web/srv-1"},
 			neon:   &NeonProject{Project: "proj-1"},
-			asked:  []string{"render user/gorepo", "neon srv-1 GOREPO_TASKS_DATABASE_URL"},
+			asked:  []string{"render user/gorepo", "neon gorepo"},
+		},
+		{
+			name:     "a web app Render does not build, its database on Neon",
+			def:      `{"kind": "webapp", "resources": {"databases": [{"name": "tasks", "type": "postgres"}]}}`,
+			services: map[string]string{},
+			neon:     &NeonProject{Project: "proj-1"},
+			asked:    []string{"render user/gorepo", "neon gorepo"},
+		},
+		{
+			name:   "a web app without Postgres",
+			def:    `{"kind": "webapp", "resources": {"databases": [{"name": "local", "type": "sqlite"}]}}`,
+			render: &RenderService{Service: "srv-1", Dashboard: "https://dashboard.render.com/web/srv-1"},
+			asked:  []string{"render user/gorepo"},
 		},
 		{
 			name:   "a site",
@@ -91,15 +97,26 @@ func TestRecordHosting(t *testing.T) {
 			unchanged: true,
 		},
 		{
-			name:      "a service recorded, the database not",
+			name:      "a service recorded, no project named as the app",
 			def:       `{"kind": "webapp", "render": {"service": "srv-0", "dashboard": "d"}, "resources": {"databases": [{"name": "tasks", "type": "postgres"}]}}`,
+			projects:  map[string]string{},
 			render:    &RenderService{Service: "srv-0", Dashboard: "d"},
-			asked:     []string{"neon srv-0 GOREPO_DATABASE_URL"},
+			asked:     []string{"neon gorepo"},
 			unchanged: true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			hosts.asked = nil
+			hosts.asked, hosts.projects = nil, map[string]string{"gorepo": "proj-1"}
+			hosts.services = map[string]string{"user/gorepo": "srv-1"}
+
+			if tc.services != nil {
+				hosts.services = tc.services
+			}
+
+			if tc.projects != nil {
+				hosts.projects = tc.projects
+			}
+
 			repo := hostingRepo(t, tc.def)
 
 			if err := recordHosting(t.Context(), repo, hosts); err != nil {
@@ -131,8 +148,8 @@ func TestRecordHosting(t *testing.T) {
 	}
 }
 
-// TestRecordHostingNowhere: a web app Render does not build is left alone,
-// and asked about again next time.
+// TestRecordHostingNowhere: a web app Render does not build, and no project
+// on Neon is named as, is left alone, and asked about again next time.
 func TestRecordHostingNowhere(t *testing.T) {
 	const def = `{"kind": "webapp", "resources": {"databases": [{"name": "tasks", "type": "postgres"}]}}`
 
@@ -147,7 +164,7 @@ func TestRecordHostingNowhere(t *testing.T) {
 		t.Errorf("devtool.json =\n%s", b)
 	}
 
-	if want := []string{"render user/gorepo"}; !slices.Equal(hosts.asked, want) {
+	if want := []string{"render user/gorepo", "neon gorepo"}; !slices.Equal(hosts.asked, want) {
 		t.Errorf("asked %q, want %q", hosts.asked, want)
 	}
 }

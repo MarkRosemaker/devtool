@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,12 +19,11 @@ import (
 	"github.com/go-api-libs/render/pkg/render/rendertest"
 )
 
-// fakeRender has services, a page of 100 at a time, and their variables.
+// fakeRender has services, a page of 100 at a time.
 type fakeRender struct {
 	render.UnimplementedService
 
 	services []render.Service
-	vars     map[string][]render.EnvVarKeyValue
 	listed   int
 }
 
@@ -44,36 +45,26 @@ func (f *fakeRender) ListServices(_ context.Context, p *render.ListServicesParam
 	return page, nil
 }
 
-func (f *fakeRender) GetEnvVarsForService(_ context.Context, service string, p *render.GetEnvVarsForServiceParams) (render.EnvVarWithCursors, error) {
-	vars := f.vars[service]
-
-	start := 0
-	for i, v := range vars {
-		if v.Key == p.Cursor {
-			start = i + 1
-		}
-	}
-
-	var page render.EnvVarWithCursors
-	for _, v := range vars[start:min(start+p.Limit, len(vars))] {
-		page = append(page, render.EnvVarWithCursor{EnvVar: v, Cursor: render.Cursor(v.Key)})
-	}
-
-	return page, nil
-}
-
-// fakeNeon has one organization, whose projects each have endpoints.
+// fakeNeon has one organization, and its projects' names by ID.
 type fakeNeon struct {
 	neon.UnimplementedService
 
-	endpoints map[string][]string // by project
-	listed    int
+	projects map[string]string
+	listed   int
+	refuse   bool
+	// noCursor leaves a page without the cursor to the next.
+	noCursor bool
 }
 
 func (f *fakeNeon) GetCurrentUserOrganizations(context.Context) (*neon.OrganizationsResponse, error) {
+	if f.refuse {
+		return nil, server.NewError(http.StatusUnauthorized, errors.New("unauthorized"))
+	}
+
 	return &neon.OrganizationsResponse{Organizations: neon.Organizations{{ID: "org-1"}}}, nil
 }
 
+// ListProjects gives the projects a page of two at a time, where two are asked for.
 func (f *fakeNeon) ListProjects(_ context.Context, p *neon.ListProjectsParams) (*neon.Projects, error) {
 	f.listed++
 
@@ -81,18 +72,20 @@ func (f *fakeNeon) ListProjects(_ context.Context, p *neon.ListProjectsParams) (
 		return nil, fmt.Errorf("projects of %q", p.OrgID)
 	}
 
-	var res neon.Projects
-	for id := range f.endpoints {
-		res.Projects = append(res.Projects, neon.ProjectListItem{ID: id})
+	ids := slices.Sorted(maps.Keys(f.projects))
+	start := 0
+
+	if p.Cursor != "" {
+		start = slices.Index(ids, p.Cursor) + 1
 	}
 
-	return &res, nil
-}
+	var res neon.Projects
 
-func (f *fakeNeon) ListProjectEndpoints(_ context.Context, project string) (*neon.EndpointsResponse, error) {
-	var res neon.EndpointsResponse
-	for _, id := range f.endpoints[project] {
-		res.Endpoints = append(res.Endpoints, neon.Endpoint{ID: id, ProjectID: project})
+	for _, id := range ids[start:min(start+p.Limit, len(ids))] {
+		res.Projects = append(res.Projects, neon.ProjectListItem{ID: id, Name: f.projects[id]})
+		if !f.noCursor {
+			res.Pagination.Cursor = id
+		}
 	}
 
 	return &res, nil
@@ -139,47 +132,26 @@ func TestRenderService(t *testing.T) {
 }
 
 func TestNeonProject(t *testing.T) {
-	fr := &fakeRender{vars: map[string][]render.EnvVarKeyValue{
-		"srv-app": {
-			{Key: "AUTH_USER", Value: "alice"},
-			{Key: "APP_DATABASE_URL", Value: "postgresql://u:p@ep-cool-darkness-123456-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require"},
-			{Key: "APP_TASKS_DATABASE_URL", Value: "postgresql://u:p@ep-other-1.us-east-2.aws.neon.tech/tasks"},
-		},
-		"srv-elsewhere": {{Key: "APP_DATABASE_URL", Value: "postgres://u:p@db.example.com/app"}},
-	}}
-	// The database's variable on a second page of them.
-	for i := range 120 {
-		fr.vars["srv-many"] = append(fr.vars["srv-many"], render.EnvVarKeyValue{Key: fmt.Sprintf("VAR_%d", i)})
-	}
-
-	fr.vars["srv-many"] = append(fr.vars["srv-many"], fr.vars["srv-app"][1])
-
-	fn := &fakeNeon{endpoints: map[string][]string{
-		"proj-a": {"ep-cool-darkness-123456"},
-		"proj-b": {"ep-other-1", "ep-other-2"},
+	fn := &fakeNeon{projects: map[string]string{
+		"proj-a": "estate", "proj-b": "LSO", "proj-c": "twice", "proj-d": "twice",
 	}}
 
-	f := hosting.New(rendertest.NewClient(t, fr), neontest.NewClient(t, fn))
+	f := hosting.New(rendertest.NewClient(t, &fakeRender{}), neontest.NewClient(t, fn))
 
-	for _, tc := range []struct {
-		service string
-		vars    []string
-		want    string
-	}{
-		{"srv-app", []string{"APP_DATABASE_URL"}, "proj-a"},
-		{"srv-app", []string{"APP_TASKS_DATABASE_URL", "APP_DATABASE_URL"}, "proj-b"},
-		{"srv-app", []string{"APP_MISSING_DATABASE_URL", "APP_DATABASE_URL"}, "proj-a"},
-		{"srv-app", []string{"AUTH_USER"}, ""},
-		{"srv-elsewhere", []string{"APP_DATABASE_URL"}, ""},
-		{"srv-many", []string{"APP_DATABASE_URL"}, "proj-a"},
+	for name, want := range map[string]string{
+		"estate": "proj-a",
+		"Estate": "proj-a",
+		"lso":    "proj-b",
+		"other":  "",
+		"twice":  "",
 	} {
-		got, err := f.NeonProject(t.Context(), tc.service, tc.vars)
+		got, err := f.NeonProject(t.Context(), name)
 		if err != nil {
 			t.Fatal(err)
 		}
 
-		if got != tc.want {
-			t.Errorf("%s %v: %q, want %q", tc.service, tc.vars, got, tc.want)
+		if got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}
 
@@ -188,11 +160,33 @@ func TestNeonProject(t *testing.T) {
 	}
 }
 
+// TestNeonProjectPages: the projects are read past a full page.
+func TestNeonProjectPages(t *testing.T) {
+	fn := &fakeNeon{projects: map[string]string{}}
+	for i := range 401 {
+		fn.projects[fmt.Sprintf("proj-%03d", i)] = fmt.Sprintf("app-%d", i)
+	}
+
+	f := hosting.New(nil, neontest.NewClient(t, fn))
+
+	if got, err := f.NeonProject(t.Context(), "app-400"); got != "proj-400" || err != nil {
+		t.Errorf("%q, %v; want proj-400", got, err)
+	}
+
+	// A full page without a cursor is the last one read.
+	fn.noCursor, fn.listed = true, 0
+	f = hosting.New(nil, neontest.NewClient(t, fn))
+
+	if got, err := f.NeonProject(t.Context(), "app-400"); got != "" || err != nil || fn.listed != 1 {
+		t.Errorf("%q, %v, listed %d times; want one page read", got, err, fn.listed)
+	}
+}
+
 // TestWithoutNeon: without Neon's key, no database is looked for.
 func TestWithoutNeon(t *testing.T) {
 	f := hosting.New(rendertest.NewClient(t, &fakeRender{}), nil)
 
-	if got, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"}); got != "" || err != nil {
+	if got, err := f.NeonProject(t.Context(), "app"); got != "" || err != nil {
 		t.Errorf("%q, %v; want nothing", got, err)
 	}
 }
@@ -211,18 +205,17 @@ func TestRefused(t *testing.T) {
 	}
 }
 
-type refusingVars struct{ *fakeRender }
-
-func (refusingVars) GetEnvVarsForService(context.Context, string, *render.GetEnvVarsForServiceParams) (render.EnvVarWithCursors, error) {
-	return nil, server.NewError(http.StatusForbidden, errors.New("forbidden"))
-}
-
 // TestRefusedKey: a key the host refuses is marked so, and other failures are not.
 func TestRefusedKey(t *testing.T) {
-	f := hosting.New(rendertest.NewClient(t, refusingVars{&fakeRender{}}), neontest.NewClient(t, &fakeNeon{}))
+	f := hosting.New(nil, neontest.NewClient(t, &fakeNeon{refuse: true}))
 
-	_, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"})
-	if !errors.Is(err, maintain.ErrRefused) || !strings.Contains(err.Error(), "reading the service's variables on Render: the host refused the key: ") {
+	_, err := f.NeonProject(t.Context(), "app")
+	if !errors.Is(err, maintain.ErrRefused) || !strings.Contains(err.Error(), "listing the projects on Neon: the host refused the key: ") {
+		t.Errorf("got %v, want the refusal marked", err)
+	}
+
+	f = hosting.New(rendertest.NewClient(t, refusingRender{}), nil)
+	if _, _, err := f.RenderService(t.Context(), "alice", "app"); !errors.Is(err, maintain.ErrRefused) {
 		t.Errorf("got %v, want the refusal marked", err)
 	}
 
@@ -232,28 +225,40 @@ func TestRefusedKey(t *testing.T) {
 	}
 }
 
+type refusingRender struct{ render.UnimplementedService }
+
+func (refusingRender) ListServices(context.Context, *render.ListServicesParams) (render.ServiceList, error) {
+	return nil, server.NewError(http.StatusForbidden, errors.New("forbidden"))
+}
+
 func TestFromEnv(t *testing.T) {
 	t.Setenv(hosting.RenderKeyEnv, "")
-	t.Setenv(hosting.NeonKeyEnv, "x")
+	t.Setenv(hosting.NeonKeyEnv, "")
 
 	if f, err := hosting.FromEnv(); f != nil || err != nil {
-		t.Errorf("%v, %v; want no finder without Render's key", f, err)
+		t.Errorf("%v, %v; want no finder without a key", f, err)
 	}
 
-	t.Setenv(hosting.RenderKeyEnv, "x")
-
-	if f, err := hosting.FromEnv(); f == nil || err != nil {
-		t.Errorf("%v, %v; want a finder", f, err)
-	}
-
-	t.Setenv(hosting.NeonKeyEnv, "")
+	// Each key asks its own host alone.
+	t.Setenv(hosting.NeonKeyEnv, "x")
 
 	f, err := hosting.FromEnv()
 	if f == nil || err != nil {
-		t.Fatalf("%v, %v; want a finder without Neon's key too", f, err)
+		t.Fatalf("%v, %v; want a finder with Neon's key alone", f, err)
 	}
 
-	if got, err := f.NeonProject(t.Context(), "srv-app", []string{"APP_DATABASE_URL"}); got != "" || err != nil {
+	if id, _, err := f.RenderService(t.Context(), "alice", "app"); id != "" || err != nil {
+		t.Errorf("%q, %v; want no service looked for", id, err)
+	}
+
+	t.Setenv(hosting.NeonKeyEnv, "")
+	t.Setenv(hosting.RenderKeyEnv, "x")
+
+	if f, err = hosting.FromEnv(); f == nil || err != nil {
+		t.Fatalf("%v, %v; want a finder with Render's key alone", f, err)
+	}
+
+	if got, err := f.NeonProject(t.Context(), "app"); got != "" || err != nil {
 		t.Errorf("%q, %v; want no database looked for", got, err)
 	}
 }

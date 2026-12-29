@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 )
@@ -20,9 +21,9 @@ type Hosts interface {
 	// and its dashboard's address, or "" where there is none.
 	RenderService(ctx context.Context, owner, name string) (id, dashboard string, err error)
 
-	// NeonProject is the Neon project holding the database the first of vars
-	// holds the address of, as set on the service, or "" where none does.
-	NeonProject(ctx context.Context, service string, vars []string) (string, error)
+	// NeonProject is the Neon project named as the app is, or "" where none
+	// is.
+	NeonProject(ctx context.Context, name string) (string, error)
 }
 
 // recordHosting writes into devtool.json where a web app or a site runs,
@@ -68,16 +69,8 @@ func recordHosting(ctx context.Context, repo engine.Repo, hosts Hosts) error {
 		}
 	}
 
-	var vars []string
-
-	for _, db := range def.Resources.Databases {
-		if db.Type == postgres {
-			vars = append(vars, envURL(repo.Name(), db.Name, len(def.Resources.Databases) == 1))
-		}
-	}
-
-	if def.Neon == nil && def.Render != nil && len(vars) > 0 {
-		project, err := hosts.NeonProject(ctx, def.Render.Service, vars)
+	if def.Neon == nil && hasPostgres(def) {
+		project, err := hosts.NeonProject(ctx, repo.Name())
 		if err != nil {
 			return save(err)
 		}
@@ -88,4 +81,10 @@ func recordHosting(ctx context.Context, repo engine.Repo, hosts Hosts) error {
 	}
 
 	return save(nil)
+}
+
+// hasPostgres reports whether the app keeps a database in Postgres, which is
+// what Neon holds.
+func hasPostgres(def Definition) bool {
+	return slices.ContainsFunc(def.Resources.Databases, func(db Database) bool { return db.Type == postgres })
 }
