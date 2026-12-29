@@ -8,18 +8,18 @@ an app.
 
 ## The family
 
-| App | Mark | Ground |
-|---|---|---|
-| Estate | the front of a house, its flag flying | deep green `#16271e` |
-| Atelier | an easel holding a painting | deep brown |
-| Playhouse | a stage's arch with its curtain | deep maroon `#2a1418` |
-| Scriptorium | a page with a red initial | deep navy `#171c26` |
-| lso | a money tree in a pot: income growing slowly, the Low Stress Options way | deep green `#1f3326` |
-| LifeFlow | a sailboat under a small sun, its green pennant flying: life flowing along, nudged the good way | day sky `#8FA8CC` |
-| Private File Vault | a gold folder holding a green gem: files kept as precious and as hard to lose | deep navy `#1c2a44` |
+| App | Mark | Ground | Source |
+|---|---|---|---|
+| Estate | the front of a house, its flag flying | deep green `#16271e` | [`icons/icon.svg`](https://github.com/MarkRosemaker/estate/blob/main/icons/icon.svg) |
+| Atelier | an easel holding a painting | deep brown `#241a13` | none yet: [the rendered icon](https://github.com/MarkRosemaker/atelier/blob/main/frontend/android-chrome-512x512.png) |
+| Playhouse | a stage's arch with its curtain | deep maroon `#2a1418` | [`icons/icon.svg`](https://github.com/MarkRosemaker/playhouse/blob/main/icons/icon.svg) |
+| Scriptorium | a page with a red initial | deep navy `#171c26` | [`icons/icon.svg`](https://github.com/MarkRosemaker/scriptorium/blob/main/icons/icon.svg) |
+| lso | a money tree in a pot: income growing slowly, the Low Stress Options way | deep green `#1f3326` | [`icons/icon.svg`](https://github.com/MarkRosemaker/lso/blob/main/icons/icon.svg) |
+| LifeFlow | a sailboat under a small sun, its green pennant flying: life flowing along, nudged the good way | day sky `#8FA8CC` | [`icons/icon.svg`](https://github.com/MarkRosemaker/lifeflow/blob/main/icons/icon.svg) |
+| Private File Vault | a gold folder holding a green gem: files kept as precious and as hard to lose | deep navy `#1c2a44` | [`icons/icon.svg`](https://github.com/MarkRosemaker/private-file-vault/blob/main/icons/icon.svg) |
 
-Each repository's `icons/icon.svg` is the source. To compare a new mark with the
-others, render them side by side, as below.
+To compare a new mark with the others, render them side by side on one sheet,
+as [Finding the mark with the owner](#finding-the-mark-with-the-owner) says.
 
 ## The style
 
