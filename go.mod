@@ -3,12 +3,12 @@ module github.com/MarkRosemaker/devtool
 go 1.27.5
 
 require (
-	github.com/MarkRosemaker/asyncapi v0.0.0-20261225200151-04cbaeaaccae
-	github.com/MarkRosemaker/devtool-engine v0.0.0-20261225195728-05e439f67ab5
-	github.com/MarkRosemaker/ghrepo v0.0.0-20261226014248-3354be4300f9
-	github.com/MarkRosemaker/golangci-json v0.0.0-20261225195730-78d9abe7db1f
-	github.com/MarkRosemaker/gorepo v0.0.0-20261226015522-5d18d34fc7fd
-	github.com/MarkRosemaker/hugorepo v0.0.0-20261227184523-7f8dadbf856c
+	github.com/MarkRosemaker/asyncapi v0.0.0-20261229204740-d2414fc5b1f2
+	github.com/MarkRosemaker/devtool-engine v0.0.0-20261229204616-037bfe344940
+	github.com/MarkRosemaker/ghrepo v0.0.0-20261229204617-f039e9d39351
+	github.com/MarkRosemaker/golangci-json v0.0.0-20261229204619-1836e8939a8d
+	github.com/MarkRosemaker/gorepo v0.0.0-20261229204859-60da0e42d2dd
+	github.com/MarkRosemaker/hugorepo v0.0.0-20261229204903-7a4df0aa8756
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261229204611-c46f9cfc044d
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261229204611-a7418da05b23
 	github.com/MarkRosemaker/openapi v0.0.0-20261229204740-bdd04e5eaf1b
