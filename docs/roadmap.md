@@ -49,6 +49,15 @@ go-api-libs library. What it takes:
   notion's `README/description.md` has none; the api-library skill could ask
   for one in its report.
 
+## The icon renderer, generated
+
+Five web apps carry the same `icons/render.js` and `mk/icons.mk`, copied by
+hand from one another ([icons.md](icons.md)). devtool could write both where
+`icons/icon.svg` exists, as it writes the smoke harness. It would also render
+the favicon PNGs that `frontend/index.html` names, and take the maskable
+icon's centre from an attribute on `#mark`, such as LifeFlow's waterline.
+`make ready` could then fail where the icons are older than their source.
+
 ## A test's Postgres on Windows
 
 `<name>test` starts Postgres on Linux and macOS only. zonky builds it for
