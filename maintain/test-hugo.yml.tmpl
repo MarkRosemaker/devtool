@@ -15,6 +15,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: "**/go.sum"
+      # setup-go forbids Go to fetch a newer version, which a tool may need.
+      - run: echo "GOTOOLCHAIN=auto" >> "$GITHUB_ENV"
       # What devtool.json pins, which devtool installs where it is missing:
       # Hugo, Dart Sass and the rest, kept between runs for as long as the
       # pins stay the same.
