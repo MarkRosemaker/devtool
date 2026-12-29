@@ -129,6 +129,11 @@ The library serves the rest, the same way in every web app:
   `android-chrome-512x512.png`, `themeColor` and `backgroundColor`. devtool
   sets `"pwa": true` once all four are there, and while it is set refuses to
   run without them.
+- **The icons:** where `icons/icon.svg` holds the app's mark, `make icons`
+  draws them all from it with `smoke/icons.cjs`, which devtool rewrites every
+  run. Edit the mark, run `make icons`, and commit what it draws.
+  [devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/icons.md)
+  gives the style the owner's apps share.
 - **Sign-in:** `"auth": true` lets only the one user in, in the cloud.
 - **The server:** it listens on `$PORT` where the host sets it. On a signal
   it finishes the requests in flight before `setup`'s closing function runs.

@@ -319,6 +319,11 @@ The library serves the rest, the same way in every web app:
   `android-chrome-512x512.png`, `themeColor` and `backgroundColor`. devtool
   sets `"pwa": true` once all four are there, and while it is set refuses to
   run without them.
+- **The icons:** where `icons/icon.svg` holds the app's mark, `make icons`
+  draws them all from it with `smoke/icons.cjs`, which devtool rewrites every
+  run. Edit the mark, run `make icons`, and commit what it draws.
+  [devtool's guide](https://github.com/MarkRosemaker/devtool/blob/main/docs/icons.md)
+  gives the style the owner's apps share.
 {{- if .Auth }}
 - **Sign-in:** in the cloud, as the one user named by `AUTH_USER` and
   `AUTH_PASSWORD`. Without both the app refuses to start, rather than start
