@@ -7130,7 +7130,7 @@ func parseSetProjectMemberRoleArgs(req *http.Request) (projectID string, memberI
 			return projectID, memberID, params, fmt.Errorf("invalid confirm_self_demotion: %w", err)
 		}
 
-		params.ConfirmSelfDemotion = v
+		params.ConfirmSelfDemotion = new(v)
 	}
 	return projectID, memberID, params, nil
 }
@@ -7156,7 +7156,7 @@ func parseRemoveProjectMemberRoleArgs(req *http.Request) (projectID string, memb
 			return projectID, memberID, params, fmt.Errorf("invalid confirm_self_lockout: %w", err)
 		}
 
-		params.ConfirmSelfLockout = v
+		params.ConfirmSelfLockout = new(v)
 	}
 	return projectID, memberID, params, nil
 }
@@ -7189,7 +7189,7 @@ func parseGetConnectionURIArgs(req *http.Request) (projectID string, params GetC
 			return projectID, params, fmt.Errorf("invalid pooled: %w", err)
 		}
 
-		params.Pooled = v
+		params.Pooled = new(v)
 	}
 	return projectID, params, nil
 }
@@ -7388,7 +7388,7 @@ func parseGetConsumptionHistoryPerProjectArgs(req *http.Request) (params GetCons
 			return params, fmt.Errorf("invalid include_v1_metrics: %w", err)
 		}
 
-		params.IncludeV1Metrics = v
+		params.IncludeV1Metrics = new(v)
 	}
 
 	params.Metrics = query["metrics"]

@@ -3129,8 +3129,8 @@ func (c *Client) ListServices(ctx context.Context, params *ListServicesParams) (
 			escaped["ownerId"] = []string{joinQuery(slices.Clone(params.OwnerID), ",", url.QueryEscape)}
 		}
 
-		if params.IncludePreviews {
-			q["includePreviews"] = []string{strconv.FormatBool(params.IncludePreviews)}
+		if params.IncludePreviews != nil {
+			q["includePreviews"] = []string{strconv.FormatBool(*params.IncludePreviews)}
 		}
 
 		if params.Cursor != "" {
@@ -9158,8 +9158,8 @@ func (c *Client) GetHTTPLatency(ctx context.Context, params *GetHTTPLatencyParam
 			q["path"] = []string{params.Path}
 		}
 
-		if params.Quantile != 0 {
-			q["quantile"] = []string{strconv.FormatFloat(float64(params.Quantile), 'f', -1, 32)}
+		if params.Quantile != nil {
+			q["quantile"] = []string{strconv.FormatFloat(float64(*params.Quantile), 'f', -1, 32)}
 		}
 
 		if params.Region != "" {
@@ -12540,8 +12540,8 @@ func (c *Client) ListPostgres(ctx context.Context, params *ListPostgresParams) (
 			escaped["environmentId"] = []string{joinQuery(slices.Clone(params.EnvironmentID), ",", url.QueryEscape)}
 		}
 
-		if params.IncludeReplicas {
-			q["includeReplicas"] = []string{strconv.FormatBool(params.IncludeReplicas)}
+		if params.IncludeReplicas != nil {
+			q["includeReplicas"] = []string{strconv.FormatBool(*params.IncludeReplicas)}
 		}
 
 		if params.Cursor != "" {
@@ -16309,8 +16309,8 @@ func (c *Client) ListBuildSources(ctx context.Context, params *ListBuildSourcesP
 			q["projectId"] = []string{params.ProjectID}
 		}
 
-		if params.IncludePreviews {
-			q["includePreviews"] = []string{strconv.FormatBool(params.IncludePreviews)}
+		if params.IncludePreviews != nil {
+			q["includePreviews"] = []string{strconv.FormatBool(*params.IncludePreviews)}
 		}
 
 		if !params.CreatedBefore.IsZero() {
@@ -20362,8 +20362,8 @@ func (c *Client) GetFlowRunStep(ctx context.Context, flowRunID string, stepSeq i
 			q["stepKey"] = []string{params.StepKey}
 		}
 
-		if params.IncludeAttempts {
-			q["includeAttempts"] = []string{strconv.FormatBool(params.IncludeAttempts)}
+		if params.IncludeAttempts != nil {
+			q["includeAttempts"] = []string{strconv.FormatBool(*params.IncludeAttempts)}
 		}
 
 		u.RawQuery = q.Encode()

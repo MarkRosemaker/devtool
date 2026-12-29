@@ -247,7 +247,7 @@ type ListServicesParams struct {
 	// The ID of the workspaces to return resources for
 	OwnerID []string
 	// Include previews in the response
-	IncludePreviews bool
+	IncludePreviews *bool
 	// The position in the result list to start from when fetching paginated results. For details, see [Pagination](https://api-docs.render.com/reference/pagination).
 	Cursor string
 	// The maximum number of items to return. For details, see [Pagination](https://api-docs.render.com/reference/pagination).
@@ -667,7 +667,7 @@ type GetHTTPLatencyParams struct {
 	// The paths of HTTP requests to filter to. When multiple path query params are provided, they are ORed together
 	Path string
 	// The quantile of latencies to fetch. When multiple quantile query params are provided, they are ORed together
-	Quantile float32
+	Quantile *float32
 	// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
 	Region string
 }
@@ -1049,7 +1049,7 @@ type ListPostgresParams struct {
 	// Filter for resources that belong to an environment
 	EnvironmentID []string
 	// Include replicas in the response
-	IncludeReplicas bool
+	IncludeReplicas *bool
 	// The position in the result list to start from when fetching paginated results. For details, see [Pagination](https://api-docs.render.com/reference/pagination).
 	Cursor string
 	// The maximum number of items to return. For details, see [Pagination](https://api-docs.render.com/reference/pagination).
@@ -1147,7 +1147,7 @@ type ListBuildSourcesParams struct {
 	// Filter for build sources that belong to a project.
 	ProjectID string
 	// Include previews in the response
-	IncludePreviews bool
+	IncludePreviews *bool
 	// Filter for resources created before a certain time (specified as an ISO 8601 timestamp)
 	CreatedBefore time.Time
 	// Filter for resources created after a certain time (specified as an ISO 8601 timestamp)
@@ -1333,7 +1333,7 @@ type GetFlowRunStepParams struct {
 	// The SDK's key for the step, as `stepKey` reports it in the step listing. Steps that share a sequence number are told apart by it. Omit it for a step the SDK recorded without one.
 	StepKey string
 	// Whether to include the step's failed attempts.
-	IncludeAttempts bool
+	IncludeAttempts *bool
 }
 
 // GetFlowRunStepAttemptParams holds the query parameters for GetFlowRunStepAttempt.
@@ -7851,7 +7851,7 @@ type SandboxSnapshot struct {
 	// The snapshot's lifetime after its last use, in seconds. A value of 0 means the snapshot does not expire. If omitted, Render's default snapshot lifetime applies.
 	TTLSeconds int `json:"ttlSeconds,omitzero"`
 	// The size of the snapshot, in bytes. Null until the snapshot is `available`.
-	SizeBytes int64 `json:"sizeBytes,omitzero"`
+	SizeBytes *int64 `json:"sizeBytes,omitzero"`
 	// The reason the snapshot failed. Null unless its status is `failed`.
 	Err string `json:"error,omitzero"`
 }

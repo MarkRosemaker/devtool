@@ -19,9 +19,9 @@ type catalogFake struct {
 func (f *catalogFake) ListAPIs(_ context.Context, p *freepublicapis.ListAPIsParams) (freepublicapis.ListedAPIs, error) {
 	f.sort = p.Sort
 
-	limit := p.Limit
-	if limit == 0 {
-		limit = 100
+	limit := 100
+	if p.Limit != nil {
+		limit = *p.Limit
 	}
 
 	return f.apis[:min(limit, len(f.apis))], nil
