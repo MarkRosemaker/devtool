@@ -79,6 +79,12 @@ there by hand before generating:
 
 What else to know of recording:
 
+- **Write a URL as the client sends it**, or the generated replay test does
+  not find the recording: a space in the query is `+`, not `%20`, and `*` and
+  `?` in a value are `%2A` and `%3F`, as a comma in a path is `%2C`.
+- **An API that turns the session away for the day**, as one that limits each
+  address does with 429: the address is shared, so do not wait for it. Record
+  what the rest allows, and put the missing call on `docs/roadmap.md`.
 - **No call that fails**: where no operation takes an input, as with files
   served as they are, there is none to record. An unknown path answers with
   the host's own page, which is not the API's error: leave it unrecorded,
@@ -133,8 +139,13 @@ Work on a `feat/` branch. Then the review list of `docs/api-libraries.md`
   not compile; and `x-pagination` where a list's pages are not found by
   themselves: both in openapi-codegen's README;
 - `README/usage.md` with an example per operation, and no `## Usage` heading,
-  which devtool writes above it;
-- `make ready` passing.
+  which devtool writes above it. Compile each example. Two things they get
+  wrong: an optional number or boolean, or one that may be null, is often a
+  pointer (`Limit: new(10)`, and a check for nil before reading one), and the
+  API's error is returned as a pointer (`errors.AsType[*NAME.Error]`), so
+  asking for the value compiles and never matches;
+- `go mod tidy`, which `make ready` does not run, once code written by hand
+  imports a module, then `make ready` passing.
 
 Where the pipeline cannot do what the API needs, do not work around it in
 the library: stop, `blocked`, naming the tool (openapi-enrich,
@@ -144,10 +155,10 @@ on once a tool is fixed, run `go get tool && go mod tidy`: a library pins the
 `openapi-*` tools in its `go.mod`, which `make tools` leaves alone.
 
 Where another input records the same operation without meeting the gap, as
-a whole number where a decimal is mistyped, that is no workaround: record
-that one, open the pull request, and name the gap and its smallest recording
-there and in the library's `docs/roadmap.md`. Block only where no input
-avoids it.
+one category where the generator cannot send a list of them in a path, that
+is no workaround: record that one, open the pull request, and name the gap
+and its smallest recording there and in the library's `docs/roadmap.md`.
+Block only where no input avoids it.
 
 ## 5. Open the pull request
 
