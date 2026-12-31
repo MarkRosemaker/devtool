@@ -144,7 +144,7 @@ github.com/go-api-libs/api/union
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis/freepublicapistest
-# github.com/go-api-libs/neon v0.0.0-20261231111124-f4a67a76f6d7
+# github.com/go-api-libs/neon v0.0.0-20261231164047-b5f80dd5430e
 ## explicit; go 1.27.5
 github.com/go-api-libs/neon/pkg/neon
 github.com/go-api-libs/neon/pkg/neon/neontest

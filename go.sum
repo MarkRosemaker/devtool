@@ -59,8 +59,8 @@ github.com/go-api-libs/api v0.0.0-20261229204722-111fa6e7becd h1:unUOTWkCiLfHloM
 github.com/go-api-libs/api v0.0.0-20261229204722-111fa6e7becd/go.mod h1:mg/imly5ezn5uLYdXRjGyu21SmiX5ALYWYThfERBhFs=
 github.com/go-api-libs/freepublicapis v0.0.0-20261231111057-125f65f758d5 h1:uFk88npW+TLM8QTtJ7LAWvHrkRgSP6UEjkGfoTZnubY=
 github.com/go-api-libs/freepublicapis v0.0.0-20261231111057-125f65f758d5/go.mod h1:n3Y5umUqvu8QEzDYvkKlIg4yC/SXrbI694vnPX9UxPw=
-github.com/go-api-libs/neon v0.0.0-20261231111124-f4a67a76f6d7 h1:6xjQtty2bWjyi3AJ7iajNJ74ZpJ9PFO4kEY8j1oiLU4=
-github.com/go-api-libs/neon v0.0.0-20261231111124-f4a67a76f6d7/go.mod h1:NsXvEOgdM6mQBA5rl2kK1TklzXPvufDVZ3Sw0iNvrV8=
+github.com/go-api-libs/neon v0.0.0-20261231164047-b5f80dd5430e h1:zYtKLk7Bl9yhLtDulM0YbXjW/9E2oEUdSWHy8fMd+Po=
+github.com/go-api-libs/neon v0.0.0-20261231164047-b5f80dd5430e/go.mod h1:NsXvEOgdM6mQBA5rl2kK1TklzXPvufDVZ3Sw0iNvrV8=
 github.com/go-api-libs/render v0.0.0-20261231111431-4ee30b35a84b h1:OC+VZO1nqt4RVOagBxJbAbtysjPJtHtrvk6Jy30XQuM=
 github.com/go-api-libs/render v0.0.0-20261231111431-4ee30b35a84b/go.mod h1:KmCATfq6lwEJyn3KZnBxxw6bI+7ww7MjUsYpLle887A=
 github.com/go-api-libs/types v0.0.0-20261231051151-846725e21dbd h1:kbb/QTju0LYkqNnl8+J3IWy2mMm2B/deJioDKFrnsY8=

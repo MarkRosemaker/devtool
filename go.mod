@@ -16,7 +16,7 @@ require (
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51
 	github.com/go-api-libs/api v0.0.0-20261229204722-111fa6e7becd
 	github.com/go-api-libs/freepublicapis v0.0.0-20261231111057-125f65f758d5
-	github.com/go-api-libs/neon v0.0.0-20261231111124-f4a67a76f6d7
+	github.com/go-api-libs/neon v0.0.0-20261231164047-b5f80dd5430e
 	github.com/go-api-libs/render v0.0.0-20261231111431-4ee30b35a84b
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
