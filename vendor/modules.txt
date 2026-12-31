@@ -1,7 +1,7 @@
 # cloud.google.com/go v0.123.0
 ## explicit; go 1.24.0
 cloud.google.com/go/civil
-# github.com/MarkRosemaker/asyncapi v0.0.0-20261229204740-d2414fc5b1f2
+# github.com/MarkRosemaker/asyncapi v0.0.0-20261231051228-0013a2c311a1
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/asyncapi
 # github.com/MarkRosemaker/cassette v0.0.0-20261229204639-4a6215db3f54
@@ -34,7 +34,7 @@ github.com/MarkRosemaker/json2yaml
 # github.com/MarkRosemaker/jsonutil v0.0.0-20261229204611-a7418da05b23
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261229204740-bdd04e5eaf1b
+# github.com/MarkRosemaker/openapi v0.0.0-20261231051228-cc0a8f027cfc
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
 # github.com/MarkRosemaker/ordmap v0.0.0-20261229204618-ec630cd2813b
@@ -140,19 +140,19 @@ github.com/go-api-libs/api
 github.com/go-api-libs/api/send
 github.com/go-api-libs/api/server
 github.com/go-api-libs/api/union
-# github.com/go-api-libs/freepublicapis v0.0.0-20261229205804-f92216b1019f
+# github.com/go-api-libs/freepublicapis v0.0.0-20261231111057-125f65f758d5
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis/freepublicapistest
-# github.com/go-api-libs/neon v0.0.0-20261229205636-a8a2a8bedbf2
+# github.com/go-api-libs/neon v0.0.0-20261231111124-f4a67a76f6d7
 ## explicit; go 1.27.5
 github.com/go-api-libs/neon/pkg/neon
 github.com/go-api-libs/neon/pkg/neon/neontest
-# github.com/go-api-libs/render v0.0.0-20261229205820-cc9a0a2dd42f
+# github.com/go-api-libs/render v0.0.0-20261231111431-4ee30b35a84b
 ## explicit; go 1.27.5
 github.com/go-api-libs/render/pkg/render
 github.com/go-api-libs/render/pkg/render/rendertest
-# github.com/go-api-libs/types v0.0.0-20261225195729-b828d112b072
+# github.com/go-api-libs/types v0.0.0-20261231051151-846725e21dbd
 ## explicit; go 1.27
 github.com/go-api-libs/types
 # github.com/go-git/gcfg/v2 v2.0.3

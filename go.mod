@@ -3,7 +3,7 @@ module github.com/MarkRosemaker/devtool
 go 1.27.5
 
 require (
-	github.com/MarkRosemaker/asyncapi v0.0.0-20261229204740-d2414fc5b1f2
+	github.com/MarkRosemaker/asyncapi v0.0.0-20261231051228-0013a2c311a1
 	github.com/MarkRosemaker/devtool-engine v0.0.0-20261229204616-037bfe344940
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261229204617-f039e9d39351
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261229204619-1836e8939a8d
@@ -11,13 +11,13 @@ require (
 	github.com/MarkRosemaker/hugorepo v0.0.0-20261229204903-7a4df0aa8756
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261229204611-c46f9cfc044d
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261229204611-a7418da05b23
-	github.com/MarkRosemaker/openapi v0.0.0-20261229204740-bdd04e5eaf1b
+	github.com/MarkRosemaker/openapi v0.0.0-20261231051228-cc0a8f027cfc
 	github.com/MarkRosemaker/ordmap v0.0.0-20261229204618-ec630cd2813b
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51
 	github.com/go-api-libs/api v0.0.0-20261229204722-111fa6e7becd
-	github.com/go-api-libs/freepublicapis v0.0.0-20261229205804-f92216b1019f
-	github.com/go-api-libs/neon v0.0.0-20261229205636-a8a2a8bedbf2
-	github.com/go-api-libs/render v0.0.0-20261229205820-cc9a0a2dd42f
+	github.com/go-api-libs/freepublicapis v0.0.0-20261231111057-125f65f758d5
+	github.com/go-api-libs/neon v0.0.0-20261231111124-f4a67a76f6d7
+	github.com/go-api-libs/render v0.0.0-20261231111431-4ee30b35a84b
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0
@@ -42,7 +42,7 @@ require (
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/fatih/color v1.19.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
-	github.com/go-api-libs/types v0.0.0-20261225195729-b828d112b072 // indirect
+	github.com/go-api-libs/types v0.0.0-20261231051151-846725e21dbd // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
 	github.com/go-git/go-billy/v6 v6.0.0-beta.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
