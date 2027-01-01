@@ -52,8 +52,9 @@ func goFloorFor(repo engine.Repo, def Definition, floor string) string {
 // GoDirectiveTask raises go.mod's go line to floor where it is lower, see
 // [goFloorFor], so a repository with few dependencies, which they would
 // otherwise never raise, gets the language features the rest of the
-// portfolio has. A line already there or higher is left alone, as is a
-// repository with no go.mod.
+// portfolio has, and a Hugo repository's workflow, which sets up the Go its
+// go.mod names, a Go that can fetch the toolchain devtool needs. A line
+// already there or higher is left alone, as is a repository with no go.mod.
 func GoDirectiveTask(repo engine.Repo, floor string) engine.Task {
 	return engine.Task{
 		Name:  "raise the go directive",
@@ -86,12 +87,20 @@ func GoDirectiveTask(repo engine.Repo, floor string) engine.Task {
 			}
 
 			// The go command's own edit, which keeps go.mod as the go command
-			// would write it; then what the new version changes in the module
-			// files and vendor/.
-			for _, args := range [][]string{{"mod", "edit", "-go=" + want}, {"mod", "tidy"}} {
-				if _, err := repo.ExecCommand(ctx, "go", args...); err != nil {
-					return err
-				}
+			// would write it.
+			if _, err := repo.ExecCommand(ctx, "go", "mod", "edit", "-go="+want); err != nil {
+				return err
+			}
+
+			// A Hugo repository requires Hugo modules, which no Go code
+			// imports: tidying would drop them all.
+			if def.Kind.Hugo() {
+				return nil
+			}
+
+			// What the new version changes in the module files and vendor/.
+			if _, err := repo.ExecCommand(ctx, "go", "mod", "tidy"); err != nil {
+				return err
 			}
 
 			if ok, err := afero.DirExists(repo.Fs(), "vendor"); err != nil {

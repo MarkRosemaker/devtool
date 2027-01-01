@@ -79,8 +79,8 @@ func tasks(
 }
 
 // hugoTasks is the sequence applied to a Hugo module or theme: what Hugo
-// deprecated, the templates formatted after that, what devtool owns, then its
-// modules, a lint of the templates and a vet of them with the modules as
+// deprecated, the templates formatted after that, what devtool owns, the go
+// directive raised, then its modules, a lint of the templates and a vet of them with the modules as
 // updated, and last the golden output of a repository that has none. A Fae Site is brought up to date with Notion before its
 // modules, since faesite writes the configuration that imports them, and built and published on its deploy branch after
 // everything else. Go's
@@ -100,6 +100,7 @@ func hugoTasks(repo *repository, hugo *hugorepo.Repository, kind maintain.Kind, 
 		{Name: "migrate sass", Short: "sass", Run: hugo.MigrateSass, Repair: true},
 		{Name: "format templates", Short: "fmt", Run: hugo.Format, Pure: true},
 		maintain.UpdateTask(repo, updateOptions(spec, version)),
+		maintain.GoDirectiveTask(repo, maintain.GoFloor()),
 	}
 
 	if kind == maintain.KindFaesite {

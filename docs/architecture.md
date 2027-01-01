@@ -959,7 +959,11 @@ language features the rest of the portfolio has. A maintained run raises it
 (`GoDirectiveTask` in `maintain/godirective.go`) right after `devtool update`
 and before the dependencies, so they update against the new version and `go
 fix` can use it. It runs `go mod edit -go=`, then `go mod tidy`, and `go mod
-vendor` where the module vendors.
+vendor` where the module vendors. A Hugo repository gets the edit alone: its
+requires are Hugo modules, which no Go code imports, so `go mod tidy` would
+drop them all. Its test workflow sets up the Go its go.mod names, and a Go
+older than 1.21 cannot fetch the newer toolchain devtool needs, so without
+the raise a Hugo repository created on an old Go could never run it.
 
 The floor is the language version of the Go that built devtool (`GoFloor`),
 as every machine that maintains the portfolio has at least that Go; a
@@ -1075,8 +1079,8 @@ What differs from Go:
   `tools` installs Hugo, gotmplfmt and devtool. There is no `clean`: nothing
   writes into the repository.
 - **Sequence.** `hugo fix`, then `migrate sass`, then `format templates`, then
-  `devtool update`, then `update dependencies`, then `lint templates`, then
-  `vet templates`, then `write golden output`.
+  `devtool update`, then `raise the go directive`, then `update dependencies`,
+  then `lint templates`, then `vet templates`, then `write golden output`.
   `update dependencies` is hugorepo's `hugo mod get -u ./...`, then `hugo mod
   tidy`, `hugo mod vendor` where a project vendors, and `npm update
   --package-lock-only` where one has a lock. In a font module whose
