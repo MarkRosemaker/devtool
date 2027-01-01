@@ -24,6 +24,7 @@ import (
 	engine "github.com/MarkRosemaker/devtool-engine/maintain"
 	"github.com/MarkRosemaker/devtool/internal/config"
 	"github.com/MarkRosemaker/devtool/internal/hosting"
+	"github.com/MarkRosemaker/devtool/internal/release"
 	"github.com/MarkRosemaker/devtool/maintain"
 	"github.com/MarkRosemaker/ghrepo"
 	"github.com/MarkRosemaker/gorepo"
@@ -60,6 +61,9 @@ type Service struct {
 	// authenticate lets what the run starts read the owners' private modules;
 	// it changes the process's environment, so a test stands in for it.
 	authenticate func(ctx context.Context, owners []string) error
+
+	// releases is where "devtool release" publishes.
+	releases release.Host
 }
 
 // New builds a service that emits its progress to events.
@@ -86,6 +90,7 @@ func New(
 	}
 
 	base := filepath.Join(home, "go/src/github.com/")
+	gh := github.NewClient(nil).WithAuthToken(token)
 
 	return &Service{
 		repos: gitHub{
@@ -101,8 +106,9 @@ func New(
 			gitOpts: []client.Option{client.WithHTTPAuth(
 				&githttp.BasicAuth{Username: "git", Password: token},
 			)},
-			github: github.NewClient(nil).WithAuthToken(token),
+			github: gh,
 		},
+		releases:     release.GitHub{Client: gh},
 		runner:       &engine.Runner{Inert: maintain.Inert},
 		events:       events,
 		verbose:      verbose,

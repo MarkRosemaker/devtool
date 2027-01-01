@@ -79,6 +79,10 @@ type Definition struct {
 	Render *RenderService `json:"render,omitzero"`
 	Neon   *NeonProject   `json:"neon,omitzero"`
 
+	// Release is how "devtool release" builds and publishes the repository;
+	// without it, the repository is not released.
+	Release *Release `json:"release,omitzero"`
+
 	// APILib is what an API library's generate.go is written from.
 	APILib APILib `json:"apilib,omitzero"`
 
@@ -167,6 +171,31 @@ func (p NeonProject) Console() string {
 	return "https://console.neon.tech/app/projects/" + p.Project
 }
 
+// Release is how a repository is built and published as a GitHub release.
+type Release struct {
+	// Version is the release's version but its last number, such as "0.1".
+	// The last number is how many commits the default branch holds, so it
+	// only rises: release v0.1.123 is of the 123rd commit.
+	Version string `json:"version"`
+
+	// Make is the make target that builds what is released, given
+	// VERSION_CODE, that last number, and VERSION_NAME, the whole version.
+	Make string `json:"make"`
+
+	// Assets are the files the release carries, by the name each is
+	// published under, from where the target writes it.
+	Assets map[string]string `json:"assets"`
+}
+
+// equal reports whether two releases say the same thing.
+func (r *Release) equal(o *Release) bool {
+	if r == nil || o == nil {
+		return r == o
+	}
+
+	return r.Version == o.Version && r.Make == o.Make && maps.Equal(r.Assets, o.Assets)
+}
+
 // Webapp is how a web app is served and installed.
 type Webapp struct {
 	// Port is where it listens locally. In the cloud, $PORT wins.
@@ -204,6 +233,7 @@ func (d Definition) equal(o Definition) bool {
 		(d.Webapp == o.Webapp || d.Webapp != nil && o.Webapp != nil && *d.Webapp == *o.Webapp) &&
 		(d.Render == o.Render || d.Render != nil && o.Render != nil && *d.Render == *o.Render) &&
 		(d.Neon == o.Neon || d.Neon != nil && o.Neon != nil && *d.Neon == *o.Neon) &&
+		d.Release.equal(o.Release) &&
 		d.APILib.equal(o.APILib) &&
 		d.GoogleFont == o.GoogleFont
 }

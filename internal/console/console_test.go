@@ -84,6 +84,26 @@ func TestOneRepositoryWithNothingToDo(t *testing.T) {
 	}
 }
 
+// TestARelease: what was released is the news, not that nothing changed.
+func TestARelease(t *testing.T) {
+	const repo = "user/game"
+
+	got := render(
+		event.Event{Kind: event.RunStart, Repos: []string{repo}},
+		event.Event{Kind: event.RepoStart, Repo: repo},
+		event.Event{Kind: event.TaskDone, Repo: repo, Task: "build"},
+		event.Event{Kind: event.TaskDone, Repo: repo, Task: "publish"},
+		event.Event{Kind: event.Released, Repo: repo, Tag: "v0.1.42", Release: "https://github.com/user/game/releases/tag/v0.1.42"},
+		event.Event{Kind: event.RepoDone, Repo: repo},
+		event.Event{Kind: event.RunDone},
+	)
+
+	want := "📦 user/game\n  🏷️  released v0.1.42: https://github.com/user/game/releases/tag/v0.1.42\n🏁 done in 1.2s\n"
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestAList: repositories run side by side, so each line names its own, and
 // the ones with nothing to do are counted rather than listed.
 func TestAList(t *testing.T) {

@@ -78,6 +78,22 @@ does what a host refuses the key for (`maintain.ErrRefused`, a 401 or 403):
 the run warns of it and goes on, keeping what it found before, as it does the
 service where any other failure stops it at the database.
 
+**`internal/release`** is `devtool release`: it builds a repository of the
+list from its default branch and publishes it as a GitHub release, as
+`release` in its `devtool.json` says (`docs/release.md`). `run.Service.Release`
+looks the repository up by "owner/name" or a name one owner holds, lets the
+build read private modules, clones it with its whole history, resets and
+pulls it, then hands it to `release.Do`. The version's last number is `git
+rev-list --count HEAD`, so it only rises and needs no file. A commit the
+latest release is of is not released again. The make target builds; each
+asset must then be where `devtool.json` says. The release is created as a
+draft, gets its assets and only then is published, so the latest release
+always has them; a draft that could not be finished is deleted. GitHub stands
+behind `release.Host`, so the tests build real repositories and fake GitHub.
+The events are a run's over one repository, with the steps `build` and
+`publish` and a `released` event, before `repo_done`, giving the tag and the
+release's address, which patchpal posts.
+
 **`internal/diagnose`** is `devtool diagnose`: how a web app is doing, for
 whoever corrects it. Where `devtool.json` names its service on Render, it
 reads the last three deploys, the events Render recorded and up to 2000 lines

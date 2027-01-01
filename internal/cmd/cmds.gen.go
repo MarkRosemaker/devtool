@@ -169,6 +169,16 @@ var (
 		SilenceUsage:  true,
 	}
 
+	// releaseCmd is the release command.
+	releaseCmd = &cobra.Command{
+		Use:           "release NAME",
+		Short:         "Build a repository and publish it as a GitHub release",
+		Long:          "release builds NAME, a repository of the list named as \"owner/name\" or by its\nname alone, from its default branch as GitHub has it, and publishes it as a\nGitHub release. Its devtool.json says how under \"release\": the version but\nits last number, which is how many commits the branch holds, the make target\nthat builds it, given VERSION_CODE and VERSION_NAME, and the files the release\ncarries. The release is published only once they are all uploaded, so the\nlatest release always has them. It needs GITHUB_TOKEN, and whatever the make\ntarget reads, such as a signing key, from the environment.",
+		RunE:          runReleaseCmd,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+	}
+
 	// reviewedCmd is the reviewed command.
 	reviewedCmd = &cobra.Command{
 		Use:           "reviewed",
@@ -258,6 +268,7 @@ func init() {
 	devtoolCmd.AddCommand(namesCmd)
 	devtoolCmd.AddCommand(newCmd)
 	devtoolCmd.AddCommand(publishCmd)
+	devtoolCmd.AddCommand(releaseCmd)
 	devtoolCmd.AddCommand(reviewedCmd)
 	devtoolCmd.AddCommand(reviewsCmd)
 	devtoolCmd.AddCommand(selfUpdateCmd)
@@ -306,6 +317,13 @@ func init() {
 	newCmd.PersistentFlags().String("title", "", "for an API the catalog does not list: its name, such as \"LeetCode API\"")
 
 	if err := viper.BindPFlags(newCmd.PersistentFlags()); err != nil {
+		panic(err)
+	}
+
+	releaseCmd.PersistentFlags().String("config", "", "the list of repositories NAME is looked up in")
+	releaseCmd.PersistentFlags().Bool("json", false, "write the release as JSON Lines on stdout, for patchpal")
+
+	if err := viper.BindPFlags(releaseCmd.PersistentFlags()); err != nil {
 		panic(err)
 	}
 

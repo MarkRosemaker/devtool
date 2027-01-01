@@ -147,6 +147,24 @@ devtool:
         the two showcase links, the library and the specification on its own, and the
         post, which it also copies to the clipboard where there is one. A repository
         public already is left as it is. It needs GITHUB_TOKEN.
+    release NAME:
+      short: Build a repository and publish it as a GitHub release
+      long: |-
+        release builds NAME, a repository of the list named as "owner/name" or by its
+        name alone, from its default branch as GitHub has it, and publishes it as a
+        GitHub release. Its devtool.json says how under "release": the version but
+        its last number, which is how many commits the branch holds, the make target
+        that builds it, given VERSION_CODE and VERSION_NAME, and the files the release
+        carries. The release is published only once they are all uploaded, so the
+        latest release always has them. It needs GITHUB_TOKEN, and whatever the make
+        target reads, such as a signing key, from the environment.
+      flags:
+        config:
+          usage: the list of repositories NAME is looked up in
+          default: ''
+        json:
+          usage: write the release as JSON Lines on stdout, for patchpal
+          default: false
     sweep [DIR]:
       short: Free the disk space taken by clones GitHub already holds
       long: |-
