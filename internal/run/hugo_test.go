@@ -110,9 +110,10 @@ func taskNames(tasks []engine.Task) []string {
 // TestTheSequenceFollowsTheKind: a Hugo module has no Go code for go fix,
 // go vet, the linter or go generate to work on, so its sequence is the fix
 // of what Hugo and Dart Sass deprecated, the templates formatted, what
-// devtool owns, its modules, a lint and a vet of the templates and its first
-// golden output, all of them repairs but the formatting, what devtool owns,
-// the lint, the vet and the golden output. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
+// devtool owns, the go directive raised, its modules, a lint and a vet of the
+// templates and its first golden output, all of them repairs but the
+// formatting, what devtool owns, the go directive, the lint, the vet and the
+// golden output. A Fae Site's adds faesite's maintained run. A kind that cannot be read fails the run of
 // that repository, saying why, rather than guessing.
 func TestTheSequenceFollowsTheKind(t *testing.T) {
 	src := newFakeSource(t)
@@ -128,18 +129,18 @@ func TestTheSequenceFollowsTheKind(t *testing.T) {
 	}
 
 	module := sequence("module")
-	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "update dependencies", "lint templates", "vet templates", "write golden output"}; !slices.Equal(got, want) {
+	if got, want := taskNames(module), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "raise the go directive", "update dependencies", "lint templates", "vet templates", "write golden output"}; !slices.Equal(got, want) {
 		t.Errorf("the Hugo module's sequence is %q, want %q", got, want)
 	}
 
 	for _, task := range module {
-		if want := !slices.Contains([]string{"devtool update", "format templates", "lint templates", "vet templates", "write golden output"}, task.Name); task.Repair != want {
+		if want := !slices.Contains([]string{"devtool update", "raise the go directive", "format templates", "lint templates", "vet templates", "write golden output"}, task.Name); task.Repair != want {
 			t.Errorf("%q is a repair: %t, want %t", task.Name, task.Repair, want)
 		}
 	}
 
 	// faesite writes the configuration that imports the modules, and the build is published last.
-	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "faesite maintain", "update dependencies", "lint templates", "vet templates", "write golden output", "deploy the build"}; !slices.Equal(got, want) {
+	if got, want := taskNames(sequence("site")), []string{"hugo fix", "migrate sass", "format templates", "devtool update", "raise the go directive", "faesite maintain", "update dependencies", "lint templates", "vet templates", "write golden output", "deploy the build"}; !slices.Equal(got, want) {
 		t.Errorf("the Fae Site's sequence is %q, want %q", got, want)
 	}
 

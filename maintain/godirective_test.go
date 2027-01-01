@@ -48,6 +48,9 @@ func TestGoDirectiveTask(t *testing.T) {
 		{"above the floor", "cli", "1.28", false, ""},
 		{"a patch release of the floor", "cli", "1.27.3", false, ""},
 		{"no go line", "cli", "", false, "1.27"},
+		{"a public Hugo module below", "hugo", "1.20", false, "1.27"},
+		{"a Fae Site below", "faesite", "1.19", true, "1.27"},
+		{"a Hugo module at the floor", "hugo", "1.27", false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := &fakeRepo{private: tc.private}
@@ -64,9 +67,14 @@ func TestGoDirectiveTask(t *testing.T) {
 				t.Fatal(err)
 			}
 
+			// A Hugo repository's requires are Hugo modules, which tidying
+			// would drop.
 			var want []string
 			if tc.want != "" {
-				want = []string{"go mod edit -go=" + tc.want, "go mod tidy"}
+				want = []string{"go mod edit -go=" + tc.want}
+				if tc.kind != "hugo" && tc.kind != "faesite" {
+					want = append(want, "go mod tidy")
+				}
 			}
 
 			if strings.Join(repo.commands, "; ") != strings.Join(want, "; ") {
