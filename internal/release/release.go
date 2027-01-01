@@ -71,12 +71,12 @@ const (
 // Do builds repo and publishes it on host, reporting
 // to events as a run reports a repository: the steps, what was released,
 // then its outcome. A failure is returned as well as reported.
-func Do(ctx context.Context, repo Repo, host Host, events event.Emitter) error {
+func Do(ctx context.Context, repo Repo, host Host, tools Tools, events event.Emitter) error {
 	key := repo.String()
 
 	event.Emit(events, event.Event{Kind: event.RepoStart, Repo: key})
 
-	pub, err := do(ctx, repo, host, events)
+	pub, err := do(ctx, repo, host, tools, events)
 
 	done := event.Event{Kind: event.RepoDone, Repo: key}
 	if err != nil {
@@ -90,7 +90,7 @@ func Do(ctx context.Context, repo Repo, host Host, events event.Emitter) error {
 	return err
 }
 
-func do(ctx context.Context, repo Repo, host Host, events event.Emitter) (Published, error) {
+func do(ctx context.Context, repo Repo, host Host, tools Tools, events event.Emitter) (Published, error) {
 	def, _, err := maintain.LoadDefinition(repo.Fs())
 	if err != nil {
 		return Published{}, err
@@ -127,25 +127,24 @@ func do(ctx context.Context, repo Repo, host Host, events event.Emitter) (Publis
 		return Published{}, fmt.Errorf("nothing to release: %s is of the default branch as it stands (%s)", latest.Tag, latest.URL)
 	}
 
-	var notes string
+	var (
+		notes  string
+		assets map[string]string
+	)
 
 	err = step(ctx, events, repo.String(), stepBuild, 1, func(ctx context.Context) error {
-		// An asset an earlier build left would pass for this one's.
-		for _, name := range names(rel.Assets) {
-			if err := repo.Fs().Remove(rel.Assets[name]); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if rel.Android != nil {
+			dir, err := git(ctx, repo, "rev-parse", "--show-toplevel")
+			if err != nil {
 				return err
 			}
-		}
 
-		out, err := repo.ExecCommand(ctx, "make", rel.Make, "VERSION_CODE="+count, "VERSION_NAME="+version)
-		if err != nil {
-			return fmt.Errorf("make %s: %w\n%s", rel.Make, err, tail(out))
-		}
-
-		for _, name := range names(rel.Assets) {
-			if _, err := repo.Fs().Stat(rel.Assets[name]); err != nil {
-				return fmt.Errorf("make %s wrote no %s: %w", rel.Make, rel.Assets[name], err)
+			assets, err = buildAndroid(ctx, tools, dir, repo.Name(), rel.Android, count, version)
+			if err != nil {
+				return err
 			}
+		} else if assets, err = makeRelease(ctx, repo, rel, count, version); err != nil {
+			return err
 		}
 
 		notes, err = changes(ctx, repo, latest, found)
@@ -159,7 +158,7 @@ func do(ctx context.Context, repo Repo, host Host, events event.Emitter) (Publis
 	var url string
 
 	err = step(ctx, events, repo.String(), stepPublish, 2, func(ctx context.Context) error {
-		url, err = publish(ctx, repo, host, rel, Draft{Tag: tag, Commit: commit, Notes: notes})
+		url, err = publish(ctx, repo, host, assets, Draft{Tag: tag, Commit: commit, Notes: notes})
 
 		return err
 	})
@@ -170,13 +169,42 @@ func do(ctx context.Context, repo Repo, host Host, events event.Emitter) (Publis
 	return Published{Tag: tag, Commit: commit, URL: url}, nil
 }
 
+// makeRelease builds the release with the make target, and returns its assets.
+func makeRelease(ctx context.Context, repo Repo, rel *maintain.Release, code, version string) (map[string]string, error) {
+	// An asset an earlier build left would pass for this one's.
+	for _, name := range names(rel.Assets) {
+		if err := repo.Fs().Remove(rel.Assets[name]); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+	}
+
+	out, err := repo.ExecCommand(ctx, "make", rel.Make, "VERSION_CODE="+code, "VERSION_NAME="+version)
+	if err != nil {
+		return nil, fmt.Errorf("make %s: %w\n%s", rel.Make, err, tail(out))
+	}
+
+	for _, name := range names(rel.Assets) {
+		if _, err := repo.Fs().Stat(rel.Assets[name]); err != nil {
+			return nil, fmt.Errorf("make %s wrote no %s: %w", rel.Make, rel.Assets[name], err)
+		}
+	}
+
+	return rel.Assets, nil
+}
+
 // valid refuses a release that could not be built or found.
 func valid(rel *maintain.Release) error {
 	switch {
 	case rel.Version == "":
 		return errors.New(`the release in devtool.json names no "version"`)
+	case rel.Android != nil && (rel.Make != "" || len(rel.Assets) > 0):
+		return errors.New(`the release in devtool.json names "android" beside "make" or "assets": an Android release is built by devtool and published as <repository>.apk`)
+	case rel.Android != nil && (rel.Android.Package == "" || rel.Android.JavaPkg == ""):
+		return errors.New(`the release's "android" in devtool.json names no "package" or no "javapkg"`)
+	case rel.Android != nil:
+		return nil
 	case rel.Make == "":
-		return errors.New(`the release in devtool.json names no "make" target`)
+		return errors.New(`the release in devtool.json names neither a "make" target nor "android"`)
 	case len(rel.Assets) == 0:
 		return errors.New(`the release in devtool.json names no "assets"`)
 	}
@@ -187,13 +215,13 @@ func valid(rel *maintain.Release) error {
 // publish makes the release a draft, uploads its assets and publishes it, so
 // that the latest release is never one without them. A draft that could not
 // be finished is deleted.
-func publish(ctx context.Context, repo Repo, host Host, rel *maintain.Release, d Draft) (string, error) {
+func publish(ctx context.Context, repo Repo, host Host, assets map[string]string, d Draft) (string, error) {
 	id, err := host.Create(ctx, repo.Owner(), repo.Name(), d)
 	if err != nil {
 		return "", fmt.Errorf("creating release %s: %w", d.Tag, err)
 	}
 
-	url, err := finish(ctx, repo, host, rel, id)
+	url, err := finish(ctx, repo, host, assets, id)
 	if err != nil {
 		if derr := host.Delete(context.WithoutCancel(ctx), repo.Owner(), repo.Name(), id); derr != nil {
 			err = errors.Join(err, fmt.Errorf("deleting the draft of %s: %w", d.Tag, derr))
@@ -205,9 +233,9 @@ func publish(ctx context.Context, repo Repo, host Host, rel *maintain.Release, d
 	return url, nil
 }
 
-func finish(ctx context.Context, repo Repo, host Host, rel *maintain.Release, id int64) (string, error) {
-	for _, name := range names(rel.Assets) {
-		if err := upload(ctx, repo, host, id, name, rel.Assets[name]); err != nil {
+func finish(ctx context.Context, repo Repo, host Host, assets map[string]string, id int64) (string, error) {
+	for _, name := range names(assets) {
+		if err := upload(ctx, repo, host, id, name, assets[name]); err != nil {
 			return "", err
 		}
 	}

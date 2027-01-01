@@ -180,11 +180,26 @@ type Release struct {
 
 	// Make is the make target that builds what is released, given
 	// VERSION_CODE, that last number, and VERSION_NAME, the whole version.
-	Make string `json:"make"`
+	// Either it or Android says how the release is built.
+	Make string `json:"make,omitempty"`
 
 	// Assets are the files the release carries, by the name each is
 	// published under, from where the target writes it.
-	Assets map[string]string `json:"assets"`
+	Assets map[string]string `json:"assets,omitempty"`
+
+	// Android has devtool build the release itself, as an Android app.
+	Android *Android `json:"android,omitzero"`
+}
+
+// Android is an Ebiten game released as an Android app: the Go package bound
+// into the app that android/ builds, published as <repository>.apk.
+type Android struct {
+	// Package is the Go package bound, such as "./mobile".
+	Package string `json:"package"`
+
+	// JavaPkg is the Java package the binding is generated under, which
+	// android/ imports it from.
+	JavaPkg string `json:"javapkg"`
 }
 
 // equal reports whether two releases say the same thing.
@@ -193,7 +208,8 @@ func (r *Release) equal(o *Release) bool {
 		return r == o
 	}
 
-	return r.Version == o.Version && r.Make == o.Make && maps.Equal(r.Assets, o.Assets)
+	return r.Version == o.Version && r.Make == o.Make && maps.Equal(r.Assets, o.Assets) &&
+		(r.Android == o.Android || r.Android != nil && o.Android != nil && *r.Android == *o.Android)
 }
 
 // Webapp is how a web app is served and installed.
