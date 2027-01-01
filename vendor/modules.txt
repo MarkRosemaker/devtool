@@ -1,52 +1,52 @@
 # cloud.google.com/go v0.123.0
 ## explicit; go 1.24.0
 cloud.google.com/go/civil
-# github.com/MarkRosemaker/asyncapi v0.0.0-20261231051228-0013a2c311a1
+# github.com/MarkRosemaker/asyncapi v0.0.0-20261231230147-3e402006761b
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/asyncapi
-# github.com/MarkRosemaker/cassette v0.0.0-20261229204639-4a6215db3f54
+# github.com/MarkRosemaker/cassette v0.0.0-20261231230138-886d80a2030d
 ## explicit; go 1.27
 github.com/MarkRosemaker/cassette
-# github.com/MarkRosemaker/devtool-engine v0.0.0-20261229204616-037bfe344940
+# github.com/MarkRosemaker/devtool-engine v0.0.0-20261231230129-76cdcd37356b
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/devtool-engine/depgraph
 github.com/MarkRosemaker/devtool-engine/event
 github.com/MarkRosemaker/devtool-engine/maintain
 github.com/MarkRosemaker/devtool-engine/selfupdate
-# github.com/MarkRosemaker/errpath v0.0.0-20261225195727-1976e46591ac
+# github.com/MarkRosemaker/errpath v0.0.0-20261231230128-10475af78cfb
 ## explicit; go 1.26
 github.com/MarkRosemaker/errpath
-# github.com/MarkRosemaker/ghrepo v0.0.0-20261229204617-f039e9d39351
+# github.com/MarkRosemaker/ghrepo v0.0.0-20261231230134-83b156d3dcd7
 ## explicit; go 1.26.0
 github.com/MarkRosemaker/ghrepo
-# github.com/MarkRosemaker/golangci-json v0.0.0-20261229204619-1836e8939a8d
+# github.com/MarkRosemaker/golangci-json v0.0.0-20261231230131-07f1e79a3a2d
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/golangci-json
-# github.com/MarkRosemaker/gorepo v0.0.0-20261229204859-60da0e42d2dd
+# github.com/MarkRosemaker/gorepo v0.0.0-20261231230232-1e6d6d20e049
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20261229204903-7a4df0aa8756
+# github.com/MarkRosemaker/hugorepo v0.0.0-20261231230232-5db588193462
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
-# github.com/MarkRosemaker/json2yaml v0.0.0-20261229204611-c46f9cfc044d
+# github.com/MarkRosemaker/json2yaml v0.0.0-20261231230128-cd6bbfa3b13e
 ## explicit; go 1.27
 github.com/MarkRosemaker/json2yaml
-# github.com/MarkRosemaker/jsonutil v0.0.0-20261229204611-a7418da05b23
+# github.com/MarkRosemaker/jsonutil v0.0.0-20261231230128-8f99ec7c7ed9
 ## explicit; go 1.27
 github.com/MarkRosemaker/jsonutil
-# github.com/MarkRosemaker/openapi v0.0.0-20261231051228-cc0a8f027cfc
+# github.com/MarkRosemaker/openapi v0.0.0-20261231230147-419fd66f9756
 ## explicit; go 1.27
 github.com/MarkRosemaker/openapi
-# github.com/MarkRosemaker/ordmap v0.0.0-20261229204618-ec630cd2813b
+# github.com/MarkRosemaker/ordmap v0.0.0-20261231230138-627710b0a0f7
 ## explicit; go 1.27
 github.com/MarkRosemaker/ordmap
-# github.com/MarkRosemaker/tmplkit v0.0.0-20261227022014-ba5788d20a51
+# github.com/MarkRosemaker/tmplkit v0.0.0-20261231230128-14ab847f603c
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/tmplkit
-# github.com/MarkRosemaker/yaml v0.0.0-20261229204641-7d359647a41d
+# github.com/MarkRosemaker/yaml v0.0.0-20261231230138-4a9a67796e05
 ## explicit; go 1.27
 github.com/MarkRosemaker/yaml
-# github.com/MarkRosemaker/yaml2json v0.0.0-20261229204615-d7e2d92fe6df
+# github.com/MarkRosemaker/yaml2json v0.0.0-20261231230128-493a5cec920d
 ## explicit; go 1.27
 github.com/MarkRosemaker/yaml2json
 # github.com/Masterminds/semver/v3 v3.5.0
@@ -134,25 +134,25 @@ github.com/fatih/color
 ## explicit; go 1.23
 github.com/fsnotify/fsnotify
 github.com/fsnotify/fsnotify/internal
-# github.com/go-api-libs/api v0.0.0-20261229204722-111fa6e7becd
+# github.com/go-api-libs/api v0.0.0-20261231230146-c3877a884b45
 ## explicit; go 1.27
 github.com/go-api-libs/api
 github.com/go-api-libs/api/send
 github.com/go-api-libs/api/server
 github.com/go-api-libs/api/union
-# github.com/go-api-libs/freepublicapis v0.0.0-20261231111057-125f65f758d5
+# github.com/go-api-libs/freepublicapis v0.0.0-20270101110646-c8dcf51be7ba
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis/freepublicapistest
-# github.com/go-api-libs/neon v0.0.0-20261231164047-b5f80dd5430e
+# github.com/go-api-libs/neon v0.0.0-20270101110720-d332093417a3
 ## explicit; go 1.27.5
 github.com/go-api-libs/neon/pkg/neon
 github.com/go-api-libs/neon/pkg/neon/neontest
-# github.com/go-api-libs/render v0.0.0-20261231111431-4ee30b35a84b
+# github.com/go-api-libs/render v0.0.0-20270101111355-9b25ebe5b2e7
 ## explicit; go 1.27.5
 github.com/go-api-libs/render/pkg/render
 github.com/go-api-libs/render/pkg/render/rendertest
-# github.com/go-api-libs/types v0.0.0-20261231051151-846725e21dbd
+# github.com/go-api-libs/types v0.0.0-20261231230127-5d0bd9998b2a
 ## explicit; go 1.27
 github.com/go-api-libs/types
 # github.com/go-git/gcfg/v2 v2.0.3

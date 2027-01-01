@@ -1,7 +1,7 @@
 {
 	"description": "A Go package that formats, vets and lints Hugo templates, holds partials and shortcodes to the contract their first comment declares, and writes a reference from those contracts.",
 	"coverage": 100,
-	"devtoolVersion": "v0.0.0-20261227010236-2626a4e0ee54",
+	"devtoolVersion": "v0.0.0-20261231171411-6e3309401186",
 	"kind": "library",
 	"reviewed": "2026-12-25T22:24:36Z",
 	"tools": {
