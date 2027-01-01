@@ -22,8 +22,9 @@ var reUnused = regexp.MustCompile(`(?m)^WARN\s+Template \S+ is unused, source(?:
 
 // BuildCover builds the example site the way a site is built and returns
 // the share of the repository's own templates, those in its layouts folder,
-// the build used: in percent, to one decimal. It is 100 where the repository
-// has no templates, and 0 where it has no example site.
+// that its build or a golden test's used: in percent, to one decimal. It is
+// 100 where the repository has no templates, and 0 where it has no example
+// site.
 //
 // The site builds twice, as a site's build does, so the second build sees the
 // hugo_stats.json the first wrote. The first lists the templates no page
@@ -37,6 +38,9 @@ var reUnused = regexp.MustCompile(`(?m)^WARN\s+Template \S+ is unused, source(?:
 // their golden output, which
 // [Repository.WriteGolden] writes. Where it differs, BuildCover fails with
 // a [GoldenError]. An example site with no [GoldenDir] has none to compare.
+// A golden test's build lists the templates no page used, too, so a template
+// the example site leaves unused counts as used where a golden test uses it,
+// as a Go test counts toward the coverage of every package it runs.
 //
 // The builds run on a copy of the repository with its example site's npm
 // packages installed, so neither a build nor the install changes a file of
@@ -69,12 +73,14 @@ func (r Repository) BuildCover(ctx context.Context) (float64, error) {
 		return 0, warnings(err)
 	}
 
-	cov, err := templateCover(filepath.Join(ws.root, "layouts"), out)
+	tests, goldenErr := r.checkGolden(ctx, ws)
+
+	cov, err := templateCover(filepath.Join(ws.root, "layouts"), append([][]byte{out}, tests...)...)
 	if err != nil {
 		return 0, err
 	}
 
-	return cov, r.checkGolden(ctx, ws)
+	return cov, goldenErr
 }
 
 // workspace is a copy of the repository to build in, with its example
@@ -152,9 +158,10 @@ func (r Repository) npmInstall(ctx context.Context, dir string) error {
 	return err
 }
 
-// templateCover returns the share of the templates in layouts that a build
-// whose output is out used, in percent, to one decimal.
-func templateCover(layouts string, out []byte) (float64, error) {
+// templateCover returns the share of the templates in layouts that any of
+// the builds whose output outs holds used, in percent, to one decimal: a
+// template is unused where each build says so.
+func templateCover(layouts string, outs ...[]byte) (float64, error) {
 	var total int
 
 	if err := filepath.WalkDir(layouts, func(_ string, d fs.DirEntry, err error) error {
@@ -171,6 +178,29 @@ func templateCover(layouts string, out []byte) (float64, error) {
 		return 100, nil
 	}
 
+	// How many builds said each template was unused.
+	unused := map[string]int{}
+
+	for _, out := range outs {
+		for source := range unusedTemplates(layouts, out) {
+			unused[source]++
+		}
+	}
+
+	var never int
+
+	for _, n := range unused {
+		if n == len(outs) {
+			never++
+		}
+	}
+
+	return math.Round(float64(total-never)/float64(total)*1000) / 10, nil
+}
+
+// unusedTemplates returns the templates in layouts that a build whose output
+// is out did not use.
+func unusedTemplates(layouts string, out []byte) map[string]bool {
 	unused := map[string]bool{}
 
 	for _, m := range reUnused.FindAllSubmatch(out, -1) {
@@ -179,7 +209,7 @@ func templateCover(layouts string, out []byte) (float64, error) {
 		}
 	}
 
-	return math.Round(float64(total-len(unused))/float64(total)*1000) / 10, nil
+	return unused
 }
 
 // warnings keeps only the warnings and errors in the output of a failed

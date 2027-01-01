@@ -64,7 +64,7 @@ func (r Repository) WriteGolden(ctx context.Context) error {
 	}
 	defer ws.remove()
 
-	pages, err := r.renderGolden(ctx, ws, ws.site, "example")
+	pages, _, err := r.renderGolden(ctx, ws, ws.site, "example")
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func (r Repository) WriteGolden(ctx context.Context) error {
 		return err
 	}
 
-	return r.eachGoldenTest(ctx, ws, func(name string, a *txtar.Archive, pages map[string][]byte) error {
+	return r.eachGoldenTest(ctx, ws, func(name string, a *txtar.Archive, pages map[string][]byte, _ []byte) error {
 		files := slices.DeleteFunc(a.Files, func(f txtar.File) bool { return strings.HasPrefix(f.Name, goldenPrefix) })
 
 		for _, p := range sortedKeys(pages) {
@@ -89,27 +89,29 @@ func (r Repository) WriteGolden(ctx context.Context) error {
 // checkGolden builds the example site and each golden test in ws, and fails
 // with a [GoldenError] where what one renders is not its golden output. An
 // example site with no [GoldenDir] has none to compare with; a golden test
-// with none fails.
-func (r Repository) checkGolden(ctx context.Context, ws *workspace) error {
+// with none fails. unused holds what each golden test's first build said of
+// the templates no page used, for [templateCover].
+func (r Repository) checkGolden(ctx context.Context, ws *workspace) (unused [][]byte, err error) {
 	var diffs []string
 
 	if ok, err := afero.DirExists(r, GoldenDir); err != nil {
-		return err
+		return nil, err
 	} else if ok {
 		want, err := readGoldenDir(r)
 		if err != nil {
-			return err
+			return nil, err
 		}
 
-		got, err := r.renderGolden(ctx, ws, ws.site, "example")
+		got, _, err := r.renderGolden(ctx, ws, ws.site, "example")
 		if err != nil {
-			return err
+			return nil, err
 		}
 
 		diffs = compareGolden(GoldenDir+"/", want, got)
 	}
 
-	if err := r.eachGoldenTest(ctx, ws, func(name string, a *txtar.Archive, got map[string][]byte) error {
+	if err := r.eachGoldenTest(ctx, ws, func(name string, a *txtar.Archive, got map[string][]byte, out []byte) error {
+		unused = append(unused, out)
 		want := map[string][]byte{}
 
 		for _, f := range a.Files {
@@ -127,20 +129,21 @@ func (r Repository) checkGolden(ctx context.Context, ws *workspace) error {
 
 		return nil
 	}); err != nil {
-		return err
+		return unused, err
 	}
 
 	if len(diffs) > 0 {
-		return GoldenError{Diffs: diffs}
+		return unused, GoldenError{Diffs: diffs}
 	}
 
-	return nil
+	return unused, nil
 }
 
 // eachGoldenTest builds the site of each archive in [TestData], in the order
-// of their names, and hands do the archive and what its site renders.
+// of their names, and hands do the archive, what its site renders and what
+// the build said of the templates no page used.
 func (r Repository) eachGoldenTest(ctx context.Context, ws *workspace,
-	do func(name string, a *txtar.Archive, pages map[string][]byte) error,
+	do func(name string, a *txtar.Archive, pages map[string][]byte, unused []byte) error,
 ) error {
 	names, err := afero.Glob(r, path.Join(TestData, "*.txtar"))
 	if err != nil || len(names) == 0 {
@@ -162,12 +165,12 @@ func (r Repository) eachGoldenTest(ctx context.Context, ws *workspace,
 			return fmt.Errorf("%s: %w", name, err)
 		}
 
-		pages, err := r.renderGolden(ctx, ws, dir, path.Base(name))
+		pages, unused, err := r.renderGolden(ctx, ws, dir, path.Base(name))
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 
-		if err := do(name, a, pages); err != nil {
+		if err := do(name, a, pages, unused); err != nil {
 			return err
 		}
 	}
@@ -246,14 +249,15 @@ func (ws *workspace) testSite(dir string, a *txtar.Archive) error {
 // It builds twice, as a site's build does: the first, to memory, writes the
 // project's hugo_stats.json, which PurgeCSS reads as the second runs. So the
 // pages do not hang on the hugo_stats.json the repository committed, or on
-// what built in the copy before.
-func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, dest string) (map[string][]byte, error) {
+// what built in the copy before. The first also lists the templates no page
+// used; unused is its output, for [templateCover].
+func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, dest string) (pages map[string][]byte, unused []byte, err error) {
 	dest = filepath.Join(ws.tmp, "golden", dest)
 
 	args := []string{
 		"HUGO_MINIFY_MINIFYOUTPUT=false", "TZ=UTC", r.hugoBin(),
 		"--source", source, "--destination", dest,
-		"--noBuildLock", "--logLevel", "error",
+		"--noBuildLock",
 		"--clock", goldenClock, "--buildFuture", "--buildExpired", "--enableGitInfo=false",
 	}
 
@@ -261,18 +265,21 @@ func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, des
 		args = append(args, "--ignoreVendorPaths", ws.module)
 	}
 
-	// env, as a checkout runs a command with no variables of its own.
-	if _, err := r.run(ctx, "env", append(slices.Clone(args), "--renderToMemory")...); err != nil {
-		return nil, warnings(err)
+	// env, as a checkout runs a command with no variables of its own. Hugo
+	// warns of each unused template, so the first build logs warnings.
+	unused, err = r.run(ctx, "env", append(slices.Clone(args),
+		"--renderToMemory", "--logLevel", "warn", "--printUnusedTemplates")...)
+	if err != nil {
+		return nil, nil, warnings(err)
 	}
 
-	if _, err := r.run(ctx, "env", args...); err != nil {
-		return nil, warnings(err)
+	if _, err := r.run(ctx, "env", append(args, "--logLevel", "error")...); err != nil {
+		return nil, nil, warnings(err)
 	}
 
-	pages := map[string][]byte{}
+	pages = map[string][]byte{}
 
-	err := filepath.WalkDir(dest, func(name string, d fs.DirEntry, err error) error {
+	err = filepath.WalkDir(dest, func(name string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !isPage(name) {
 			return err
 		}
@@ -292,10 +299,10 @@ func (r Repository) renderGolden(ctx context.Context, ws *workspace, source, des
 		return nil
 	})
 	if errors.Is(err, fs.ErrNotExist) {
-		return pages, nil
+		return pages, unused, nil
 	}
 
-	return pages, err
+	return pages, unused, err
 }
 
 // isPage reports whether a built file is a page the golden output holds: its
