@@ -64,6 +64,12 @@ is why it sits here rather than at the top of the main roadmap.
 
 ### How it should look here
 
+`devtool release NAME` now exists, for something else: building an app of
+the list, such as an Android app, and publishing what it builds
+(`docs/release.md`). A module release would be another mode of it, or
+declared in `devtool.json` the same way, rather than a second command of the
+same name.
+
 The version moves out of a file and into the tag. devtool already refuses to
 keep a version in a file for itself (`version.go`: "Read rather than
 generated") and reports builds from what the toolchain stamps, which for a

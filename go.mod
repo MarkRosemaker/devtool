@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/MarkRosemaker/asyncapi v0.0.0-20261231230147-3e402006761b
-	github.com/MarkRosemaker/devtool-engine v0.0.0-20261231230129-76cdcd37356b
+	github.com/MarkRosemaker/devtool-engine v0.0.0-20270101145424-6284204663ee
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261231230134-83b156d3dcd7
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261231230131-07f1e79a3a2d
 	github.com/MarkRosemaker/gorepo v0.0.0-20261231230232-1e6d6d20e049

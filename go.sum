@@ -4,8 +4,8 @@ github.com/MarkRosemaker/asyncapi v0.0.0-20261231230147-3e402006761b h1:VmC7/SoL
 github.com/MarkRosemaker/asyncapi v0.0.0-20261231230147-3e402006761b/go.mod h1:S7VzSKeZVbHJqw8Rv5dENbrMBYPSKfm16hu+WSJa35E=
 github.com/MarkRosemaker/cassette v0.0.0-20261231230138-886d80a2030d h1:lmqcQkyKjXNDKWHcnmIAe8rsXAzX8i2hqai2CBahHOs=
 github.com/MarkRosemaker/cassette v0.0.0-20261231230138-886d80a2030d/go.mod h1:EQbUfgDj28YkhsmaVfRKAc6H0NvMzdaOe2s2VAdI2C4=
-github.com/MarkRosemaker/devtool-engine v0.0.0-20261231230129-76cdcd37356b h1:xv10jxZ9LAv0TZ+dqJOVUYPngGMQwTPoD80Z6+qQxsk=
-github.com/MarkRosemaker/devtool-engine v0.0.0-20261231230129-76cdcd37356b/go.mod h1:pxVkTRiiW4MMsce806sZEbOjQrT6Il4PAiJDeaZF9+g=
+github.com/MarkRosemaker/devtool-engine v0.0.0-20270101145424-6284204663ee h1:So0vZOw/dIIT2JlcUJNuvuAv6/2MOxn134q/jjI1BbU=
+github.com/MarkRosemaker/devtool-engine v0.0.0-20270101145424-6284204663ee/go.mod h1:pxVkTRiiW4MMsce806sZEbOjQrT6Il4PAiJDeaZF9+g=
 github.com/MarkRosemaker/errpath v0.0.0-20261231230128-10475af78cfb h1:7+CLh8oR0u6fJiFS686hvDP7B/Zsdyh4sH8QZMghxNg=
 github.com/MarkRosemaker/errpath v0.0.0-20261231230128-10475af78cfb/go.mod h1:B/7gFmUBRePXv7rWbghypv+cMqp0+rrXczHyN0In6LQ=
 github.com/MarkRosemaker/ghrepo v0.0.0-20261231230134-83b156d3dcd7 h1:u4VtjcIqOrdBhTMtnKd2j17d/S/ooIOxyG65osjfxjc=

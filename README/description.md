@@ -37,6 +37,10 @@ anything that is not on the remote yet.
   grouped, and the lines leading up to the latest. The
   [diagnose skill](.claude/skills/diagnose/SKILL.md) is how an agent acts on
   it.
+- **Releasing an app:** `devtool release NAME` builds a repository of the
+  list and publishes what it builds, such as an Android app, as a GitHub
+  release, as [docs/release.md](docs/release.md) describes. patchpal starts
+  it from Telegram with `/release NAME`.
 - **Disk space:** `devtool sweep` removes the clones under
   `$GOPATH/src/github.com` left alone for half a year that GitHub holds every
   commit of, once `--remove` says so. It lists what keeps the others, such as

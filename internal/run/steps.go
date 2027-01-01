@@ -89,7 +89,7 @@ func (t *stepTimer) observe(ev event.Event) {
 		step.Parts = o.parts
 		t.steps[ev.Repo] = append(t.steps[ev.Repo], step)
 	case event.RunStart, event.RunDone, event.RunProgress, event.RepoStart, event.RepoDone,
-		event.RepoPushed, event.Unmaintained, event.IssueFiled, event.IssueClosed:
+		event.RepoPushed, event.Unmaintained, event.IssueFiled, event.IssueClosed, event.Released:
 	}
 }
 

@@ -79,6 +79,9 @@ func (c *Console) Emit(ev event.Event) {
 		c.line(ev.Repo, "📋", "filed "+ev.Issue+": "+ev.Title)
 	case event.IssueClosed:
 		c.line(ev.Repo, "✅", "closed "+ev.Issue+": "+ev.Title)
+	case event.Released:
+		c.changed[ev.Repo] = true
+		c.line(ev.Repo, "🏷️ ", "released "+ev.Tag+": "+ev.Release)
 	case event.TaskStart:
 	}
 }

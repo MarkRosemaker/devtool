@@ -40,6 +40,12 @@ as Google names it: the API tells "PT Sans" from "Pt Sans", so the
 repository's name cannot give it. It is refused on any kind but `hugo`, so a
 font module records its kind beside it.
 
+`release` is how `devtool release` builds and publishes the repository:
+`version`, the release's version but its last number, which is the count of
+the default branch's commits; `make`, the target that builds it, given
+`VERSION_CODE` and `VERSION_NAME`; and `assets`, each file the release
+carries by the name it is published under. `docs/release.md` says how.
+
 `apilib` is an API library's say in its `generate.go`: `"debug": true` adds
 `-debug`, which `devtool new` sets and the owner deletes once the library is
 stable; `"agent"` adds `-agent`; `"generate"` lists further commands; and
