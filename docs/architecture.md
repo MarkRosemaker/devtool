@@ -85,8 +85,13 @@ looks the repository up by "owner/name" or a name one owner holds, lets the
 build read private modules, clones it with its whole history, resets and
 pulls it, then hands it to `release.Do`. The version's last number is `git
 rev-list --count HEAD`, so it only rises and needs no file. A commit the
-latest release is of is not released again. The make target builds; each
-asset must then be where `devtool.json` says. The release is created as a
+latest release is of is not released again. A make target builds, and each
+asset must then be where `devtool.json` says; or `android.go` builds an Ebiten
+game as an Android app: it binds the game with the `ebitenmobile` of the
+Ebiten in `go.mod`, builds `android/` with its Gradle wrapper, aligns and
+signs the APK with the SDK's build tools, then reads its version back.
+`release.Tools` runs those commands and reads the environment, so the tests
+stand in for go, Gradle and the build tools. The release is created as a
 draft, gets its assets and only then is published, so the latest release
 always has them; a draft that could not be finished is deleted. GitHub stands
 behind `release.Host`, so the tests build real repositories and fake GitHub.

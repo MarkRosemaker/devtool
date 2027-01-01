@@ -42,9 +42,11 @@ font module records its kind beside it.
 
 `release` is how `devtool release` builds and publishes the repository:
 `version`, the release's version but its last number, which is the count of
-the default branch's commits; `make`, the target that builds it, given
-`VERSION_CODE` and `VERSION_NAME`; and `assets`, each file the release
-carries by the name it is published under. `docs/release.md` says how.
+the default branch's commits. Then either `android`, an Ebiten game devtool
+builds as an Android app (`package` bound, under `javapkg`), or `make`, the
+target that builds it, given `VERSION_CODE` and `VERSION_NAME`, with
+`assets`, each file the release carries by the name it is published under.
+`docs/release.md` says how.
 
 `apilib` is an API library's say in its `generate.go`: `"debug": true` adds
 `-debug`, which `devtool new` sets and the owner deletes once the library is

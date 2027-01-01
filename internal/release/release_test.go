@@ -177,7 +177,7 @@ func TestDo(t *testing.T) {
 	h := &host{}
 
 	var events recorded
-	if err := release.Do(t.Context(), c, h, &events); err != nil {
+	if err := release.Do(t.Context(), c, h, release.System, &events); err != nil {
 		t.Fatal(err)
 	}
 
@@ -221,7 +221,7 @@ func TestDoSince(t *testing.T) {
 	c.commit(t, "faster", map[string]string{"README.md": "a faster game\n"})
 	c.commit(t, "prettier", map[string]string{"README.md": "a prettier game\n"})
 
-	if err := release.Do(t.Context(), c, h, nil); err != nil {
+	if err := release.Do(t.Context(), c, h, release.System, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -237,7 +237,7 @@ func TestDoNothingNew(t *testing.T) {
 
 	var events recorded
 
-	err := release.Do(t.Context(), c, h, &events)
+	err := release.Do(t.Context(), c, h, release.System, &events)
 	if err == nil || !strings.Contains(err.Error(), "nothing to release: v0.1.3 is of the default branch as it stands") {
 		t.Fatalf("got %v, want nothing to release", err)
 	}
@@ -269,7 +269,7 @@ func TestDoFails(t *testing.T) {
 
 			var events recorded
 
-			err := release.Do(t.Context(), c, h, &events)
+			err := release.Do(t.Context(), c, h, release.System, &events)
 			if err == nil || err.Error() != tc.want {
 				t.Errorf("got %v, want %q", err, tc.want)
 			}
@@ -290,7 +290,7 @@ func TestDoDeleteFails(t *testing.T) {
 	c := game(t)
 	h := &deleteFails{fail: "publish"}
 
-	err := release.Do(t.Context(), c, h, nil)
+	err := release.Do(t.Context(), c, h, release.System, nil)
 	if err == nil || !strings.Contains(err.Error(), "publishing the release: failed") || !strings.Contains(err.Error(), "deleting the draft of v0.1.3: gone") {
 		t.Errorf("got %v", err)
 	}
@@ -308,7 +308,7 @@ func TestDoRefuses(t *testing.T) {
 	}{
 		{"no release", `{"kind": "cli"}`, makefile, `devtool.json declares no "release"`},
 		{"no version", `{"release": {"make": "app-release", "assets": {"a": "b"}}}`, makefile, `the release in devtool.json names no "version"`},
-		{"no target", `{"release": {"version": "1", "assets": {"a": "b"}}}`, makefile, `the release in devtool.json names no "make" target`},
+		{"no target", `{"release": {"version": "1", "assets": {"a": "b"}}}`, makefile, `the release in devtool.json names neither a "make" target nor "android"`},
 		{"no assets", `{"release": {"version": "1", "make": "app-release"}}`, makefile, `the release in devtool.json names no "assets"`},
 		{"unreadable", `{`, makefile, "devtool.json"},
 		{"the build fails", definition, "app-release:\n\techo broken; false\n", "make app-release: exit status 2\n"},
@@ -320,7 +320,7 @@ func TestDoRefuses(t *testing.T) {
 
 			h := &host{}
 
-			err := release.Do(t.Context(), c, h, nil)
+			err := release.Do(t.Context(), c, h, release.System, nil)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Errorf("got %v, want %q", err, tc.want)
 			}
@@ -339,7 +339,7 @@ func TestDoNotAGitRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := release.Do(t.Context(), c, &host{}, nil); err == nil || !strings.Contains(err.Error(), "git rev-parse HEAD") {
+	if err := release.Do(t.Context(), c, &host{}, release.System, nil); err == nil || !strings.Contains(err.Error(), "git rev-parse HEAD") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -359,7 +359,7 @@ func TestDoLeftOver(t *testing.T) {
 
 	h := &host{}
 
-	err := release.Do(t.Context(), c, h, nil)
+	err := release.Do(t.Context(), c, h, release.System, nil)
 	if err == nil || !strings.Contains(err.Error(), "make app-release wrote no bin/notes.txt") {
 		t.Errorf("got %v, want the left-over asset refused", err)
 	}

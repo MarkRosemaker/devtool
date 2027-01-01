@@ -50,7 +50,7 @@ func (s *Service) Release(ctx context.Context, target string) error {
 		return fmt.Errorf("pulling %s: %w", key, err)
 	}
 
-	err = release.Do(ctx, repo, s.releases, s.events)
+	err = release.Do(ctx, repo, s.releases, release.System, s.events)
 	if err != nil {
 		return &RepoFailed{Err: err}
 	}

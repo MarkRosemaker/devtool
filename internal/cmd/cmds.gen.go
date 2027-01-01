@@ -173,7 +173,7 @@ var (
 	releaseCmd = &cobra.Command{
 		Use:           "release NAME",
 		Short:         "Build a repository and publish it as a GitHub release",
-		Long:          "release builds NAME, a repository of the list named as \"owner/name\" or by its\nname alone, from its default branch as GitHub has it, and publishes it as a\nGitHub release. Its devtool.json says how under \"release\": the version but\nits last number, which is how many commits the branch holds, the make target\nthat builds it, given VERSION_CODE and VERSION_NAME, and the files the release\ncarries. The release is published only once they are all uploaded, so the\nlatest release always has them. It needs GITHUB_TOKEN, and whatever the make\ntarget reads, such as a signing key, from the environment.",
+		Long:          "release builds NAME, a repository of the list named as \"owner/name\" or by its\nname alone, from its default branch as GitHub has it, and publishes it as a\nGitHub release. Its devtool.json says how under \"release\": the version but\nits last number, which is how many commits the branch holds, then either\n\"android\", an Ebiten game devtool builds and signs as an Android app, or the\nmake target that builds it, given VERSION_CODE and VERSION_NAME, and the files\nthe release carries. The release is published only once they are all uploaded,\nso the latest release always has them. It needs GITHUB_TOKEN, and for an\nAndroid app ANDROID_HOME and the signing key's ANDROID_KEYSTORE,\nANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.",
 		RunE:          runReleaseCmd,
 		SilenceErrors: true,
 		SilenceUsage:  true,
