@@ -302,15 +302,26 @@ them for the log:
 The owner records on the pull request's branch, so it is opened before the
 first recording, and says what to run.
 
-## 8. Fix the tools, not the library
+## 8. Transform the specification, or fix the tool
 
-Where the pipeline cannot do what the API needs, fix it where it lives, in a
-pull request there, and bump it here once merged; a workaround in a library
-is a fix not made. The chain runs cassette, the `openapi-*` tools,
-openapi-codegen, the library, then the code that uses it: merge in that
+First decide where a fix lives:
+
+- **How one specification says something**, its shapes or its names, is
+  transformed in the library: in `cmd/generate` where the API publishes the
+  specification (3A), by editing `api/openapi.json` where it is ours (3B).
+- **What the client does on the wire**, such as sending a file as it is,
+  telling null from left out or following a `Link` header, is the tool's: no
+  specification can say it to a generator that cannot do it.
+- **A quirk several libraries share** is the tool's too. Count first, in the
+  specifications there are, and say the counts in the pull request.
+
+Where it is the tool's, fix it there, in a pull request of its own that holds
+only what a library needs now, and bump it here once merged; working around it
+in a library is a fix not made. The chain runs cassette, the `openapi-*`
+tools, openapi-codegen, the library, then the code that uses it: merge in that
 order, one pull request per repository, and check a tool's change against
-every library with `devtool downstream --clone-missing` before it merges. Where another
-agent owns the tool, write it a handover. opendrive needed four:
+every library with `devtool downstream --clone-missing` before it merges.
+Where another agent owns the tool, write it a handover. opendrive needed four:
 
 | Repository | What it learned |
 |---|---|

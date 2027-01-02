@@ -147,10 +147,11 @@ Work on a `feat/` branch. Then the review list of `docs/api-libraries.md`
 - `go mod tidy`, which `make ready` does not run, once code written by hand
   imports a module, then `make ready` passing.
 
-Where the pipeline cannot do what the API needs, do not work around it in
-the library: stop, `blocked`, naming the tool (openapi-enrich,
-openapi-codegen, cassette, …), what it lacks, and the smallest recording
-that shows it. Fixing the tools is one session's at a time, not yours. To go
+A quirk of this one specification, in its shapes or names, is yours to
+transform, as section 8 of `docs/new-api-library.md` says. Where the pipeline
+cannot do what the API needs, do not work around it in the library: stop,
+`blocked`, naming the tool (openapi-enrich, openapi-codegen, cassette, …),
+what it lacks, and the smallest recording that shows it. Fixing the tools is one session's at a time, not yours. To go
 on once a tool is fixed, run `go get tool && go mod tidy`: a library pins the
 `openapi-*` tools in its `go.mod`, which `make tools` leaves alone.
 
