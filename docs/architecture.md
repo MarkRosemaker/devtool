@@ -87,8 +87,9 @@ pulls it, then hands it to `release.Do`. The version's last number is `git
 rev-list --count HEAD`, so it only rises and needs no file. A commit the
 latest release is of is not released again. A make target builds, and each
 asset must then be where `devtool.json` says; or `android.go` builds an Ebiten
-game as an Android app: it binds the game with the `ebitenmobile` of the
-Ebiten in `go.mod`, builds `android/` with its Gradle wrapper, aligns and
+game as an Android app: it installs the NDK and platform `build.gradle`
+names, which the binding needs before Gradle runs, binds the game with the `ebitenmobile` of
+the Ebiten in `go.mod`, builds `android/` with its Gradle wrapper, aligns and
 signs the APK with the SDK's build tools, then reads its version back.
 `release.Tools` runs those commands and reads the environment, so the tests
 stand in for go, Gradle and the build tools. The release is created as a

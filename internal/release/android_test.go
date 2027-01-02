@@ -26,15 +26,16 @@ func android(t *testing.T) checkout {
 
 	c := game(t)
 
-	if err := os.MkdirAll(c.path("android"), 0o755); err != nil {
+	if err := os.MkdirAll(c.path("android/app"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
 	c.commit(t, "android", map[string]string{
-		"devtool.json":    androidDefinition,
-		"go.mod":          "module example.com/game\n\ngo 1.27\n",
-		"go.sum":          "example.org/dep v1.0.0 h1:x\n",
-		"android/gradlew": "#!/bin/sh\n",
+		"devtool.json":             androidDefinition,
+		"go.mod":                   "module example.com/game\n\ngo 1.27\n",
+		"go.sum":                   "example.org/dep v1.0.0 h1:x\n",
+		"android/gradlew":          "#!/bin/sh\n",
+		"android/app/build.gradle": "android {\n    compileSdk = 35\n    ndkVersion = '27.2.12479018'\n}\n",
 	})
 
 	return c
@@ -123,6 +124,12 @@ func (tc *toolchain) run(_ context.Context, dir string, env []string, name strin
 		return []byte("v2.10.7\n"), nil
 	case tool == "go" && args[0] == "run":
 		write(args[slices.Index(args, "-o")+1], "aar")
+	case tool == "cmdline-tools/latest/bin/android":
+		for _, pkg := range args[slices.Index(args, "install")+1:] {
+			if err := os.MkdirAll(filepath.Join(tc.sdk, pkg), 0o755); err != nil {
+				tc.t.Fatal(err)
+			}
+		}
 	case tool == "gradlew":
 		for i := range tc.apks {
 			// Where Worldweaver's build.gradle puts it, outside android/.
@@ -176,7 +183,10 @@ func TestAndroid(t *testing.T) {
 	// Bound, built with the wrapper, aligned and signed with the newest build
 	// tools, then checked: the passwords by name only.
 	aar := filepath.Join(c.dir, "bin/android/game.aar")
+
+	ndk := filepath.Join(tc.sdk, "ndk", "27.2.12479018")
 	want := []string{
+		".: cmdline-tools/latest/bin/android --no-metrics --sdk=" + tc.sdk + " sdk install ndk/27.2.12479018 platforms/android-35",
 		".: go list -m",
 		".: go list -m -f {{.Version}} github.com/hajimehoshi/ebiten/v2",
 		"bin/android/bind: go mod edit -require=example.com/game@v0.0.0 -replace=example.com/game=" + c.dir,
@@ -198,7 +208,7 @@ func TestAndroid(t *testing.T) {
 	}
 
 	// GOPRIVATE unset, the owner's modules are kept from the checksum database.
-	if env := tc.commands[3].env; !slices.Equal(env, []string{"GONOSUMDB=example.com"}) {
+	if env := tc.commands[4].env; !slices.Equal(env, []string{"ANDROID_NDK_HOME=" + ndk, "GONOSUMDB=example.com"}) {
 		t.Errorf("bind env %q", env)
 	}
 
@@ -232,8 +242,8 @@ func TestAndroidGoprivate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if env := tc.commands[3].env; len(env) != 0 {
-		t.Errorf("bind env %q, want none", env)
+	if env := tc.commands[4].env; len(env) != 1 || !strings.HasPrefix(env[0], "ANDROID_NDK_HOME=") {
+		t.Errorf("bind env %q, want ANDROID_NDK_HOME alone", env)
 	}
 }
 
@@ -241,6 +251,7 @@ func TestAndroidGoprivate(t *testing.T) {
 // and nothing is drafted.
 func TestAndroidFails(t *testing.T) {
 	for _, tc := range []struct{ fail, want string }{
+		{"cmdline-tools/latest/bin/android", "android --no-metrics"},
 		{"go", "go list -m: exit status 1\nit broke"},
 		{"gradlew", "gradlew --no-daemon clean assembleRelease"},
 		{"build-tools/35.0.0/zipalign", "zipalign -P 16 -f 4"},
@@ -278,6 +289,16 @@ func TestAndroidRefuses(t *testing.T) {
 			delete(chain.env, "ANDROID_KEYSTORE")
 			delete(chain.env, "ANDROID_KEY_PASSWORD")
 		}, "an Android release needs ANDROID_KEYSTORE, ANDROID_KEY_PASSWORD set"},
+		{"no NDK named", func(c checkout, _ *toolchain) {
+			if err := os.WriteFile(c.path("android/app/build.gradle"), []byte("android {\n}\n"), 0o644); err != nil {
+				panic(err)
+			}
+		}, "android/app/build.gradle names, and it names no ndkVersion or no compileSdk"},
+		{"no build.gradle", func(c checkout, _ *toolchain) {
+			if err := os.Remove(c.path("android/app/build.gradle")); err != nil {
+				panic(err)
+			}
+		}, "an Android release binds with the NDK and the platform android/app/build.gradle names"},
 		{"no Gradle wrapper", func(c checkout, _ *toolchain) {
 			if err := os.Remove(c.path("android/gradlew")); err != nil {
 				panic(err)
@@ -334,5 +355,40 @@ func TestAndroidLeftOver(t *testing.T) {
 
 	if _, err := os.Stat(c.path("bin/android/game.apk")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the old APK is left: %v", err)
+	}
+}
+
+// TestAndroidSDKInstalled: what is in place already is not installed again.
+func TestAndroidSDKInstalled(t *testing.T) {
+	for _, tc := range []struct {
+		name, have, want string
+	}{
+		{"the NDK", "ndk/27.2.12479018", " sdk install platforms/android-35"},
+		{"the platform", "platforms/android-35", " sdk install ndk/27.2.12479018"},
+		{"both", "", ".: go list -m"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := android(t)
+			chain := newToolchain(t, c.dir)
+
+			have := []string{tc.have}
+			if tc.have == "" {
+				have = []string{"ndk/27.2.12479018", "platforms/android-35"}
+			}
+
+			for _, pkg := range have {
+				if err := os.MkdirAll(filepath.Join(chain.sdk, pkg), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if err := release.Do(t.Context(), c, &host{}, chain.tools(), nil); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := chain.lines()[0]; !strings.HasSuffix(got, tc.want) {
+				t.Errorf("first ran %q, want it to end %q", got, tc.want)
+			}
+		})
 	}
 }
