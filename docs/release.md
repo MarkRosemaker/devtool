@@ -51,7 +51,9 @@ The build:
    requires the repository, because gomobile finds no packages under
    `vendor/`. It binds with `go run` of the `ebitenmobile` of the Ebiten
    version in `go.mod`, so the binding always matches the game's Ebiten and
-   nothing is installed for it. Where `GOPRIVATE` is unset, it keeps the
+   nothing is installed for it. It clears the machine's own `CGO_*FLAGS`,
+   which are for its compiler, not the NDK's: an `-I` there would put the
+   desktop JDK's `jni.h` before Android's. Where `GOPRIVATE` is unset, it keeps the
    owner's modules from the public checksum database.
 3. Runs `android/gradlew --no-daemon clean assembleRelease`, giving Android's
    Gradle plugin the version code, the last number, and the version name,

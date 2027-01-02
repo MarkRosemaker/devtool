@@ -135,6 +135,9 @@ func androidReady(t Tools, dir string) error {
 	return nil
 }
 
+// hostCgoFlags clears the cgo flags the environment sets, so Go uses its own.
+var hostCgoFlags = []string{"CGO_CFLAGS=", "CGO_CPPFLAGS=", "CGO_CXXFLAGS=", "CGO_LDFLAGS="}
+
 // bind binds the game into bin/android/<name>.aar, where android/ reads it.
 // From a module of its own that requires this one: gomobile does not find its
 // packages under vendor/. ebitenmobile is the one of the Ebiten the game
@@ -186,8 +189,10 @@ func bind(ctx context.Context, t Tools, dir, name string, a *maintain.Android, n
 		return err
 	}
 
-	// gomobile takes ANDROID_NDK_HOME before any NDK it finds itself.
-	env := []string{"ANDROID_NDK_HOME=" + ndk}
+	// gomobile takes ANDROID_NDK_HOME before any NDK it finds itself. The
+	// machine's own cgo flags are for its compiler, not the NDK's: an -I
+	// there puts the JDK's jni.h before Android's.
+	env := append([]string{"ANDROID_NDK_HOME=" + ndk}, hostCgoFlags...)
 
 	// The owner's private modules are in no public checksum database.
 	if t.Getenv("GOPRIVATE") == "" && t.Getenv("GONOSUMDB") == "" {

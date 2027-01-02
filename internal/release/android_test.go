@@ -207,8 +207,13 @@ func TestAndroid(t *testing.T) {
 		}
 	}
 
-	// GOPRIVATE unset, the owner's modules are kept from the checksum database.
-	if env := tc.commands[4].env; !slices.Equal(env, []string{"ANDROID_NDK_HOME=" + ndk, "GONOSUMDB=example.com"}) {
+	// The NDK named, the machine's own cgo flags cleared, and GOPRIVATE unset,
+	// the owner's modules kept from the checksum database.
+	if env := tc.commands[4].env; !slices.Equal(env, []string{
+		"ANDROID_NDK_HOME=" + ndk,
+		"CGO_CFLAGS=", "CGO_CPPFLAGS=", "CGO_CXXFLAGS=", "CGO_LDFLAGS=",
+		"GONOSUMDB=example.com",
+	}) {
 		t.Errorf("bind env %q", env)
 	}
 
@@ -242,8 +247,8 @@ func TestAndroidGoprivate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if env := tc.commands[4].env; len(env) != 1 || !strings.HasPrefix(env[0], "ANDROID_NDK_HOME=") {
-		t.Errorf("bind env %q, want ANDROID_NDK_HOME alone", env)
+	if env := tc.commands[4].env; slices.ContainsFunc(env, func(e string) bool { return strings.HasPrefix(e, "GONOSUMDB=") }) {
+		t.Errorf("bind env %q, want no GONOSUMDB", env)
 	}
 }
 
