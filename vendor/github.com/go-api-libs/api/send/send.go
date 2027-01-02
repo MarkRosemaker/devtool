@@ -70,11 +70,6 @@ func reread[T any](body T, files func(*T) []*io.Reader) (func() T, bool) {
 		return func() T { return body }, true
 	}
 
-	type section struct {
-		r         io.ReaderAt
-		off, size int64
-	}
-
 	refs := files(&body)
 	sections := make([]*section, len(refs))
 
@@ -83,25 +78,12 @@ func reread[T any](body T, files func(*T) []*io.Reader) (func() T, bool) {
 			continue
 		}
 
-		r, ok := (*ref).(interface {
-			io.ReaderAt
-			io.Seeker
-		})
+		s, ok := sectionOf(*ref)
 		if !ok {
 			return nil, false
 		}
 
-		off, err := r.Seek(0, io.SeekCurrent)
-		if err != nil {
-			return nil, false
-		}
-
-		end, err := r.Seek(0, io.SeekEnd)
-		if _, errBack := r.Seek(off, io.SeekStart); err != nil || errBack != nil {
-			return nil, false
-		}
-
-		sections[i] = &section{r: r, off: off, size: end - off}
+		sections[i] = s
 	}
 
 	return func() T {

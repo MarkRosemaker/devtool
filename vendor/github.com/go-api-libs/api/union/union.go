@@ -21,6 +21,20 @@ func Strict(dec *jsontext.Decoder) bool {
 	return v || !ok
 }
 
+// IgnoreUnknown are the options that ignore the members the specification does not know and forgive nothing else, where
+// [json.RejectUnknownMembers] set to false alone also settles for a value an enum does not list, or the first of
+// several alternatives of a oneOf, when a union is decoded.
+func IgnoreUnknown() json.Options {
+	// decoding has no use for the second, so that it is set, if to its default, tells the two apart
+	return json.JoinOptions(json.RejectUnknownMembers(false), json.OmitZeroStructFields(false))
+}
+
+// Exact reports whether dec forgives at most unknown members, see [IgnoreUnknown].
+func Exact(dec *jsontext.Decoder) bool {
+	_, ok := json.GetOption(dec.Options(), json.OmitZeroStructFields)
+	return ok || Strict(dec)
+}
+
 // UnknownName reports a member no part of the type declares, as encoding/json reports one of a struct.
 func UnknownName(name string) error {
 	return &json.SemanticError{JSONKind: jsontext.KindString, Err: fmt.Errorf("%w %q", json.ErrUnknownName, name)}
@@ -538,10 +552,10 @@ func EnumsFit(raw jsontext.Value, enums map[string][]string) bool {
 	return true
 }
 
-// EnumPasses are whether to check enums in each attempt at choosing an alternative: strict, always; leniently,
+// EnumPasses are whether to check enums in each attempt at choosing an alternative: exact, always; leniently,
 // first, then not, should no alternative fit, as an API may add a value to an enum.
-func EnumPasses(strict bool) []bool {
-	if strict {
+func EnumPasses(exact bool) []bool {
+	if exact {
 		return []bool{true}
 	}
 
@@ -602,8 +616,15 @@ func Fits(raw jsontext.Value, required []string, nullable map[string]bool, pinne
 // ChooseVariants returns the alternatives the JSON object raw is: the one its discriminator names, if there is
 // one, else those whose required members it has and whose members it holds, besides those of plain. Every member
 // must belong to plain or to a chosen alternative. Not strict, a member nothing declares is left out of the choice,
-// and of several alternatives of a oneOf the first is chosen.
+// where no alternative holds all members those that hold the most are chosen, and of several alternatives of a oneOf
+// the first is.
 func ChooseVariants(raw jsontext.Value, discriminator string, variants []Variant, plain map[string]bool, oneOf, strict bool) ([]int, error) {
+	return Choose(raw, discriminator, variants, plain, oneOf, strict, strict)
+}
+
+// Choose is [ChooseVariants] where not being strict may still be exact, see [Exact]: a member nothing declares is left
+// out of the choice, and that is all.
+func Choose(raw jsontext.Value, discriminator string, variants []Variant, plain map[string]bool, oneOf, strict, exact bool) ([]int, error) {
 	names, err := Members(raw)
 	if err != nil {
 		return nil, err
@@ -637,35 +658,47 @@ func ChooseVariants(raw jsontext.Value, discriminator string, variants []Variant
 			return nil, UnknownValue(discriminator, tag)
 		}
 	} else {
-	variants:
+		fewest := 0 // members an alternative does not hold
+
 		for i, v := range variants {
 			if !Fits(raw, v.Required, v.Nullable, v.Pinned) {
-				continue variants
+				continue
 			}
 
+			missed := 0
 			for _, n := range names {
 				if !plain[n] && !v.Members[n] {
-					continue variants
+					missed++
 				}
 			}
 
-			chosen = append(chosen, i)
+			switch {
+			case exact && missed > 0:
+			case len(chosen) == 0 || missed < fewest:
+				chosen, fewest = []int{i}, missed
+			case missed == fewest:
+				chosen = append(chosen, i)
+			}
 		}
 
 		// a member outside its enum rules an alternative out; leniently, only while another fits
 		fit := slices.DeleteFunc(slices.Clone(chosen), func(i int) bool { return !EnumsFit(raw, variants[i].Enums) })
-		if len(fit) > 0 || strict {
+		if len(fit) > 0 || exact {
 			chosen = fit
 		}
 
 		switch {
 		case len(chosen) == 0:
 			return nil, &json.SemanticError{Err: errors.New("matches none of its alternatives")}
-		case oneOf && len(chosen) > 1 && strict:
+		case oneOf && len(chosen) > 1 && exact:
 			return nil, &json.SemanticError{Err: fmt.Errorf("matches %d of its alternatives, want exactly one", len(chosen))}
 		case oneOf:
 			chosen = chosen[:1]
 		}
+	}
+
+	if !strict {
+		return chosen, nil
 	}
 
 	for _, n := range names {
