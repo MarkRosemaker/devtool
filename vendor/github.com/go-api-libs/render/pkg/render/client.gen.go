@@ -50,6 +50,8 @@ type Client struct {
 	record bool
 	// The file debug mode adds the calls it cannot decode to, defaultDebugFile if empty
 	debugFile string
+	// Fail on a member the specification does not know, as the tests do to hold the recordings to it
+	strict bool
 }
 
 // ClientOption configures a [Client].
@@ -148,6 +150,7 @@ func (c *Client) ListBlueprints(ctx context.Context, params *ListBlueprintsParam
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -171,7 +174,7 @@ func (c *Client) ListBlueprints(ctx context.Context, params *ListBlueprintsParam
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out BlueprintWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -202,7 +205,7 @@ func (c *Client) ListBlueprints(ctx context.Context, params *ListBlueprintsParam
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -226,6 +229,7 @@ func (c *Client) ValidateBlueprint(ctx context.Context, body ValidateBlueprint) 
 	u := c.baseURL.JoinPath("blueprints", "validate")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -254,7 +258,7 @@ func (c *Client) ValidateBlueprint(ctx context.Context, body ValidateBlueprint) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ValidateBlueprintOk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -276,7 +280,7 @@ func (c *Client) ValidateBlueprint(ctx context.Context, body ValidateBlueprint) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -351,7 +355,7 @@ func (c *Client) RemoveWorkspaceMember(ctx context.Context, ownerID string, user
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -373,6 +377,7 @@ func (c *Client) UpdateWorkspaceMember(ctx context.Context, ownerID string, user
 	u := c.baseURL.JoinPath("owners", escapePathSegment(ownerID), "members", escapePathSegment(userID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -400,7 +405,7 @@ func (c *Client) UpdateWorkspaceMember(ctx context.Context, ownerID string, user
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TeamMember
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -431,7 +436,7 @@ func (c *Client) UpdateWorkspaceMember(ctx context.Context, ownerID string, user
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -453,6 +458,7 @@ func (c *Client) RetrieveBlueprint(ctx context.Context, blueprintID string) (*Bl
 	u := c.baseURL.JoinPath("blueprints", escapePathSegment(blueprintID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -476,7 +482,7 @@ func (c *Client) RetrieveBlueprint(ctx context.Context, blueprintID string) (*Bl
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Blueprint
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -507,7 +513,7 @@ func (c *Client) RetrieveBlueprint(ctx context.Context, blueprintID string) (*Bl
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -572,7 +578,7 @@ func (c *Client) DisconnectBlueprint(ctx context.Context, blueprintID string) er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -594,6 +600,7 @@ func (c *Client) UpdateBlueprint(ctx context.Context, blueprintID string, body U
 	u := c.baseURL.JoinPath("blueprints", escapePathSegment(blueprintID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -621,7 +628,7 @@ func (c *Client) UpdateBlueprint(ctx context.Context, blueprintID string, body U
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out UpdateBlueprintOk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -656,7 +663,7 @@ func (c *Client) UpdateBlueprint(ctx context.Context, blueprintID string, body U
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -693,6 +700,7 @@ func (c *Client) ListBlueprintSyncs(ctx context.Context, blueprintID string, par
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -716,7 +724,7 @@ func (c *Client) ListBlueprintSyncs(ctx context.Context, blueprintID string, par
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SyncWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -747,7 +755,7 @@ func (c *Client) ListBlueprintSyncs(ctx context.Context, blueprintID string, par
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -780,6 +788,7 @@ func (c *Client) ListDedicatedIps(ctx context.Context, params ListDedicatedIpsPa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -803,7 +812,7 @@ func (c *Client) ListDedicatedIps(ctx context.Context, params ListDedicatedIpsPa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DedicatedIPs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -833,7 +842,7 @@ func (c *Client) ListDedicatedIps(ctx context.Context, params ListDedicatedIpsPa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -857,6 +866,7 @@ func (c *Client) CreateDedicatedIP(ctx context.Context, body DedicatedIppost) (*
 	u := c.baseURL.JoinPath("dedicated-ips")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -884,7 +894,7 @@ func (c *Client) CreateDedicatedIP(ctx context.Context, body DedicatedIppost) (*
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DedicatedIP
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -916,7 +926,7 @@ func (c *Client) CreateDedicatedIP(ctx context.Context, body DedicatedIppost) (*
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -938,6 +948,7 @@ func (c *Client) RetrieveDedicatedIP(ctx context.Context, dedicatedIPID string) 
 	u := c.baseURL.JoinPath("dedicated-ips", escapePathSegment(dedicatedIPID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -961,7 +972,7 @@ func (c *Client) RetrieveDedicatedIP(ctx context.Context, dedicatedIPID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DedicatedIP
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -992,7 +1003,7 @@ func (c *Client) RetrieveDedicatedIP(ctx context.Context, dedicatedIPID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1055,7 +1066,7 @@ func (c *Client) DeleteDedicatedIP(ctx context.Context, dedicatedIPID string) er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -1077,6 +1088,7 @@ func (c *Client) UpdateDedicatedIP(ctx context.Context, dedicatedIPID string, bo
 	u := c.baseURL.JoinPath("dedicated-ips", escapePathSegment(dedicatedIPID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -1104,7 +1116,7 @@ func (c *Client) UpdateDedicatedIP(ctx context.Context, dedicatedIPID string, bo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DedicatedIP
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1137,7 +1149,7 @@ func (c *Client) UpdateDedicatedIP(ctx context.Context, dedicatedIPID string, bo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1206,6 +1218,7 @@ func (c *Client) ListDisks(ctx context.Context, params *ListDisksParams) (DiskWi
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1229,7 +1242,7 @@ func (c *Client) ListDisks(ctx context.Context, params *ListDisksParams) (DiskWi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DiskWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1253,7 +1266,7 @@ func (c *Client) ListDisks(ctx context.Context, params *ListDisksParams) (DiskWi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1277,6 +1290,7 @@ func (c *Client) AddDisk(ctx context.Context, body AddDisk) (*Disk, error) {
 	u := c.baseURL.JoinPath("disks")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -1304,7 +1318,7 @@ func (c *Client) AddDisk(ctx context.Context, body AddDisk) (*Disk, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Disk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1329,7 +1343,7 @@ func (c *Client) AddDisk(ctx context.Context, body AddDisk) (*Disk, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1351,6 +1365,7 @@ func (c *Client) RetrieveDisk(ctx context.Context, diskID string) (*Disk, error)
 	u := c.baseURL.JoinPath("disks", escapePathSegment(diskID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1374,7 +1389,7 @@ func (c *Client) RetrieveDisk(ctx context.Context, diskID string) (*Disk, error)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Disk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1398,7 +1413,7 @@ func (c *Client) RetrieveDisk(ctx context.Context, diskID string) (*Disk, error)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1463,7 +1478,7 @@ func (c *Client) DeleteDisk(ctx context.Context, diskID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -1489,6 +1504,7 @@ func (c *Client) UpdateDisk(ctx context.Context, diskID string, body UpdateDisk)
 	u := c.baseURL.JoinPath("disks", escapePathSegment(diskID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -1516,7 +1532,7 @@ func (c *Client) UpdateDisk(ctx context.Context, diskID string, body UpdateDisk)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Disk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1541,7 +1557,7 @@ func (c *Client) UpdateDisk(ctx context.Context, diskID string, body UpdateDisk)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1563,6 +1579,7 @@ func (c *Client) ListSnapshots(ctx context.Context, diskID string) (DiskSnapshot
 	u := c.baseURL.JoinPath("disks", escapePathSegment(diskID), "snapshots")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1586,7 +1603,7 @@ func (c *Client) ListSnapshots(ctx context.Context, diskID string) (DiskSnapshot
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DiskSnapshots
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1611,7 +1628,7 @@ func (c *Client) ListSnapshots(ctx context.Context, diskID string) (DiskSnapshot
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1637,6 +1654,7 @@ func (c *Client) RestoreSnapshot(ctx context.Context, diskID string, body Snapsh
 	u := c.baseURL.JoinPath("disks", escapePathSegment(diskID), "snapshots", "restore")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -1664,7 +1682,7 @@ func (c *Client) RestoreSnapshot(ctx context.Context, diskID string, body Snapsh
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Disk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1689,7 +1707,7 @@ func (c *Client) RestoreSnapshot(ctx context.Context, diskID string, body Snapsh
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1711,6 +1729,7 @@ func (c *Client) GetUser(ctx context.Context) (*User, error) {
 	u := c.baseURL.JoinPath("users")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1734,7 +1753,7 @@ func (c *Client) GetUser(ctx context.Context) (*User, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out User
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1755,7 +1774,7 @@ func (c *Client) GetUser(ctx context.Context) (*User, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1799,6 +1818,7 @@ func (c *Client) ListOwners(ctx context.Context, params *ListOwnersParams) (Owne
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1822,7 +1842,7 @@ func (c *Client) ListOwners(ctx context.Context, params *ListOwnersParams) (Owne
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1850,7 +1870,7 @@ func (c *Client) ListOwners(ctx context.Context, params *ListOwnersParams) (Owne
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1874,6 +1894,7 @@ func (c *Client) RetrieveOwner(ctx context.Context, ownerID string) (*Owner, err
 	u := c.baseURL.JoinPath("owners", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1897,7 +1918,7 @@ func (c *Client) RetrieveOwner(ctx context.Context, ownerID string) (*Owner, err
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Owner
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1927,7 +1948,7 @@ func (c *Client) RetrieveOwner(ctx context.Context, ownerID string) (*Owner, err
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -1949,6 +1970,7 @@ func (c *Client) RetrieveOwnerMembers(ctx context.Context, ownerID string) (Team
 	u := c.baseURL.JoinPath("owners", escapePathSegment(ownerID), "members")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -1972,7 +1994,7 @@ func (c *Client) RetrieveOwnerMembers(ctx context.Context, ownerID string) (Team
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TeamMembers
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2003,7 +2025,7 @@ func (c *Client) RetrieveOwnerMembers(ctx context.Context, ownerID string) (Team
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2051,6 +2073,7 @@ func (c *Client) ListOwnerAuditLogs(ctx context.Context, ownerID string, params 
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2074,7 +2097,7 @@ func (c *Client) ListOwnerAuditLogs(ctx context.Context, ownerID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out AuditLogWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2106,7 +2129,7 @@ func (c *Client) ListOwnerAuditLogs(ctx context.Context, ownerID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2154,6 +2177,7 @@ func (c *Client) ListOrganizationAuditLogs(ctx context.Context, orgID string, pa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2177,7 +2201,7 @@ func (c *Client) ListOrganizationAuditLogs(ctx context.Context, orgID string, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out AuditLogWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2209,7 +2233,7 @@ func (c *Client) ListOrganizationAuditLogs(ctx context.Context, orgID string, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2233,6 +2257,7 @@ func (c *Client) RetrieveOwnerNotificationSettings(ctx context.Context, ownerID 
 	u := c.baseURL.JoinPath("notification-settings", "owners", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2256,7 +2281,7 @@ func (c *Client) RetrieveOwnerNotificationSettings(ctx context.Context, ownerID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerNotificationSettings
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2285,7 +2310,7 @@ func (c *Client) RetrieveOwnerNotificationSettings(ctx context.Context, ownerID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2307,6 +2332,7 @@ func (c *Client) PatchOwnerNotificationSettings(ctx context.Context, ownerID str
 	u := c.baseURL.JoinPath("notification-settings", "owners", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -2334,7 +2360,7 @@ func (c *Client) PatchOwnerNotificationSettings(ctx context.Context, ownerID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerNotificationSettings
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2363,7 +2389,7 @@ func (c *Client) PatchOwnerNotificationSettings(ctx context.Context, ownerID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2408,6 +2434,7 @@ func (c *Client) ListNotificationOverrides(ctx context.Context, params *ListNoti
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2431,7 +2458,7 @@ func (c *Client) ListNotificationOverrides(ctx context.Context, params *ListNoti
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out NotificationOverrideWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2460,7 +2487,7 @@ func (c *Client) ListNotificationOverrides(ctx context.Context, params *ListNoti
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2484,6 +2511,7 @@ func (c *Client) RetrieveServiceNotificationOverrides(ctx context.Context, servi
 	u := c.baseURL.JoinPath("notification-settings", "overrides", "services", escapePathSegment(serviceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2507,7 +2535,7 @@ func (c *Client) RetrieveServiceNotificationOverrides(ctx context.Context, servi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceNotificationOverrides
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2536,7 +2564,7 @@ func (c *Client) RetrieveServiceNotificationOverrides(ctx context.Context, servi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2558,6 +2586,7 @@ func (c *Client) PatchServiceNotificationOverrides(ctx context.Context, serviceI
 	u := c.baseURL.JoinPath("notification-settings", "overrides", "services", escapePathSegment(serviceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -2585,7 +2614,7 @@ func (c *Client) PatchServiceNotificationOverrides(ctx context.Context, serviceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceNotificationOverrides
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2614,7 +2643,7 @@ func (c *Client) PatchServiceNotificationOverrides(ctx context.Context, serviceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2688,6 +2717,7 @@ func (c *Client) ListRegistryCredentials(ctx context.Context, params *ListRegist
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2711,7 +2741,7 @@ func (c *Client) ListRegistryCredentials(ctx context.Context, params *ListRegist
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RegistryCredentials
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2739,7 +2769,7 @@ func (c *Client) ListRegistryCredentials(ctx context.Context, params *ListRegist
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2761,6 +2791,7 @@ func (c *Client) CreateRegistryCredential(ctx context.Context, body CreateRegist
 	u := c.baseURL.JoinPath("registrycredentials")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -2788,7 +2819,7 @@ func (c *Client) CreateRegistryCredential(ctx context.Context, body CreateRegist
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RegistryCredential2
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2819,7 +2850,7 @@ func (c *Client) CreateRegistryCredential(ctx context.Context, body CreateRegist
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2841,6 +2872,7 @@ func (c *Client) RetrieveRegistryCredential(ctx context.Context, registryCredent
 	u := c.baseURL.JoinPath("registrycredentials", escapePathSegment(registryCredentialID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -2864,7 +2896,7 @@ func (c *Client) RetrieveRegistryCredential(ctx context.Context, registryCredent
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RegistryCredential2
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2895,7 +2927,7 @@ func (c *Client) RetrieveRegistryCredential(ctx context.Context, registryCredent
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -2958,7 +2990,7 @@ func (c *Client) DeleteRegistryCredential(ctx context.Context, registryCredentia
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -2980,6 +3012,7 @@ func (c *Client) UpdateRegistryCredential(ctx context.Context, registryCredentia
 	u := c.baseURL.JoinPath("registrycredentials", escapePathSegment(registryCredentialID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -3007,7 +3040,7 @@ func (c *Client) UpdateRegistryCredential(ctx context.Context, registryCredentia
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RegistryCredential2
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3041,7 +3074,7 @@ func (c *Client) UpdateRegistryCredential(ctx context.Context, registryCredentia
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3146,6 +3179,7 @@ func (c *Client) ListServices(ctx context.Context, params *ListServicesParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -3169,7 +3203,7 @@ func (c *Client) ListServices(ctx context.Context, params *ListServicesParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceList
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3198,7 +3232,7 @@ func (c *Client) ListServices(ctx context.Context, params *ListServicesParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3223,6 +3257,7 @@ func (c *Client) CreateService(ctx context.Context, body ServicePost) (*ServiceA
 	u := c.baseURL.JoinPath("services")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -3250,7 +3285,7 @@ func (c *Client) CreateService(ctx context.Context, body ServicePost) (*ServiceA
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceAndDeploy
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3283,7 +3318,7 @@ func (c *Client) CreateService(ctx context.Context, body ServicePost) (*ServiceA
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3305,6 +3340,7 @@ func (c *Client) RetrieveService(ctx context.Context, serviceID string) (*Servic
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -3328,7 +3364,7 @@ func (c *Client) RetrieveService(ctx context.Context, serviceID string) (*Servic
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Service
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3359,7 +3395,7 @@ func (c *Client) RetrieveService(ctx context.Context, serviceID string) (*Servic
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3422,7 +3458,7 @@ func (c *Client) DeleteService(ctx context.Context, serviceID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -3447,6 +3483,7 @@ func (c *Client) UpdateService(ctx context.Context, serviceID string, body Servi
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -3474,7 +3511,7 @@ func (c *Client) UpdateService(ctx context.Context, serviceID string, body Servi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Service
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3508,7 +3545,7 @@ func (c *Client) UpdateService(ctx context.Context, serviceID string, body Servi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3573,7 +3610,7 @@ func (c *Client) PurgeCache(ctx context.Context, serviceID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -3637,6 +3674,7 @@ func (c *Client) ListDeploys(ctx context.Context, serviceID string, params *List
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -3660,7 +3698,7 @@ func (c *Client) ListDeploys(ctx context.Context, serviceID string, params *List
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DeployList
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3691,7 +3729,7 @@ func (c *Client) ListDeploys(ctx context.Context, serviceID string, params *List
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3713,6 +3751,7 @@ func (c *Client) CreateDeploy(ctx context.Context, serviceID string, body Create
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "deploys")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -3740,7 +3779,7 @@ func (c *Client) CreateDeploy(ctx context.Context, serviceID string, body Create
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Deploy
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3782,7 +3821,7 @@ func (c *Client) CreateDeploy(ctx context.Context, serviceID string, body Create
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3804,6 +3843,7 @@ func (c *Client) RetrieveDeploy(ctx context.Context, serviceID string, deployID 
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "deploys", escapePathSegment(deployID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -3827,7 +3867,7 @@ func (c *Client) RetrieveDeploy(ctx context.Context, serviceID string, deployID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Deploy
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3858,7 +3898,7 @@ func (c *Client) RetrieveDeploy(ctx context.Context, serviceID string, deployID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3882,6 +3922,7 @@ func (c *Client) CancelDeploy(ctx context.Context, serviceID string, deployID st
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "deploys", escapePathSegment(deployID), "cancel")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -3905,7 +3946,7 @@ func (c *Client) CancelDeploy(ctx context.Context, serviceID string, deployID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Deploy
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3935,7 +3976,7 @@ func (c *Client) CancelDeploy(ctx context.Context, serviceID string, deployID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -3961,6 +4002,7 @@ func (c *Client) RollbackDeploy(ctx context.Context, serviceID string, body Roll
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "rollback")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -3988,7 +4030,7 @@ func (c *Client) RollbackDeploy(ctx context.Context, serviceID string, body Roll
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Deploy
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4018,7 +4060,7 @@ func (c *Client) RollbackDeploy(ctx context.Context, serviceID string, body Roll
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4054,6 +4096,7 @@ func (c *Client) GetEnvVarsForService(ctx context.Context, serviceID string, par
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -4077,7 +4120,7 @@ func (c *Client) GetEnvVarsForService(ctx context.Context, serviceID string, par
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4101,7 +4144,7 @@ func (c *Client) GetEnvVarsForService(ctx context.Context, serviceID string, par
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4123,6 +4166,7 @@ func (c *Client) UpdateEnvVarsForService(ctx context.Context, serviceID string, 
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "env-vars")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -4150,7 +4194,7 @@ func (c *Client) UpdateEnvVarsForService(ctx context.Context, serviceID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4175,7 +4219,7 @@ func (c *Client) UpdateEnvVarsForService(ctx context.Context, serviceID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4199,6 +4243,7 @@ func (c *Client) RetrieveEnvVar(ctx context.Context, serviceID string, envVarKey
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "env-vars", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -4222,7 +4267,7 @@ func (c *Client) RetrieveEnvVar(ctx context.Context, serviceID string, envVarKey
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarKeyValue
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4246,7 +4291,7 @@ func (c *Client) RetrieveEnvVar(ctx context.Context, serviceID string, envVarKey
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4270,6 +4315,7 @@ func (c *Client) UpdateEnvVar(ctx context.Context, serviceID string, envVarKey s
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "env-vars", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -4297,7 +4343,7 @@ func (c *Client) UpdateEnvVar(ctx context.Context, serviceID string, envVarKey s
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarKeyValue
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4322,7 +4368,7 @@ func (c *Client) UpdateEnvVar(ctx context.Context, serviceID string, envVarKey s
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4387,7 +4433,7 @@ func (c *Client) DeleteEnvVar(ctx context.Context, serviceID string, envVarKey s
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -4423,6 +4469,7 @@ func (c *Client) ListSecretFilesForService(ctx context.Context, serviceID string
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -4446,7 +4493,7 @@ func (c *Client) ListSecretFilesForService(ctx context.Context, serviceID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFileWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4470,7 +4517,7 @@ func (c *Client) ListSecretFilesForService(ctx context.Context, serviceID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4496,6 +4543,7 @@ func (c *Client) UpdateSecretFilesForService(ctx context.Context, serviceID stri
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "secret-files")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -4523,7 +4571,7 @@ func (c *Client) UpdateSecretFilesForService(ctx context.Context, serviceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFileWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4548,7 +4596,7 @@ func (c *Client) UpdateSecretFilesForService(ctx context.Context, serviceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4572,6 +4620,7 @@ func (c *Client) RetrieveSecretFile(ctx context.Context, serviceID string, envVa
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "secret-files", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -4595,7 +4644,7 @@ func (c *Client) RetrieveSecretFile(ctx context.Context, serviceID string, envVa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFile
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4619,7 +4668,7 @@ func (c *Client) RetrieveSecretFile(ctx context.Context, serviceID string, envVa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4643,6 +4692,7 @@ func (c *Client) AddOrUpdateSecretFile(ctx context.Context, serviceID string, en
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "secret-files", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -4670,7 +4720,7 @@ func (c *Client) AddOrUpdateSecretFile(ctx context.Context, serviceID string, en
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFile
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4695,7 +4745,7 @@ func (c *Client) AddOrUpdateSecretFile(ctx context.Context, serviceID string, en
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4760,7 +4810,7 @@ func (c *Client) DeleteSecretFile(ctx context.Context, serviceID string, envVarK
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -4808,6 +4858,7 @@ func (c *Client) ListEvents(ctx context.Context, serviceID string, params *ListE
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -4831,7 +4882,7 @@ func (c *Client) ListEvents(ctx context.Context, serviceID string, params *ListE
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceEventWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4860,7 +4911,7 @@ func (c *Client) ListEvents(ctx context.Context, serviceID string, params *ListE
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4909,6 +4960,7 @@ func (c *Client) ListHeaders(ctx context.Context, serviceID string, params *List
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -4932,7 +4984,7 @@ func (c *Client) ListHeaders(ctx context.Context, serviceID string, params *List
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out HeaderWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4956,7 +5008,7 @@ func (c *Client) ListHeaders(ctx context.Context, serviceID string, params *List
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -4980,6 +5032,7 @@ func (c *Client) UpdateHeaders(ctx context.Context, serviceID string, body Heade
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "headers")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -5007,7 +5060,7 @@ func (c *Client) UpdateHeaders(ctx context.Context, serviceID string, body Heade
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Headers
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5031,7 +5084,7 @@ func (c *Client) UpdateHeaders(ctx context.Context, serviceID string, body Heade
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5053,6 +5106,7 @@ func (c *Client) AddHeaders(ctx context.Context, serviceID string, body HeaderIn
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "headers")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -5080,7 +5134,7 @@ func (c *Client) AddHeaders(ctx context.Context, serviceID string, body HeaderIn
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Header
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5104,7 +5158,7 @@ func (c *Client) AddHeaders(ctx context.Context, serviceID string, body HeaderIn
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5167,7 +5221,7 @@ func (c *Client) DeleteHeader(ctx context.Context, serviceID string, headerID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -5221,6 +5275,7 @@ func (c *Client) ListRoutes(ctx context.Context, serviceID string, params *ListR
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -5244,7 +5299,7 @@ func (c *Client) ListRoutes(ctx context.Context, serviceID string, params *ListR
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RouteWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5275,7 +5330,7 @@ func (c *Client) ListRoutes(ctx context.Context, serviceID string, params *ListR
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5301,6 +5356,7 @@ func (c *Client) PutRoutes(ctx context.Context, serviceID string, body RoutePuts
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "routes")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -5328,7 +5384,7 @@ func (c *Client) PutRoutes(ctx context.Context, serviceID string, body RoutePuts
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Routes
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5359,7 +5415,7 @@ func (c *Client) PutRoutes(ctx context.Context, serviceID string, body RoutePuts
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5381,6 +5437,7 @@ func (c *Client) AddRoute(ctx context.Context, serviceID string, body RoutePost)
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "routes")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -5408,7 +5465,7 @@ func (c *Client) AddRoute(ctx context.Context, serviceID string, body RoutePost)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Route
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5439,7 +5496,7 @@ func (c *Client) AddRoute(ctx context.Context, serviceID string, body RoutePost)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5502,7 +5559,7 @@ func (c *Client) DeleteRoute(ctx context.Context, serviceID string, routeID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -5528,6 +5585,7 @@ func (c *Client) PatchRoute(ctx context.Context, serviceID string, routeID strin
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "routes", escapePathSegment(routeID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -5555,7 +5613,7 @@ func (c *Client) PatchRoute(ctx context.Context, serviceID string, routeID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Route
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5586,7 +5644,7 @@ func (c *Client) PatchRoute(ctx context.Context, serviceID string, routeID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5643,6 +5701,7 @@ func (c *Client) ListCustomDomains(ctx context.Context, serviceID string, params
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -5666,7 +5725,7 @@ func (c *Client) ListCustomDomains(ctx context.Context, serviceID string, params
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CustomDomainWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5698,7 +5757,7 @@ func (c *Client) ListCustomDomains(ctx context.Context, serviceID string, params
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5720,6 +5779,7 @@ func (c *Client) CreateCustomDomain(ctx context.Context, serviceID string, body 
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "custom-domains")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -5747,7 +5807,7 @@ func (c *Client) CreateCustomDomain(ctx context.Context, serviceID string, body 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CustomDomains
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5781,7 +5841,7 @@ func (c *Client) CreateCustomDomain(ctx context.Context, serviceID string, body 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5803,6 +5863,7 @@ func (c *Client) RetrieveCustomDomain(ctx context.Context, serviceID string, cus
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "custom-domains", escapePathSegment(customDomainNameOrID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -5826,7 +5887,7 @@ func (c *Client) RetrieveCustomDomain(ctx context.Context, serviceID string, cus
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CustomDomain
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5858,7 +5919,7 @@ func (c *Client) RetrieveCustomDomain(ctx context.Context, serviceID string, cus
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -5922,7 +5983,7 @@ func (c *Client) DeleteCustomDomain(ctx context.Context, serviceID string, custo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -5986,7 +6047,7 @@ func (c *Client) RefreshCustomDomain(ctx context.Context, serviceID string, cust
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -6050,7 +6111,7 @@ func (c *Client) SuspendService(ctx context.Context, serviceID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -6114,7 +6175,7 @@ func (c *Client) ResumeService(ctx context.Context, serviceID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -6180,7 +6241,7 @@ func (c *Client) RestartService(ctx context.Context, serviceID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -6250,7 +6311,7 @@ func (c *Client) ScaleService(ctx context.Context, serviceID string, body ScaleS
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -6272,6 +6333,7 @@ func (c *Client) AutoscaleService(ctx context.Context, serviceID string, body To
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "autoscaling")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -6299,7 +6361,7 @@ func (c *Client) AutoscaleService(ctx context.Context, serviceID string, body To
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ToConfig
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6324,7 +6386,7 @@ func (c *Client) AutoscaleService(ctx context.Context, serviceID string, body To
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6387,7 +6449,7 @@ func (c *Client) DeleteAutoscalingConfig(ctx context.Context, serviceID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -6413,6 +6475,7 @@ func (c *Client) PreviewService(ctx context.Context, serviceID string, body Prev
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "preview")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -6440,7 +6503,7 @@ func (c *Client) PreviewService(ctx context.Context, serviceID string, body Prev
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceAndDeploy
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6470,7 +6533,7 @@ func (c *Client) PreviewService(ctx context.Context, serviceID string, body Prev
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6540,6 +6603,7 @@ func (c *Client) ListJob(ctx context.Context, serviceID string, params *ListJobP
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -6563,7 +6627,7 @@ func (c *Client) ListJob(ctx context.Context, serviceID string, params *ListJobP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out JobWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6593,7 +6657,7 @@ func (c *Client) ListJob(ctx context.Context, serviceID string, params *ListJobP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6615,6 +6679,7 @@ func (c *Client) PostJob(ctx context.Context, serviceID string, body PostJob) (*
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "jobs")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -6642,7 +6707,7 @@ func (c *Client) PostJob(ctx context.Context, serviceID string, body PostJob) (*
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Job
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6672,7 +6737,7 @@ func (c *Client) PostJob(ctx context.Context, serviceID string, body PostJob) (*
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6694,6 +6759,7 @@ func (c *Client) RetrieveJob(ctx context.Context, serviceID string, jobID string
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "jobs", escapePathSegment(jobID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -6717,7 +6783,7 @@ func (c *Client) RetrieveJob(ctx context.Context, serviceID string, jobID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Job
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6747,7 +6813,7 @@ func (c *Client) RetrieveJob(ctx context.Context, serviceID string, jobID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6769,6 +6835,7 @@ func (c *Client) CancelJob(ctx context.Context, serviceID string, jobID string) 
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "jobs", escapePathSegment(jobID), "cancel")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -6792,7 +6859,7 @@ func (c *Client) CancelJob(ctx context.Context, serviceID string, jobID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Job
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6822,7 +6889,7 @@ func (c *Client) CancelJob(ctx context.Context, serviceID string, jobID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6844,6 +6911,7 @@ func (c *Client) ListInstances(ctx context.Context, serviceID string) (ServiceIn
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "instances")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -6867,7 +6935,7 @@ func (c *Client) ListInstances(ctx context.Context, serviceID string) (ServiceIn
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ServiceInstances
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6890,7 +6958,7 @@ func (c *Client) ListInstances(ctx context.Context, serviceID string) (ServiceIn
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6914,6 +6982,7 @@ func (c *Client) RetrieveServiceOutboundIps(ctx context.Context, serviceID strin
 	u := c.baseURL.JoinPath("services", escapePathSegment(serviceID), "outbound-ips")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -6937,7 +7006,7 @@ func (c *Client) RetrieveServiceOutboundIps(ctx context.Context, serviceID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OutboundIps
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6967,7 +7036,7 @@ func (c *Client) RetrieveServiceOutboundIps(ctx context.Context, serviceID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -6989,6 +7058,7 @@ func (c *Client) RunCronJob(ctx context.Context, cronJobID string) (*CronJobRun,
 	u := c.baseURL.JoinPath("cron-jobs", escapePathSegment(cronJobID), "runs")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7012,7 +7082,7 @@ func (c *Client) RunCronJob(ctx context.Context, cronJobID string) (*CronJobRun,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CronJobRun
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7041,7 +7111,7 @@ func (c *Client) RunCronJob(ctx context.Context, cronJobID string) (*CronJobRun,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7102,7 +7172,7 @@ func (c *Client) CancelCronJobRun(ctx context.Context, cronJobID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -7124,6 +7194,7 @@ func (c *Client) RetrieveEvent(ctx context.Context, eventID string) (*Event, err
 	u := c.baseURL.JoinPath("events", escapePathSegment(eventID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7147,7 +7218,7 @@ func (c *Client) RetrieveEvent(ctx context.Context, eventID string) (*Event, err
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Event
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7179,7 +7250,7 @@ func (c *Client) RetrieveEvent(ctx context.Context, eventID string) (*Event, err
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7292,6 +7363,7 @@ func (c *Client) ListLogs(ctx context.Context, params ListLogsParams) (*Logs200,
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7315,7 +7387,7 @@ func (c *Client) ListLogs(ctx context.Context, params ListLogsParams) (*Logs200,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Logs200
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7355,7 +7427,7 @@ func (c *Client) ListLogs(ctx context.Context, params ListLogsParams) (*Logs200,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7466,6 +7538,7 @@ func (c *Client) ListLogsValues(ctx context.Context, params ListLogsValuesParams
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7489,7 +7562,7 @@ func (c *Client) ListLogsValues(ctx context.Context, params ListLogsValuesParams
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out []string
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7522,7 +7595,7 @@ func (c *Client) ListLogsValues(ctx context.Context, params ListLogsValuesParams
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7544,6 +7617,7 @@ func (c *Client) GetOwnerLogStream(ctx context.Context, ownerID string) (*OwnerL
 	u := c.baseURL.JoinPath("logs", "streams", "owner", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7567,7 +7641,7 @@ func (c *Client) GetOwnerLogStream(ctx context.Context, ownerID string) (*OwnerL
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerLogStream
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7599,7 +7673,7 @@ func (c *Client) GetOwnerLogStream(ctx context.Context, ownerID string) (*OwnerL
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7621,6 +7695,7 @@ func (c *Client) UpdateOwnerLogStream(ctx context.Context, ownerID string, body 
 	u := c.baseURL.JoinPath("logs", "streams", "owner", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -7648,7 +7723,7 @@ func (c *Client) UpdateOwnerLogStream(ctx context.Context, ownerID string, body 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerLogStream
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7680,7 +7755,7 @@ func (c *Client) UpdateOwnerLogStream(ctx context.Context, ownerID string, body 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7742,7 +7817,7 @@ func (c *Client) DeleteOwnerLogStream(ctx context.Context, ownerID string) error
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -7795,6 +7870,7 @@ func (c *Client) ListResourceLogStreams(ctx context.Context, params *ListResourc
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7818,7 +7894,7 @@ func (c *Client) ListResourceLogStreams(ctx context.Context, params *ListResourc
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ResourceLogStreams
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7850,7 +7926,7 @@ func (c *Client) ListResourceLogStreams(ctx context.Context, params *ListResourc
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7872,6 +7948,7 @@ func (c *Client) GetResourceLogStream(ctx context.Context, resourceID string) (*
 	u := c.baseURL.JoinPath("logs", "streams", "resource", escapePathSegment(resourceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -7895,7 +7972,7 @@ func (c *Client) GetResourceLogStream(ctx context.Context, resourceID string) (*
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ResourceLogStream
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7927,7 +8004,7 @@ func (c *Client) GetResourceLogStream(ctx context.Context, resourceID string) (*
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -7949,6 +8026,7 @@ func (c *Client) UpdateResourceLogStream(ctx context.Context, resourceID string,
 	u := c.baseURL.JoinPath("logs", "streams", "resource", escapePathSegment(resourceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -7976,7 +8054,7 @@ func (c *Client) UpdateResourceLogStream(ctx context.Context, resourceID string,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ResourceLogStream
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8008,7 +8086,7 @@ func (c *Client) UpdateResourceLogStream(ctx context.Context, resourceID string,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8070,7 +8148,7 @@ func (c *Client) DeleteResourceLogStream(ctx context.Context, resourceID string)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -8092,6 +8170,7 @@ func (c *Client) GetOwnerMetricsStream(ctx context.Context, ownerID string) (*Ow
 	u := c.baseURL.JoinPath("metrics-stream", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8115,7 +8194,7 @@ func (c *Client) GetOwnerMetricsStream(ctx context.Context, ownerID string) (*Ow
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerMetricsStream
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8141,7 +8220,7 @@ func (c *Client) GetOwnerMetricsStream(ctx context.Context, ownerID string) (*Ow
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8166,6 +8245,7 @@ func (c *Client) UpsertOwnerMetricsStream(ctx context.Context, ownerID string, b
 	u := c.baseURL.JoinPath("metrics-stream", escapePathSegment(ownerID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -8193,7 +8273,7 @@ func (c *Client) UpsertOwnerMetricsStream(ctx context.Context, ownerID string, b
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out OwnerMetricsStream
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8220,7 +8300,7 @@ func (c *Client) UpsertOwnerMetricsStream(ctx context.Context, ownerID string, b
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8279,7 +8359,7 @@ func (c *Client) DeleteOwnerMetricsStream(ctx context.Context, ownerID string) e
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -8350,6 +8430,7 @@ func (c *Client) GetCPU(ctx context.Context, params *GetCPUParams) (CPUs, error)
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8373,7 +8454,7 @@ func (c *Client) GetCPU(ctx context.Context, params *GetCPUParams) (CPUs, error)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8401,7 +8482,7 @@ func (c *Client) GetCPU(ctx context.Context, params *GetCPUParams) (CPUs, error)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8465,6 +8546,7 @@ func (c *Client) GetCPULimit(ctx context.Context, params *GetCPULimitParams) (CP
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8488,7 +8570,7 @@ func (c *Client) GetCPULimit(ctx context.Context, params *GetCPULimitParams) (CP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8516,7 +8598,7 @@ func (c *Client) GetCPULimit(ctx context.Context, params *GetCPULimitParams) (CP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8580,6 +8662,7 @@ func (c *Client) GetCPUTarget(ctx context.Context, params *GetCPUTargetParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8603,7 +8686,7 @@ func (c *Client) GetCPUTarget(ctx context.Context, params *GetCPUTargetParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8631,7 +8714,7 @@ func (c *Client) GetCPUTarget(ctx context.Context, params *GetCPUTargetParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8695,6 +8778,7 @@ func (c *Client) GetMemory(ctx context.Context, params *GetMemoryParams) (CPUs, 
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8718,7 +8802,7 @@ func (c *Client) GetMemory(ctx context.Context, params *GetMemoryParams) (CPUs, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8746,7 +8830,7 @@ func (c *Client) GetMemory(ctx context.Context, params *GetMemoryParams) (CPUs, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8810,6 +8894,7 @@ func (c *Client) GetMemoryLimit(ctx context.Context, params *GetMemoryLimitParam
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8833,7 +8918,7 @@ func (c *Client) GetMemoryLimit(ctx context.Context, params *GetMemoryLimitParam
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8861,7 +8946,7 @@ func (c *Client) GetMemoryLimit(ctx context.Context, params *GetMemoryLimitParam
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8925,6 +9010,7 @@ func (c *Client) GetMemoryTarget(ctx context.Context, params *GetMemoryTargetPar
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -8948,7 +9034,7 @@ func (c *Client) GetMemoryTarget(ctx context.Context, params *GetMemoryTargetPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -8976,7 +9062,7 @@ func (c *Client) GetMemoryTarget(ctx context.Context, params *GetMemoryTargetPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9048,6 +9134,7 @@ func (c *Client) GetHTTPRequests(ctx context.Context, params *GetHTTPRequestsPar
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9071,7 +9158,7 @@ func (c *Client) GetHTTPRequests(ctx context.Context, params *GetHTTPRequestsPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9099,7 +9186,7 @@ func (c *Client) GetHTTPRequests(ctx context.Context, params *GetHTTPRequestsPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9171,6 +9258,7 @@ func (c *Client) GetHTTPLatency(ctx context.Context, params *GetHTTPLatencyParam
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9194,7 +9282,7 @@ func (c *Client) GetHTTPLatency(ctx context.Context, params *GetHTTPLatencyParam
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9222,7 +9310,7 @@ func (c *Client) GetHTTPLatency(ctx context.Context, params *GetHTTPLatencyParam
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9278,6 +9366,7 @@ func (c *Client) GetBandwidth(ctx context.Context, params *GetBandwidthParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9301,7 +9390,7 @@ func (c *Client) GetBandwidth(ctx context.Context, params *GetBandwidthParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9329,7 +9418,7 @@ func (c *Client) GetBandwidth(ctx context.Context, params *GetBandwidthParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9388,6 +9477,7 @@ func (c *Client) GetBandwidthSources(ctx context.Context, params *GetBandwidthSo
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9412,7 +9502,7 @@ func (c *Client) GetBandwidthSources(ctx context.Context, params *GetBandwidthSo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9443,7 +9533,7 @@ func (c *Client) GetBandwidthSources(ctx context.Context, params *GetBandwidthSo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9503,6 +9593,7 @@ func (c *Client) GetDiskUsage(ctx context.Context, params *GetDiskUsageParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9526,7 +9617,7 @@ func (c *Client) GetDiskUsage(ctx context.Context, params *GetDiskUsageParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9554,7 +9645,7 @@ func (c *Client) GetDiskUsage(ctx context.Context, params *GetDiskUsageParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9614,6 +9705,7 @@ func (c *Client) GetDiskCapacity(ctx context.Context, params *GetDiskCapacityPar
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9637,7 +9729,7 @@ func (c *Client) GetDiskCapacity(ctx context.Context, params *GetDiskCapacityPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9665,7 +9757,7 @@ func (c *Client) GetDiskCapacity(ctx context.Context, params *GetDiskCapacityPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9725,6 +9817,7 @@ func (c *Client) GetInstanceCount(ctx context.Context, params *GetInstanceCountP
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9748,7 +9841,7 @@ func (c *Client) GetInstanceCount(ctx context.Context, params *GetInstanceCountP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9776,7 +9869,7 @@ func (c *Client) GetInstanceCount(ctx context.Context, params *GetInstanceCountP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9832,6 +9925,7 @@ func (c *Client) GetActiveConnections(ctx context.Context, params *GetActiveConn
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9855,7 +9949,7 @@ func (c *Client) GetActiveConnections(ctx context.Context, params *GetActiveConn
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9883,7 +9977,7 @@ func (c *Client) GetActiveConnections(ctx context.Context, params *GetActiveConn
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9939,6 +10033,7 @@ func (c *Client) GetPostgresLoad(ctx context.Context, params *GetPostgresLoadPar
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -9962,7 +10057,7 @@ func (c *Client) GetPostgresLoad(ctx context.Context, params *GetPostgresLoadPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -9981,7 +10076,7 @@ func (c *Client) GetPostgresLoad(ctx context.Context, params *GetPostgresLoadPar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10040,6 +10135,7 @@ func (c *Client) GetReplicationLag(ctx context.Context, params *GetReplicationLa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10063,7 +10159,7 @@ func (c *Client) GetReplicationLag(ctx context.Context, params *GetReplicationLa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10091,7 +10187,7 @@ func (c *Client) GetReplicationLag(ctx context.Context, params *GetReplicationLa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10148,6 +10244,7 @@ func (c *Client) GetPostgresReplicationSlotLag(ctx context.Context, params *GetP
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10171,7 +10268,7 @@ func (c *Client) GetPostgresReplicationSlotLag(ctx context.Context, params *GetP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10190,7 +10287,7 @@ func (c *Client) GetPostgresReplicationSlotLag(ctx context.Context, params *GetP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10246,6 +10343,7 @@ func (c *Client) GetPostgresReplicationSlotRetainedWal(ctx context.Context, para
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10269,7 +10367,7 @@ func (c *Client) GetPostgresReplicationSlotRetainedWal(ctx context.Context, para
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10288,7 +10386,7 @@ func (c *Client) GetPostgresReplicationSlotRetainedWal(ctx context.Context, para
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10340,6 +10438,7 @@ func (c *Client) GetPostgresReplicationSlotActive(ctx context.Context, params *G
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10363,7 +10462,7 @@ func (c *Client) GetPostgresReplicationSlotActive(ctx context.Context, params *G
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10382,7 +10481,7 @@ func (c *Client) GetPostgresReplicationSlotActive(ctx context.Context, params *G
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10433,6 +10532,7 @@ func (c *Client) GetPostgresDatabaseSize(ctx context.Context, params *GetPostgre
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10456,7 +10556,7 @@ func (c *Client) GetPostgresDatabaseSize(ctx context.Context, params *GetPostgre
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10475,7 +10575,7 @@ func (c *Client) GetPostgresDatabaseSize(ctx context.Context, params *GetPostgre
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10527,6 +10627,7 @@ func (c *Client) GetPostgresTransactionIDExhaustion(ctx context.Context, params 
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10550,7 +10651,7 @@ func (c *Client) GetPostgresTransactionIDExhaustion(ctx context.Context, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10569,7 +10670,7 @@ func (c *Client) GetPostgresTransactionIDExhaustion(ctx context.Context, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10620,6 +10721,7 @@ func (c *Client) GetPostgresTransactionIDExhaustionLimit(ctx context.Context, pa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10643,7 +10745,7 @@ func (c *Client) GetPostgresTransactionIDExhaustionLimit(ctx context.Context, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10662,7 +10764,7 @@ func (c *Client) GetPostgresTransactionIDExhaustionLimit(ctx context.Context, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10722,6 +10824,7 @@ func (c *Client) ListApplicationFilterValues(ctx context.Context, params *ListAp
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10745,7 +10848,7 @@ func (c *Client) ListApplicationFilterValues(ctx context.Context, params *ListAp
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ApplicationFilterValues
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10780,7 +10883,7 @@ func (c *Client) ListApplicationFilterValues(ctx context.Context, params *ListAp
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10848,6 +10951,7 @@ func (c *Client) ListHTTPFilterValues(ctx context.Context, params *ListHTTPFilte
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10871,7 +10975,7 @@ func (c *Client) ListHTTPFilterValues(ctx context.Context, params *ListHTTPFilte
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out HTTPFilterValues
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10906,7 +11010,7 @@ func (c *Client) ListHTTPFilterValues(ctx context.Context, params *ListHTTPFilte
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -10966,6 +11070,7 @@ func (c *Client) ListPathFilterValues(ctx context.Context, params *ListPathFilte
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -10989,7 +11094,7 @@ func (c *Client) ListPathFilterValues(ctx context.Context, params *ListPathFilte
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out []string
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11018,7 +11123,7 @@ func (c *Client) ListPathFilterValues(ctx context.Context, params *ListPathFilte
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11062,6 +11167,7 @@ func (c *Client) GetTaskRunsQueued(ctx context.Context, params *GetTaskRunsQueue
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -11085,7 +11191,7 @@ func (c *Client) GetTaskRunsQueued(ctx context.Context, params *GetTaskRunsQueue
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11111,7 +11217,7 @@ func (c *Client) GetTaskRunsQueued(ctx context.Context, params *GetTaskRunsQueue
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11163,6 +11269,7 @@ func (c *Client) GetTaskRunsCompleted(ctx context.Context, params *GetTaskRunsCo
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -11186,7 +11293,7 @@ func (c *Client) GetTaskRunsCompleted(ctx context.Context, params *GetTaskRunsCo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out CPUs
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11212,7 +11319,7 @@ func (c *Client) GetTaskRunsCompleted(ctx context.Context, params *GetTaskRunsCo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11286,6 +11393,7 @@ func (c *Client) ListKeyValue(ctx context.Context, params *ListKeyValueParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -11309,7 +11417,7 @@ func (c *Client) ListKeyValue(ctx context.Context, params *ListKeyValueParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out KeyValueWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11340,7 +11448,7 @@ func (c *Client) ListKeyValue(ctx context.Context, params *ListKeyValueParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11362,6 +11470,7 @@ func (c *Client) CreateKeyValue(ctx context.Context, body KeyValuePostInput) (*K
 	u := c.baseURL.JoinPath("key-value")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -11389,7 +11498,7 @@ func (c *Client) CreateKeyValue(ctx context.Context, body KeyValuePostInput) (*K
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out KeyValueDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11419,7 +11528,7 @@ func (c *Client) CreateKeyValue(ctx context.Context, body KeyValuePostInput) (*K
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11441,6 +11550,7 @@ func (c *Client) RetrieveKeyValue(ctx context.Context, redisID string) (*KeyValu
 	u := c.baseURL.JoinPath("key-value", escapePathSegment(redisID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -11464,7 +11574,7 @@ func (c *Client) RetrieveKeyValue(ctx context.Context, redisID string) (*KeyValu
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out KeyValueDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11494,7 +11604,7 @@ func (c *Client) RetrieveKeyValue(ctx context.Context, redisID string) (*KeyValu
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11556,7 +11666,7 @@ func (c *Client) DeleteKeyValue(ctx context.Context, redisID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -11578,6 +11688,7 @@ func (c *Client) UpdateKeyValue(ctx context.Context, redisID string, body KeyVal
 	u := c.baseURL.JoinPath("key-value", escapePathSegment(redisID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -11605,7 +11716,7 @@ func (c *Client) UpdateKeyValue(ctx context.Context, redisID string, body KeyVal
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out KeyValueDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11636,7 +11747,7 @@ func (c *Client) UpdateKeyValue(ctx context.Context, redisID string, body KeyVal
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11658,6 +11769,7 @@ func (c *Client) RetrieveKeyValueConnectionInfo(ctx context.Context, redisID str
 	u := c.baseURL.JoinPath("key-value", escapePathSegment(redisID), "connection-info")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -11681,7 +11793,7 @@ func (c *Client) RetrieveKeyValueConnectionInfo(ctx context.Context, redisID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out KeyValueConnectionInfo
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11704,7 +11816,7 @@ func (c *Client) RetrieveKeyValueConnectionInfo(ctx context.Context, redisID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11768,7 +11880,7 @@ func (c *Client) SuspendKeyValue(ctx context.Context, redisID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -11832,7 +11944,7 @@ func (c *Client) ResumeKeyValue(ctx context.Context, redisID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -11909,6 +12021,7 @@ func (c *Client) ListRedis(ctx context.Context, params *ListRedisParams) (RedisW
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -11932,7 +12045,7 @@ func (c *Client) ListRedis(ctx context.Context, params *ListRedisParams) (RedisW
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RedisWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11963,7 +12076,7 @@ func (c *Client) ListRedis(ctx context.Context, params *ListRedisParams) (RedisW
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -11987,6 +12100,7 @@ func (c *Client) CreateRedis(ctx context.Context, body RedisPostInput) (*RedisDe
 	u := c.baseURL.JoinPath("redis")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -12014,7 +12128,7 @@ func (c *Client) CreateRedis(ctx context.Context, body RedisPostInput) (*RedisDe
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RedisDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12044,7 +12158,7 @@ func (c *Client) CreateRedis(ctx context.Context, body RedisPostInput) (*RedisDe
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12068,6 +12182,7 @@ func (c *Client) RetrieveRedis(ctx context.Context, redisID string) (*RedisDetai
 	u := c.baseURL.JoinPath("redis", escapePathSegment(redisID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -12091,7 +12206,7 @@ func (c *Client) RetrieveRedis(ctx context.Context, redisID string) (*RedisDetai
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RedisDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12121,7 +12236,7 @@ func (c *Client) RetrieveRedis(ctx context.Context, redisID string) (*RedisDetai
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12185,7 +12300,7 @@ func (c *Client) DeleteRedis(ctx context.Context, redisID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -12209,6 +12324,7 @@ func (c *Client) UpdateRedis(ctx context.Context, redisID string, body RedisPatc
 	u := c.baseURL.JoinPath("redis", escapePathSegment(redisID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -12236,7 +12352,7 @@ func (c *Client) UpdateRedis(ctx context.Context, redisID string, body RedisPatc
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RedisDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12267,7 +12383,7 @@ func (c *Client) UpdateRedis(ctx context.Context, redisID string, body RedisPatc
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12292,6 +12408,7 @@ func (c *Client) RetrieveRedisConnectionInfo(ctx context.Context, redisID string
 	u := c.baseURL.JoinPath("redis", escapePathSegment(redisID), "connection-info")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -12315,7 +12432,7 @@ func (c *Client) RetrieveRedisConnectionInfo(ctx context.Context, redisID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out RedisConnectionInfo
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12338,7 +12455,7 @@ func (c *Client) RetrieveRedisConnectionInfo(ctx context.Context, redisID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12404,7 +12521,7 @@ func (c *Client) SuspendRedis(ctx context.Context, redisID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -12470,7 +12587,7 @@ func (c *Client) ResumeRedis(ctx context.Context, redisID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -12557,6 +12674,7 @@ func (c *Client) ListPostgres(ctx context.Context, params *ListPostgresParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -12580,7 +12698,7 @@ func (c *Client) ListPostgres(ctx context.Context, params *ListPostgresParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12611,7 +12729,7 @@ func (c *Client) ListPostgres(ctx context.Context, params *ListPostgresParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12633,6 +12751,7 @@ func (c *Client) CreatePostgres(ctx context.Context, body PostgresPostInput) (*P
 	u := c.baseURL.JoinPath("postgres")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -12660,7 +12779,7 @@ func (c *Client) CreatePostgres(ctx context.Context, body PostgresPostInput) (*P
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12690,7 +12809,7 @@ func (c *Client) CreatePostgres(ctx context.Context, body PostgresPostInput) (*P
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12712,6 +12831,7 @@ func (c *Client) RetrievePostgres(ctx context.Context, postgresID string) (*Post
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -12735,7 +12855,7 @@ func (c *Client) RetrievePostgres(ctx context.Context, postgresID string) (*Post
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12765,7 +12885,7 @@ func (c *Client) RetrievePostgres(ctx context.Context, postgresID string) (*Post
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12828,7 +12948,7 @@ func (c *Client) DeletePostgres(ctx context.Context, postgresID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -12850,6 +12970,7 @@ func (c *Client) UpdatePostgres(ctx context.Context, postgresID string, body Pos
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -12877,7 +12998,7 @@ func (c *Client) UpdatePostgres(ctx context.Context, postgresID string, body Pos
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12908,7 +13029,7 @@ func (c *Client) UpdatePostgres(ctx context.Context, postgresID string, body Pos
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12930,6 +13051,7 @@ func (c *Client) RetrievePostgresConnectionInfo(ctx context.Context, postgresID 
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "connection-info")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -12953,7 +13075,7 @@ func (c *Client) RetrievePostgresConnectionInfo(ctx context.Context, postgresID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresConnectionInfo
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12976,7 +13098,7 @@ func (c *Client) RetrievePostgresConnectionInfo(ctx context.Context, postgresID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -12998,6 +13120,7 @@ func (c *Client) RetrievePostgresRecoveryInfo(ctx context.Context, postgresID st
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "recovery")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13021,7 +13144,7 @@ func (c *Client) RetrievePostgresRecoveryInfo(ctx context.Context, postgresID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresRecoveryInfo
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13051,7 +13174,7 @@ func (c *Client) RetrievePostgresRecoveryInfo(ctx context.Context, postgresID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13073,6 +13196,7 @@ func (c *Client) RecoverPostgres(ctx context.Context, postgresID string, body Re
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "recovery")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -13100,7 +13224,7 @@ func (c *Client) RecoverPostgres(ctx context.Context, postgresID string, body Re
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresDetail
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13132,7 +13256,7 @@ func (c *Client) RecoverPostgres(ctx context.Context, postgresID string, body Re
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13196,7 +13320,7 @@ func (c *Client) SuspendPostgres(ctx context.Context, postgresID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13260,7 +13384,7 @@ func (c *Client) ResumePostgres(ctx context.Context, postgresID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13324,7 +13448,7 @@ func (c *Client) RestartPostgres(ctx context.Context, postgresID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13388,7 +13512,7 @@ func (c *Client) FailoverPostgres(ctx context.Context, postgresID string) error 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13410,6 +13534,7 @@ func (c *Client) ListPostgresExport(ctx context.Context, postgresID string) (Pos
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "export")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13433,7 +13558,7 @@ func (c *Client) ListPostgresExport(ctx context.Context, postgresID string) (Pos
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresExports
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13456,7 +13581,7 @@ func (c *Client) ListPostgresExport(ctx context.Context, postgresID string) (Pos
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13520,7 +13645,7 @@ func (c *Client) CreatePostgresExport(ctx context.Context, postgresID string) er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13542,6 +13667,7 @@ func (c *Client) ListPostgresUsers(ctx context.Context, postgresID string) (Post
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "credentials")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13565,7 +13691,7 @@ func (c *Client) ListPostgresUsers(ctx context.Context, postgresID string) (Post
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresUsers
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13588,7 +13714,7 @@ func (c *Client) ListPostgresUsers(ctx context.Context, postgresID string) (Post
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13656,7 +13782,7 @@ func (c *Client) CreatePostgresUser(ctx context.Context, postgresID string, body
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13718,7 +13844,7 @@ func (c *Client) DeletePostgresUser(ctx context.Context, postgresID string, user
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -13740,6 +13866,7 @@ func (c *Client) ListPostgresProcesses(ctx context.Context, postgresID string) (
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "query", "processes")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13763,7 +13890,7 @@ func (c *Client) ListPostgresProcesses(ctx context.Context, postgresID string) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresProcesses
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13786,7 +13913,7 @@ func (c *Client) ListPostgresProcesses(ctx context.Context, postgresID string) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13808,6 +13935,7 @@ func (c *Client) ListPostgresTopQueries(ctx context.Context, postgresID string) 
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "query", "top-queries")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13831,7 +13959,7 @@ func (c *Client) ListPostgresTopQueries(ctx context.Context, postgresID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresTopQueries
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13854,7 +13982,7 @@ func (c *Client) ListPostgresTopQueries(ctx context.Context, postgresID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13876,6 +14004,7 @@ func (c *Client) ListPostgresSizes(ctx context.Context, postgresID string) (*Pos
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "query", "sizes")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13899,7 +14028,7 @@ func (c *Client) ListPostgresSizes(ctx context.Context, postgresID string) (*Pos
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresSizes
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13922,7 +14051,7 @@ func (c *Client) ListPostgresSizes(ctx context.Context, postgresID string) (*Pos
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13944,6 +14073,7 @@ func (c *Client) ListPostgresTableScans(ctx context.Context, postgresID string) 
 	u := c.baseURL.JoinPath("postgres", escapePathSegment(postgresID), "query", "table-scans")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -13967,7 +14097,7 @@ func (c *Client) ListPostgresTableScans(ctx context.Context, postgresID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out PostgresTableScans
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -13990,7 +14120,7 @@ func (c *Client) ListPostgresTableScans(ctx context.Context, postgresID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14051,6 +14181,7 @@ func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -14074,7 +14205,7 @@ func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ProjectWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14104,7 +14235,7 @@ func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14126,6 +14257,7 @@ func (c *Client) CreateProject(ctx context.Context, body ProjectPostInput) (*Pro
 	u := c.baseURL.JoinPath("projects")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -14153,7 +14285,7 @@ func (c *Client) CreateProject(ctx context.Context, body ProjectPostInput) (*Pro
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Project
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14183,7 +14315,7 @@ func (c *Client) CreateProject(ctx context.Context, body ProjectPostInput) (*Pro
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14205,6 +14337,7 @@ func (c *Client) RetrieveProject(ctx context.Context, projectID string) (*Projec
 	u := c.baseURL.JoinPath("projects", escapePathSegment(projectID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -14228,7 +14361,7 @@ func (c *Client) RetrieveProject(ctx context.Context, projectID string) (*Projec
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Project
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14258,7 +14391,7 @@ func (c *Client) RetrieveProject(ctx context.Context, projectID string) (*Projec
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14326,7 +14459,7 @@ func (c *Client) DeleteProject(ctx context.Context, projectID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -14350,6 +14483,7 @@ func (c *Client) UpdateProject(ctx context.Context, projectID string, body Proje
 	u := c.baseURL.JoinPath("projects", escapePathSegment(projectID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -14377,7 +14511,7 @@ func (c *Client) UpdateProject(ctx context.Context, projectID string, body Proje
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Project
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14407,7 +14541,7 @@ func (c *Client) UpdateProject(ctx context.Context, projectID string, body Proje
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14475,6 +14609,7 @@ func (c *Client) ListEnvironments(ctx context.Context, params ListEnvironmentsPa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -14498,7 +14633,7 @@ func (c *Client) ListEnvironments(ctx context.Context, params ListEnvironmentsPa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvironmentWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14528,7 +14663,7 @@ func (c *Client) ListEnvironments(ctx context.Context, params ListEnvironmentsPa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14550,6 +14685,7 @@ func (c *Client) CreateEnvironment(ctx context.Context, body EnvironmentPostInpu
 	u := c.baseURL.JoinPath("environments")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -14577,7 +14713,7 @@ func (c *Client) CreateEnvironment(ctx context.Context, body EnvironmentPostInpu
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Environment
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14607,7 +14743,7 @@ func (c *Client) CreateEnvironment(ctx context.Context, body EnvironmentPostInpu
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14629,6 +14765,7 @@ func (c *Client) RetrieveEnvironment(ctx context.Context, environmentID string) 
 	u := c.baseURL.JoinPath("environments", escapePathSegment(environmentID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -14652,7 +14789,7 @@ func (c *Client) RetrieveEnvironment(ctx context.Context, environmentID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Environment
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14682,7 +14819,7 @@ func (c *Client) RetrieveEnvironment(ctx context.Context, environmentID string) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14753,7 +14890,7 @@ func (c *Client) DeleteEnvironment(ctx context.Context, environmentID string) er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -14778,6 +14915,7 @@ func (c *Client) UpdateEnvironment(ctx context.Context, environmentID string, bo
 	u := c.baseURL.JoinPath("environments", escapePathSegment(environmentID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -14805,7 +14943,7 @@ func (c *Client) UpdateEnvironment(ctx context.Context, environmentID string, bo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Environment
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14835,7 +14973,7 @@ func (c *Client) UpdateEnvironment(ctx context.Context, environmentID string, bo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14857,6 +14995,7 @@ func (c *Client) AddResourcesToEnvironment(ctx context.Context, environmentID st
 	u := c.baseURL.JoinPath("environments", escapePathSegment(environmentID), "resources")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -14884,7 +15023,7 @@ func (c *Client) AddResourcesToEnvironment(ctx context.Context, environmentID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Environment
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14917,7 +15056,7 @@ func (c *Client) AddResourcesToEnvironment(ctx context.Context, environmentID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -14988,7 +15127,7 @@ func (c *Client) RemoveResourcesFromEnvironment(ctx context.Context, environment
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -15053,6 +15192,7 @@ func (c *Client) ListEnvGroups(ctx context.Context, params *ListEnvGroupsParams)
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -15076,7 +15216,7 @@ func (c *Client) ListEnvGroups(ctx context.Context, params *ListEnvGroupsParams)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroupWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15106,7 +15246,7 @@ func (c *Client) ListEnvGroups(ctx context.Context, params *ListEnvGroupsParams)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15128,6 +15268,7 @@ func (c *Client) CreateEnvGroup(ctx context.Context, body EnvGroupPostInput) (*E
 	u := c.baseURL.JoinPath("env-groups")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -15155,7 +15296,7 @@ func (c *Client) CreateEnvGroup(ctx context.Context, body EnvGroupPostInput) (*E
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15185,7 +15326,7 @@ func (c *Client) CreateEnvGroup(ctx context.Context, body EnvGroupPostInput) (*E
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15207,6 +15348,7 @@ func (c *Client) RetrieveEnvGroup(ctx context.Context, envGroupID string) (*EnvG
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -15230,7 +15372,7 @@ func (c *Client) RetrieveEnvGroup(ctx context.Context, envGroupID string) (*EnvG
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15260,7 +15402,7 @@ func (c *Client) RetrieveEnvGroup(ctx context.Context, envGroupID string) (*EnvG
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15322,7 +15464,7 @@ func (c *Client) DeleteEnvGroup(ctx context.Context, envGroupID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -15344,6 +15486,7 @@ func (c *Client) UpdateEnvGroup(ctx context.Context, envGroupID string, body Rea
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -15371,7 +15514,7 @@ func (c *Client) UpdateEnvGroup(ctx context.Context, envGroupID string, body Rea
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15401,7 +15544,7 @@ func (c *Client) UpdateEnvGroup(ctx context.Context, envGroupID string, body Rea
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15425,6 +15568,7 @@ func (c *Client) LinkServiceToEnvGroup(ctx context.Context, envGroupID string, s
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID), "services", escapePathSegment(serviceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -15448,7 +15592,7 @@ func (c *Client) LinkServiceToEnvGroup(ctx context.Context, envGroupID string, s
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15478,7 +15622,7 @@ func (c *Client) LinkServiceToEnvGroup(ctx context.Context, envGroupID string, s
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15502,6 +15646,7 @@ func (c *Client) UnlinkServiceFromEnvGroup(ctx context.Context, envGroupID strin
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID), "services", escapePathSegment(serviceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -15525,7 +15670,7 @@ func (c *Client) UnlinkServiceFromEnvGroup(ctx context.Context, envGroupID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15555,7 +15700,7 @@ func (c *Client) UnlinkServiceFromEnvGroup(ctx context.Context, envGroupID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15577,6 +15722,7 @@ func (c *Client) RetrieveEnvGroupEnvVar(ctx context.Context, envVarKey string, e
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID), "env-vars", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -15600,7 +15746,7 @@ func (c *Client) RetrieveEnvGroupEnvVar(ctx context.Context, envVarKey string, e
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarKeyValue
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15623,7 +15769,7 @@ func (c *Client) RetrieveEnvGroupEnvVar(ctx context.Context, envVarKey string, e
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15645,6 +15791,7 @@ func (c *Client) UpdateEnvGroupEnvVar(ctx context.Context, envVarKey string, env
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID), "env-vars", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -15672,7 +15819,7 @@ func (c *Client) UpdateEnvGroupEnvVar(ctx context.Context, envVarKey string, env
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15702,7 +15849,7 @@ func (c *Client) UpdateEnvGroupEnvVar(ctx context.Context, envVarKey string, env
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15764,7 +15911,7 @@ func (c *Client) DeleteEnvGroupEnvVar(ctx context.Context, envVarKey string, env
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -15786,6 +15933,7 @@ func (c *Client) RetrieveEnvGroupSecretFile(ctx context.Context, envGroupID stri
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID), "secret-files", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -15809,7 +15957,7 @@ func (c *Client) RetrieveEnvGroupSecretFile(ctx context.Context, envGroupID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFile
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15832,7 +15980,7 @@ func (c *Client) RetrieveEnvGroupSecretFile(ctx context.Context, envGroupID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15854,6 +16002,7 @@ func (c *Client) UpdateEnvGroupSecretFile(ctx context.Context, envGroupID string
 	u := c.baseURL.JoinPath("env-groups", escapePathSegment(envGroupID), "secret-files", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -15881,7 +16030,7 @@ func (c *Client) UpdateEnvGroupSecretFile(ctx context.Context, envGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15911,7 +16060,7 @@ func (c *Client) UpdateEnvGroupSecretFile(ctx context.Context, envGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -15973,7 +16122,7 @@ func (c *Client) DeleteEnvGroupSecretFile(ctx context.Context, envGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -16014,6 +16163,7 @@ func (c *Client) ListMaintenance(ctx context.Context, params *ListMaintenancePar
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -16037,7 +16187,7 @@ func (c *Client) ListMaintenance(ctx context.Context, params *ListMaintenancePar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Maintenances
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16066,7 +16216,7 @@ func (c *Client) ListMaintenance(ctx context.Context, params *ListMaintenancePar
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16088,6 +16238,7 @@ func (c *Client) RetrieveMaintenance(ctx context.Context, maintenanceRunID strin
 	u := c.baseURL.JoinPath("maintenance", escapePathSegment(maintenanceRunID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -16111,7 +16262,7 @@ func (c *Client) RetrieveMaintenance(ctx context.Context, maintenanceRunID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Maintenance
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16140,7 +16291,7 @@ func (c *Client) RetrieveMaintenance(ctx context.Context, maintenanceRunID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16207,7 +16358,7 @@ func (c *Client) UpdateMaintenance(ctx context.Context, maintenanceRunID string,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -16272,7 +16423,7 @@ func (c *Client) TriggerMaintenance(ctx context.Context, maintenanceRunID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -16342,6 +16493,7 @@ func (c *Client) ListBuildSources(ctx context.Context, params *ListBuildSourcesP
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -16365,7 +16517,7 @@ func (c *Client) ListBuildSources(ctx context.Context, params *ListBuildSourcesP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out BuildSources
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16393,7 +16545,7 @@ func (c *Client) ListBuildSources(ctx context.Context, params *ListBuildSourcesP
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16426,6 +16578,7 @@ func (c *Client) CreateBuildSource(ctx context.Context, body CreateBuildSource) 
 	u := c.baseURL.JoinPath("build-sources")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -16453,7 +16606,7 @@ func (c *Client) CreateBuildSource(ctx context.Context, body CreateBuildSource) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out GetBuildSourceOk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16482,7 +16635,7 @@ func (c *Client) CreateBuildSource(ctx context.Context, body CreateBuildSource) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16504,6 +16657,7 @@ func (c *Client) GetBuildSource(ctx context.Context, buildSourceID string) (*Get
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -16527,7 +16681,7 @@ func (c *Client) GetBuildSource(ctx context.Context, buildSourceID string) (*Get
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out GetBuildSourceOk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16556,7 +16710,7 @@ func (c *Client) GetBuildSource(ctx context.Context, buildSourceID string) (*Get
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16618,7 +16772,7 @@ func (c *Client) DeleteBuildSource(ctx context.Context, buildSourceID string) er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -16651,6 +16805,7 @@ func (c *Client) UpdateBuildSource(ctx context.Context, buildSourceID string, bo
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -16678,7 +16833,7 @@ func (c *Client) UpdateBuildSource(ctx context.Context, buildSourceID string, bo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out GetBuildSourceOk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16707,7 +16862,7 @@ func (c *Client) UpdateBuildSource(ctx context.Context, buildSourceID string, bo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16744,6 +16899,7 @@ func (c *Client) ListBuildsInBuildSource(ctx context.Context, buildSourceID stri
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -16767,7 +16923,7 @@ func (c *Client) ListBuildsInBuildSource(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out BuildsInBuildSources
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16798,7 +16954,7 @@ func (c *Client) ListBuildsInBuildSource(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16832,6 +16988,7 @@ func (c *Client) TriggerBuildSourceBuild(ctx context.Context, buildSourceID stri
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "builds")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -16862,7 +17019,7 @@ func (c *Client) TriggerBuildSourceBuild(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TriggerBuildSourceBuildCreated
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16892,7 +17049,7 @@ func (c *Client) TriggerBuildSourceBuild(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16926,6 +17083,7 @@ func (c *Client) LinkServicesToBuildSource(ctx context.Context, buildSourceID st
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "services")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -16953,7 +17111,7 @@ func (c *Client) LinkServicesToBuildSource(ctx context.Context, buildSourceID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out LinkServicesToBuildSourceOk
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -16983,7 +17141,7 @@ func (c *Client) LinkServicesToBuildSource(ctx context.Context, buildSourceID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17005,6 +17163,7 @@ func (c *Client) RetrieveBuildSourceBuild(ctx context.Context, buildSourceID str
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "builds", escapePathSegment(buildID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -17028,7 +17187,7 @@ func (c *Client) RetrieveBuildSourceBuild(ctx context.Context, buildSourceID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out BuildSourceBuild
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17059,7 +17218,7 @@ func (c *Client) RetrieveBuildSourceBuild(ctx context.Context, buildSourceID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17095,6 +17254,7 @@ func (c *Client) GetEnvVarsForBuildSource(ctx context.Context, buildSourceID str
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -17118,7 +17278,7 @@ func (c *Client) GetEnvVarsForBuildSource(ctx context.Context, buildSourceID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17142,7 +17302,7 @@ func (c *Client) GetEnvVarsForBuildSource(ctx context.Context, buildSourceID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17164,6 +17324,7 @@ func (c *Client) UpdateEnvVarsForBuildSource(ctx context.Context, buildSourceID 
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "env-vars")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -17191,7 +17352,7 @@ func (c *Client) UpdateEnvVarsForBuildSource(ctx context.Context, buildSourceID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17216,7 +17377,7 @@ func (c *Client) UpdateEnvVarsForBuildSource(ctx context.Context, buildSourceID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17240,6 +17401,7 @@ func (c *Client) RetrieveBuildSourceEnvVar(ctx context.Context, buildSourceID st
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "env-vars", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -17263,7 +17425,7 @@ func (c *Client) RetrieveBuildSourceEnvVar(ctx context.Context, buildSourceID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarKeyValue
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17287,7 +17449,7 @@ func (c *Client) RetrieveBuildSourceEnvVar(ctx context.Context, buildSourceID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17311,6 +17473,7 @@ func (c *Client) UpdateBuildSourceEnvVar(ctx context.Context, buildSourceID stri
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "env-vars", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -17338,7 +17501,7 @@ func (c *Client) UpdateBuildSourceEnvVar(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvVarKeyValue
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17363,7 +17526,7 @@ func (c *Client) UpdateBuildSourceEnvVar(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17428,7 +17591,7 @@ func (c *Client) DeleteBuildSourceEnvVar(ctx context.Context, buildSourceID stri
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -17464,6 +17627,7 @@ func (c *Client) ListSecretFilesForBuildSource(ctx context.Context, buildSourceI
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -17487,7 +17651,7 @@ func (c *Client) ListSecretFilesForBuildSource(ctx context.Context, buildSourceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFileWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17511,7 +17675,7 @@ func (c *Client) ListSecretFilesForBuildSource(ctx context.Context, buildSourceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17537,6 +17701,7 @@ func (c *Client) UpdateSecretFilesForBuildSource(ctx context.Context, buildSourc
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "secret-files")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -17564,7 +17729,7 @@ func (c *Client) UpdateSecretFilesForBuildSource(ctx context.Context, buildSourc
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFileWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17589,7 +17754,7 @@ func (c *Client) UpdateSecretFilesForBuildSource(ctx context.Context, buildSourc
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17613,6 +17778,7 @@ func (c *Client) RetrieveBuildSourceSecretFile(ctx context.Context, buildSourceI
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "secret-files", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -17636,7 +17802,7 @@ func (c *Client) RetrieveBuildSourceSecretFile(ctx context.Context, buildSourceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFile
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17660,7 +17826,7 @@ func (c *Client) RetrieveBuildSourceSecretFile(ctx context.Context, buildSourceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17684,6 +17850,7 @@ func (c *Client) AddOrUpdateBuildSourceSecretFile(ctx context.Context, buildSour
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "secret-files", escapePathSegment(envVarKey))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -17711,7 +17878,7 @@ func (c *Client) AddOrUpdateBuildSourceSecretFile(ctx context.Context, buildSour
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SecretFile
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17736,7 +17903,7 @@ func (c *Client) AddOrUpdateBuildSourceSecretFile(ctx context.Context, buildSour
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17801,7 +17968,7 @@ func (c *Client) DeleteBuildSourceSecretFile(ctx context.Context, buildSourceID 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -17825,6 +17992,7 @@ func (c *Client) LinkEnvGroupToBuildSource(ctx context.Context, buildSourceID st
 	u := c.baseURL.JoinPath("build-sources", escapePathSegment(buildSourceID), "env-groups", escapePathSegment(envGroupID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -17848,7 +18016,7 @@ func (c *Client) LinkEnvGroupToBuildSource(ctx context.Context, buildSourceID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out EnvGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17877,7 +18045,7 @@ func (c *Client) LinkEnvGroupToBuildSource(ctx context.Context, buildSourceID st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -17940,7 +18108,7 @@ func (c *Client) UnlinkEnvGroupFromBuildSource(ctx context.Context, buildSourceI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -17981,6 +18149,7 @@ func (c *Client) ListWebhooks(ctx context.Context, params *ListWebhooksParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -18004,7 +18173,7 @@ func (c *Client) ListWebhooks(ctx context.Context, params *ListWebhooksParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out WebhookWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18034,7 +18203,7 @@ func (c *Client) ListWebhooks(ctx context.Context, params *ListWebhooksParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18056,6 +18225,7 @@ func (c *Client) CreateWebhook(ctx context.Context, body CreateWebhook) (*Webhoo
 	u := c.baseURL.JoinPath("webhooks")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -18083,7 +18253,7 @@ func (c *Client) CreateWebhook(ctx context.Context, body CreateWebhook) (*Webhoo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Webhook
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18113,7 +18283,7 @@ func (c *Client) CreateWebhook(ctx context.Context, body CreateWebhook) (*Webhoo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18135,6 +18305,7 @@ func (c *Client) RetrieveWebhook(ctx context.Context, webhookID string) (*Webhoo
 	u := c.baseURL.JoinPath("webhooks", escapePathSegment(webhookID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -18158,7 +18329,7 @@ func (c *Client) RetrieveWebhook(ctx context.Context, webhookID string) (*Webhoo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Webhook
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18187,7 +18358,7 @@ func (c *Client) RetrieveWebhook(ctx context.Context, webhookID string) (*Webhoo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18248,7 +18419,7 @@ func (c *Client) DeleteWebhook(ctx context.Context, webhookID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -18270,6 +18441,7 @@ func (c *Client) UpdateWebhook(ctx context.Context, webhookID string, body Updat
 	u := c.baseURL.JoinPath("webhooks", escapePathSegment(webhookID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -18297,7 +18469,7 @@ func (c *Client) UpdateWebhook(ctx context.Context, webhookID string, body Updat
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Webhook
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18327,7 +18499,7 @@ func (c *Client) UpdateWebhook(ctx context.Context, webhookID string, body Updat
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18371,6 +18543,7 @@ func (c *Client) ListWebhookEvents(ctx context.Context, webhookID string, params
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -18394,7 +18567,7 @@ func (c *Client) ListWebhookEvents(ctx context.Context, webhookID string, params
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out WebhookEventWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18424,7 +18597,7 @@ func (c *Client) ListWebhookEvents(ctx context.Context, webhookID string, params
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18477,6 +18650,7 @@ func (c *Client) ListWorkflows(ctx context.Context, params *ListWorkflowsParams)
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -18500,7 +18674,7 @@ func (c *Client) ListWorkflows(ctx context.Context, params *ListWorkflowsParams)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out WorkflowWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18529,7 +18703,7 @@ func (c *Client) ListWorkflows(ctx context.Context, params *ListWorkflowsParams)
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18551,6 +18725,7 @@ func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflow) (*Work
 	u := c.baseURL.JoinPath("workflows")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -18578,7 +18753,7 @@ func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflow) (*Work
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Workflow
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18607,7 +18782,7 @@ func (c *Client) CreateWorkflow(ctx context.Context, body CreateWorkflow) (*Work
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18629,6 +18804,7 @@ func (c *Client) GetWorkflow(ctx context.Context, workflowID string) (*Workflow,
 	u := c.baseURL.JoinPath("workflows", escapePathSegment(workflowID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -18652,7 +18828,7 @@ func (c *Client) GetWorkflow(ctx context.Context, workflowID string) (*Workflow,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Workflow
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18681,7 +18857,7 @@ func (c *Client) GetWorkflow(ctx context.Context, workflowID string) (*Workflow,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18742,7 +18918,7 @@ func (c *Client) DeleteWorkflow(ctx context.Context, workflowID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -18764,6 +18940,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body Upd
 	u := c.baseURL.JoinPath("workflows", escapePathSegment(workflowID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -18791,7 +18968,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body Upd
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Workflow
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18820,7 +18997,7 @@ func (c *Client) UpdateWorkflow(ctx context.Context, workflowID string, body Upd
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18869,6 +19046,7 @@ func (c *Client) ListWorkflowVersions(ctx context.Context, params *ListWorkflowV
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -18892,7 +19070,7 @@ func (c *Client) ListWorkflowVersions(ctx context.Context, params *ListWorkflowV
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out WorkflowVersionWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18921,7 +19099,7 @@ func (c *Client) ListWorkflowVersions(ctx context.Context, params *ListWorkflowV
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18943,6 +19121,7 @@ func (c *Client) CreateWorkflowVersion(ctx context.Context, body CreateWorkflowV
 	u := c.baseURL.JoinPath("workflowversions")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -18970,7 +19149,7 @@ func (c *Client) CreateWorkflowVersion(ctx context.Context, body CreateWorkflowV
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out WorkflowVersion
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -18999,7 +19178,7 @@ func (c *Client) CreateWorkflowVersion(ctx context.Context, body CreateWorkflowV
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19021,6 +19200,7 @@ func (c *Client) GetWorkflowVersion(ctx context.Context, workflowVersionID strin
 	u := c.baseURL.JoinPath("workflowversions", escapePathSegment(workflowVersionID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19044,7 +19224,7 @@ func (c *Client) GetWorkflowVersion(ctx context.Context, workflowVersionID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out WorkflowVersion
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19073,7 +19253,7 @@ func (c *Client) GetWorkflowVersion(ctx context.Context, workflowVersionID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19126,6 +19306,7 @@ func (c *Client) ListTasks(ctx context.Context, params *ListTasksParams) (TaskWi
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19149,7 +19330,7 @@ func (c *Client) ListTasks(ctx context.Context, params *ListTasksParams) (TaskWi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TaskWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19171,7 +19352,7 @@ func (c *Client) ListTasks(ctx context.Context, params *ListTasksParams) (TaskWi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19193,6 +19374,7 @@ func (c *Client) GetTask(ctx context.Context, taskID string) (*Flow, error) {
 	u := c.baseURL.JoinPath("tasks", escapePathSegment(taskID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19216,7 +19398,7 @@ func (c *Client) GetTask(ctx context.Context, taskID string) (*Flow, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Flow
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19238,7 +19420,7 @@ func (c *Client) GetTask(ctx context.Context, taskID string) (*Flow, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19309,6 +19491,7 @@ func (c *Client) ListTaskRuns(ctx context.Context, params *ListTaskRunsParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19332,7 +19515,7 @@ func (c *Client) ListTaskRuns(ctx context.Context, params *ListTaskRunsParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TaskRunWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19368,7 +19551,7 @@ func (c *Client) ListTaskRuns(ctx context.Context, params *ListTaskRunsParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19390,6 +19573,7 @@ func (c *Client) CreateTask(ctx context.Context, body CreateTask) (*TaskRun, err
 	u := c.baseURL.JoinPath("task-runs")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -19417,7 +19601,7 @@ func (c *Client) CreateTask(ctx context.Context, body CreateTask) (*TaskRun, err
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TaskRun
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19447,7 +19631,7 @@ func (c *Client) CreateTask(ctx context.Context, body CreateTask) (*TaskRun, err
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19493,6 +19677,7 @@ func (c *Client) StreamTaskRunsEvents(ctx context.Context, params StreamTaskRuns
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"text/event-stream"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19537,7 +19722,7 @@ func (c *Client) StreamTaskRunsEvents(ctx context.Context, params StreamTaskRuns
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19559,6 +19744,7 @@ func (c *Client) GetTaskRun(ctx context.Context, taskRunID string) (*TaskRun, er
 	u := c.baseURL.JoinPath("task-runs", escapePathSegment(taskRunID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19582,7 +19768,7 @@ func (c *Client) GetTaskRun(ctx context.Context, taskRunID string) (*TaskRun, er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out TaskRun
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19612,7 +19798,7 @@ func (c *Client) GetTaskRun(ctx context.Context, taskRunID string) (*TaskRun, er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19674,7 +19860,7 @@ func (c *Client) CancelTaskRun(ctx context.Context, taskRunID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -19727,6 +19913,7 @@ func (c *Client) ListFlows(ctx context.Context, params *ListFlowsParams) (FlowWi
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19750,7 +19937,7 @@ func (c *Client) ListFlows(ctx context.Context, params *ListFlowsParams) (FlowWi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out FlowWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19773,7 +19960,7 @@ func (c *Client) ListFlows(ctx context.Context, params *ListFlowsParams) (FlowWi
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19795,6 +19982,7 @@ func (c *Client) GetFlow(ctx context.Context, flowID string) (*Flow, error) {
 	u := c.baseURL.JoinPath("flows", escapePathSegment(flowID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19818,7 +20006,7 @@ func (c *Client) GetFlow(ctx context.Context, flowID string) (*Flow, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Flow
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19840,7 +20028,7 @@ func (c *Client) GetFlow(ctx context.Context, flowID string) (*Flow, error) {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19901,6 +20089,7 @@ func (c *Client) ListFlowRuns(ctx context.Context, params *ListFlowRunsParams) (
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -19924,7 +20113,7 @@ func (c *Client) ListFlowRuns(ctx context.Context, params *ListFlowRunsParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out FlowRunWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19954,7 +20143,7 @@ func (c *Client) ListFlowRuns(ctx context.Context, params *ListFlowRunsParams) (
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -19976,6 +20165,7 @@ func (c *Client) StartFlowRun(ctx context.Context, body StartFlowRun) (*StartFlo
 	u := c.baseURL.JoinPath("flow-runs")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -20003,7 +20193,7 @@ func (c *Client) StartFlowRun(ctx context.Context, body StartFlowRun) (*StartFlo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out StartFlowRunAccepted
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20033,7 +20223,7 @@ func (c *Client) StartFlowRun(ctx context.Context, body StartFlowRun) (*StartFlo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20055,6 +20245,7 @@ func (c *Client) GetFlowRun(ctx context.Context, flowRunID string) (*FlowRun, er
 	u := c.baseURL.JoinPath("flow-runs", escapePathSegment(flowRunID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20078,7 +20269,7 @@ func (c *Client) GetFlowRun(ctx context.Context, flowRunID string) (*FlowRun, er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out FlowRun
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20108,7 +20299,7 @@ func (c *Client) GetFlowRun(ctx context.Context, flowRunID string) (*FlowRun, er
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20170,7 +20361,7 @@ func (c *Client) CancelFlowRun(ctx context.Context, flowRunID string) error {
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -20192,6 +20383,7 @@ func (c *Client) DeliverFlowRunSignal(ctx context.Context, flowRunID string, cha
 	u := c.baseURL.JoinPath("flow-runs", escapePathSegment(flowRunID), "signals", escapePathSegment(channelName))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20222,7 +20414,7 @@ func (c *Client) DeliverFlowRunSignal(ctx context.Context, flowRunID string, cha
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out DeliverFlowRunSignalCreated
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20246,7 +20438,7 @@ func (c *Client) DeliverFlowRunSignal(ctx context.Context, flowRunID string, cha
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20282,6 +20474,7 @@ func (c *Client) ListFlowRunSteps(ctx context.Context, flowRunID string, params 
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20305,7 +20498,7 @@ func (c *Client) ListFlowRunSteps(ctx context.Context, flowRunID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out FlowRunSteps
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20335,7 +20528,7 @@ func (c *Client) ListFlowRunSteps(ctx context.Context, flowRunID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20371,6 +20564,7 @@ func (c *Client) GetFlowRunStep(ctx context.Context, flowRunID string, stepSeq i
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20394,7 +20588,7 @@ func (c *Client) GetFlowRunStep(ctx context.Context, flowRunID string, stepSeq i
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out FlowRunStep
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20424,7 +20618,7 @@ func (c *Client) GetFlowRunStep(ctx context.Context, flowRunID string, stepSeq i
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20456,6 +20650,7 @@ func (c *Client) GetFlowRunStepAttempt(ctx context.Context, flowRunID string, st
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20479,7 +20674,7 @@ func (c *Client) GetFlowRunStepAttempt(ctx context.Context, flowRunID string, st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out FlowRunStepAttempt
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20502,7 +20697,7 @@ func (c *Client) GetFlowRunStepAttempt(ctx context.Context, flowRunID string, st
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20557,6 +20752,7 @@ func (c *Client) ListSandboxes(ctx context.Context, params ListSandboxesParams) 
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20580,7 +20776,7 @@ func (c *Client) ListSandboxes(ctx context.Context, params ListSandboxesParams) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20610,7 +20806,7 @@ func (c *Client) ListSandboxes(ctx context.Context, params ListSandboxesParams) 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20632,6 +20828,7 @@ func (c *Client) CreateSandbox(ctx context.Context, body CreateSandbox) (*Sandbo
 	u := c.baseURL.JoinPath("sandboxes")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -20659,7 +20856,7 @@ func (c *Client) CreateSandbox(ctx context.Context, body CreateSandbox) (*Sandbo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Sandbox
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20708,7 +20905,7 @@ func (c *Client) CreateSandbox(ctx context.Context, body CreateSandbox) (*Sandbo
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20745,6 +20942,7 @@ func (c *Client) ListSandboxGroups(ctx context.Context, params ListSandboxGroups
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20768,7 +20966,7 @@ func (c *Client) ListSandboxGroups(ctx context.Context, params ListSandboxGroups
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20791,7 +20989,7 @@ func (c *Client) ListSandboxGroups(ctx context.Context, params ListSandboxGroups
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20813,6 +21011,7 @@ func (c *Client) CreateSandboxGroup(ctx context.Context, body CreateSandboxGroup
 	u := c.baseURL.JoinPath("sandbox-groups")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -20840,7 +21039,7 @@ func (c *Client) CreateSandboxGroup(ctx context.Context, body CreateSandboxGroup
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20866,7 +21065,7 @@ func (c *Client) CreateSandboxGroup(ctx context.Context, body CreateSandboxGroup
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20898,6 +21097,7 @@ func (c *Client) RetrieveSandbox(ctx context.Context, sandboxID string, params *
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -20921,7 +21121,7 @@ func (c *Client) RetrieveSandbox(ctx context.Context, sandboxID string, params *
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out Sandbox
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20950,7 +21150,7 @@ func (c *Client) RetrieveSandbox(ctx context.Context, sandboxID string, params *
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -20982,6 +21182,7 @@ func (c *Client) ListSandboxPorts(ctx context.Context, sandboxID string, params 
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21005,7 +21206,7 @@ func (c *Client) ListSandboxPorts(ctx context.Context, sandboxID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxPorts
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21036,7 +21237,7 @@ func (c *Client) ListSandboxPorts(ctx context.Context, sandboxID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21068,6 +21269,7 @@ func (c *Client) RetrieveSandboxPort(ctx context.Context, sandboxID string, port
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21091,7 +21293,7 @@ func (c *Client) RetrieveSandboxPort(ctx context.Context, sandboxID string, port
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxPort
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21125,7 +21327,7 @@ func (c *Client) RetrieveSandboxPort(ctx context.Context, sandboxID string, port
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21157,6 +21359,7 @@ func (c *Client) ExposeSandboxPort(ctx context.Context, sandboxID string, port i
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21180,7 +21383,7 @@ func (c *Client) ExposeSandboxPort(ctx context.Context, sandboxID string, port i
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxPort
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21216,7 +21419,7 @@ func (c *Client) ExposeSandboxPort(ctx context.Context, sandboxID string, port i
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21234,7 +21437,7 @@ func (c *Client) ExposeSandboxPort(ctx context.Context, sandboxID string, port i
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ExposeSandboxPortConflict
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21320,7 +21523,7 @@ func (c *Client) HideSandboxPort(ctx context.Context, sandboxID string, port int
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -21360,6 +21563,7 @@ func (c *Client) ListSandboxExecutions(ctx context.Context, sandboxID string, pa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21383,7 +21587,7 @@ func (c *Client) ListSandboxExecutions(ctx context.Context, sandboxID string, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ExecutionWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21413,7 +21617,7 @@ func (c *Client) ListSandboxExecutions(ctx context.Context, sandboxID string, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21445,6 +21649,7 @@ func (c *Client) RetrieveSandboxExecution(ctx context.Context, sandboxID string,
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21468,7 +21673,7 @@ func (c *Client) RetrieveSandboxExecution(ctx context.Context, sandboxID string,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxExecution
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21497,7 +21702,7 @@ func (c *Client) RetrieveSandboxExecution(ctx context.Context, sandboxID string,
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21571,7 +21776,7 @@ func (c *Client) StopSandboxExecution(ctx context.Context, sandboxID string, exe
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -21642,7 +21847,7 @@ func (c *Client) TerminateSandbox(ctx context.Context, sandboxID string, params 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -21717,7 +21922,7 @@ func (c *Client) SuspendSandbox(ctx context.Context, sandboxID string, params *S
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -21749,6 +21954,7 @@ func (c *Client) CreateSandboxSnapshot(ctx context.Context, sandboxID string, pa
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21779,7 +21985,7 @@ func (c *Client) CreateSandboxSnapshot(ctx context.Context, sandboxID string, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxSnapshot
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21815,7 +22021,7 @@ func (c *Client) CreateSandboxSnapshot(ctx context.Context, sandboxID string, pa
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21837,6 +22043,7 @@ func (c *Client) RetrieveSandboxGroup(ctx context.Context, sandboxGroupID string
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -21860,7 +22067,7 @@ func (c *Client) RetrieveSandboxGroup(ctx context.Context, sandboxGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21885,7 +22092,7 @@ func (c *Client) RetrieveSandboxGroup(ctx context.Context, sandboxGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21907,6 +22114,7 @@ func (c *Client) UpdateSandboxGroup(ctx context.Context, sandboxGroupID string, 
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -21934,7 +22142,7 @@ func (c *Client) UpdateSandboxGroup(ctx context.Context, sandboxGroupID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroup
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21961,7 +22169,7 @@ func (c *Client) UpdateSandboxGroup(ctx context.Context, sandboxGroupID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -21983,6 +22191,7 @@ func (c *Client) ListSandboxGroupCredentials(ctx context.Context, sandboxGroupID
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "credentials")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -22006,7 +22215,7 @@ func (c *Client) ListSandboxGroupCredentials(ctx context.Context, sandboxGroupID
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupCredentials
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22038,7 +22247,7 @@ func (c *Client) ListSandboxGroupCredentials(ctx context.Context, sandboxGroupID
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22064,6 +22273,7 @@ func (c *Client) CreateSandboxGroupCredential(ctx context.Context, sandboxGroupI
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "credentials")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -22091,7 +22301,7 @@ func (c *Client) CreateSandboxGroupCredential(ctx context.Context, sandboxGroupI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupCredential
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22126,7 +22336,7 @@ func (c *Client) CreateSandboxGroupCredential(ctx context.Context, sandboxGroupI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22148,6 +22358,7 @@ func (c *Client) RetrieveSandboxGroupCredential(ctx context.Context, sandboxGrou
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "credentials", escapePathSegment(credentialID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -22171,7 +22382,7 @@ func (c *Client) RetrieveSandboxGroupCredential(ctx context.Context, sandboxGrou
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupCredential
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22203,7 +22414,7 @@ func (c *Client) RetrieveSandboxGroupCredential(ctx context.Context, sandboxGrou
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22270,7 +22481,7 @@ func (c *Client) DeleteSandboxGroupCredential(ctx context.Context, sandboxGroupI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -22296,6 +22507,7 @@ func (c *Client) UpdateSandboxGroupCredential(ctx context.Context, sandboxGroupI
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "credentials", escapePathSegment(credentialID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -22323,7 +22535,7 @@ func (c *Client) UpdateSandboxGroupCredential(ctx context.Context, sandboxGroupI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupCredential
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22360,7 +22572,7 @@ func (c *Client) UpdateSandboxGroupCredential(ctx context.Context, sandboxGroupI
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22384,6 +22596,7 @@ func (c *Client) ListSandboxGroupCredentialVersions(ctx context.Context, sandbox
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "credentials", escapePathSegment(credentialID), "versions")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -22407,7 +22620,7 @@ func (c *Client) ListSandboxGroupCredentialVersions(ctx context.Context, sandbox
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupCredentialVersions
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22431,7 +22644,7 @@ func (c *Client) ListSandboxGroupCredentialVersions(ctx context.Context, sandbox
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22459,6 +22672,7 @@ func (c *Client) RestoreSandboxGroupCredential(ctx context.Context, sandboxGroup
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "credentials", escapePathSegment(credentialID), "restore")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -22486,7 +22700,7 @@ func (c *Client) RestoreSandboxGroupCredential(ctx context.Context, sandboxGroup
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxGroupCredential
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22519,7 +22733,7 @@ func (c *Client) RestoreSandboxGroupCredential(ctx context.Context, sandboxGroup
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22569,6 +22783,7 @@ func (c *Client) ListSandboxBuilds(ctx context.Context, sandboxGroupID string, p
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -22592,7 +22807,7 @@ func (c *Client) ListSandboxBuilds(ctx context.Context, sandboxGroupID string, p
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxBuildWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22627,7 +22842,7 @@ func (c *Client) ListSandboxBuilds(ctx context.Context, sandboxGroupID string, p
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22653,6 +22868,7 @@ func (c *Client) CreateSandboxBuild(ctx context.Context, sandboxGroupID string, 
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "builds")
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 			"Content-Type":  []string{"application/json"},
@@ -22680,7 +22896,7 @@ func (c *Client) CreateSandboxBuild(ctx context.Context, sandboxGroupID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxBuild
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22718,7 +22934,7 @@ func (c *Client) CreateSandboxBuild(ctx context.Context, sandboxGroupID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22740,6 +22956,7 @@ func (c *Client) RetrieveSandboxBuild(ctx context.Context, sandboxGroupID string
 	u := c.baseURL.JoinPath("sandbox-groups", escapePathSegment(sandboxGroupID), "builds", escapePathSegment(buildID))
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -22763,7 +22980,7 @@ func (c *Client) RetrieveSandboxBuild(ctx context.Context, sandboxGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxBuild
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22798,7 +23015,7 @@ func (c *Client) RetrieveSandboxBuild(ctx context.Context, sandboxGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22868,7 +23085,7 @@ func (c *Client) DeleteSandboxBuild(ctx context.Context, sandboxGroupID string, 
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -22919,6 +23136,7 @@ func (c *Client) ListSandboxSnapshots(ctx context.Context, sandboxGroupID string
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -22942,7 +23160,7 @@ func (c *Client) ListSandboxSnapshots(ctx context.Context, sandboxGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxSnapshotWithCursors
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -22978,7 +23196,7 @@ func (c *Client) ListSandboxSnapshots(ctx context.Context, sandboxGroupID string
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23010,6 +23228,7 @@ func (c *Client) RetrieveSandboxSnapshot(ctx context.Context, sandboxGroupID str
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -23033,7 +23252,7 @@ func (c *Client) RetrieveSandboxSnapshot(ctx context.Context, sandboxGroupID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out SandboxSnapshot
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23068,7 +23287,7 @@ func (c *Client) RetrieveSandboxSnapshot(ctx context.Context, sandboxGroupID str
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23148,7 +23367,7 @@ func (c *Client) DeleteSandboxSnapshot(ctx context.Context, sandboxGroupID strin
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return err
 				}
@@ -23181,6 +23400,7 @@ func (c *Client) ConnectSandboxRun(ctx context.Context, sandboxID string, operat
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -23204,7 +23424,7 @@ func (c *Client) ConnectSandboxRun(ctx context.Context, sandboxID string, operat
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ConnectSandboxRunCreated
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23231,7 +23451,7 @@ func (c *Client) ConnectSandboxRun(ctx context.Context, sandboxID string, operat
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23266,6 +23486,7 @@ func (c *Client) ConnectSandboxFiles(ctx context.Context, sandboxID string, oper
 
 	req := (&http.Request{
 		Header: http.Header{
+			"Accept":        []string{"application/json"},
 			"Authorization": []string{c.bearer},
 			"User-Agent":    []string{c.userAgent},
 		},
@@ -23289,7 +23510,7 @@ func (c *Client) ConnectSandboxFiles(ctx context.Context, sandboxID string, oper
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out ConnectSandboxRunCreated
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23316,7 +23537,7 @@ func (c *Client) ConnectSandboxFiles(ctx context.Context, sandboxID string, oper
 		switch mt, _, _ := strings.Cut(rsp.Header.Get("Content-Type"), ";"); mt {
 		case "application/json":
 			var out APIError
-			if err := json.UnmarshalRead(rsp.Body, &out, jsonOpts); err != nil {
+			if err := json.UnmarshalRead(rsp.Body, &out, c.decodeOpts()); err != nil {
 				if err := api.DecodeLenient(rsp, err, ia, cmp.Or(c.debugFile, defaultDebugFile), &out, jsonOpts); err != nil {
 					return nil, err
 				}
@@ -23391,6 +23612,16 @@ func escapePathSegment(s string) string {
 	default:
 		return strings.ReplaceAll(url.QueryEscape(s), "+", "%20")
 	}
+}
+
+// decodeOpts are the options a response is decoded with. In debug mode they are strict, as what the specification does
+// not know is recorded; otherwise a member it does not know is ignored.
+func (c *Client) decodeOpts() json.Options {
+	if c.debug || c.strict {
+		return jsonOpts
+	}
+
+	return jsonOptsIgnoring
 }
 
 // do sends req and, in debug mode, records the call: to add it to the debug file right away with [WithRecording], or

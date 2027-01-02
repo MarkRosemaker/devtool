@@ -8,16 +8,16 @@ require (
 	github.com/MarkRosemaker/ghrepo v0.0.0-20261231230134-83b156d3dcd7
 	github.com/MarkRosemaker/golangci-json v0.0.0-20261231230131-07f1e79a3a2d
 	github.com/MarkRosemaker/gorepo v0.0.0-20261231230232-1e6d6d20e049
-	github.com/MarkRosemaker/hugorepo v0.0.0-20270101192228-9294e236550d
+	github.com/MarkRosemaker/hugorepo v0.0.0-20270102024507-d851c601b95b
 	github.com/MarkRosemaker/json2yaml v0.0.0-20261231230128-cd6bbfa3b13e
 	github.com/MarkRosemaker/jsonutil v0.0.0-20261231230128-8f99ec7c7ed9
-	github.com/MarkRosemaker/openapi v0.0.0-20270102023947-5f8d77c0f95a
+	github.com/MarkRosemaker/openapi v0.0.0-20270102050307-712b65c1ad42
 	github.com/MarkRosemaker/ordmap v0.0.0-20261231230138-627710b0a0f7
 	github.com/MarkRosemaker/tmplkit v0.0.0-20261231230128-14ab847f603c
-	github.com/go-api-libs/api v0.0.0-20270102023107-7d1d82845029
-	github.com/go-api-libs/freepublicapis v0.0.0-20270102021623-87478e2cf561
-	github.com/go-api-libs/neon v0.0.0-20270102021747-411e3983d46c
-	github.com/go-api-libs/render v0.0.0-20270102021934-4db4ed92274e
+	github.com/go-api-libs/api v0.0.0-20270102050315-d470c84f74ee
+	github.com/go-api-libs/freepublicapis v0.0.0-20270102110940-b399ed534ed4
+	github.com/go-api-libs/neon v0.0.0-20270102111001-00e5b9a00ced
+	github.com/go-api-libs/render v0.0.0-20270102111309-70b0eb17e8dc
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0

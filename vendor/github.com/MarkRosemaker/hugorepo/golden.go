@@ -342,12 +342,15 @@ func normalize(page []byte) []byte {
 }
 
 // compareGolden returns a line for each page that is in want or got but not
-// the same in both, each named with prefix.
+// the same in both, each named with prefix. want is normalized as got is, so
+// golden output written before [normalize] made a placeholder of something
+// still compares: the placeholder takes its place on both sides.
 func compareGolden(prefix string, want, got map[string][]byte) []string {
 	var diffs []string
 
 	for _, p := range sortedKeys(want, got) {
 		w, inWant := want[p]
+		w = normalize(w)
 		g, inGot := got[p]
 
 		switch {
