@@ -38,6 +38,9 @@ const goldenClock = "2000-01-01T00:00:00Z"
 
 var (
 	reIntegrity = regexp.MustCompile(`sha(?:256|384|512)-(?:[A-Za-z0-9+/=]|&#[0-9]+;|&#x[0-9a-fA-F]+;)+`)
+	// reImageHash is a processed image's hash, which Hugo writes without its leading zeros: one in sixteen is
+	// shorter than reHash matches.
+	reImageHash = regexp.MustCompile(`_hu_[0-9a-f]+`)
 	reHash      = regexp.MustCompile(`[0-9a-f]{16,}`)
 	reHugo      = regexp.MustCompile(`Hugo \d+\.\d+\.\d+`)
 )
@@ -322,6 +325,7 @@ func isPage(name string) bool {
 // version. Lines lose trailing white space, and blank lines go.
 func normalize(page []byte) []byte {
 	page = reIntegrity.ReplaceAll(page, []byte("{integrity}"))
+	page = reImageHash.ReplaceAll(page, []byte("_hu_{hash}"))
 	page = reHash.ReplaceAll(page, []byte("{hash}"))
 	page = reHugo.ReplaceAll(page, []byte("Hugo {version}"))
 

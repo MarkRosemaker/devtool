@@ -25,7 +25,7 @@ github.com/MarkRosemaker/golangci-json
 # github.com/MarkRosemaker/gorepo v0.0.0-20261231230232-1e6d6d20e049
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/gorepo
-# github.com/MarkRosemaker/hugorepo v0.0.0-20270101160026-af7ad883d97b
+# github.com/MarkRosemaker/hugorepo v0.0.0-20270101192228-9294e236550d
 ## explicit; go 1.27.0
 github.com/MarkRosemaker/hugorepo
 # github.com/MarkRosemaker/json2yaml v0.0.0-20261231230128-cd6bbfa3b13e
@@ -140,15 +140,15 @@ github.com/go-api-libs/api
 github.com/go-api-libs/api/send
 github.com/go-api-libs/api/server
 github.com/go-api-libs/api/union
-# github.com/go-api-libs/freepublicapis v0.0.0-20270101155556-9fcc890f8332
+# github.com/go-api-libs/freepublicapis v0.0.0-20270101231152-a4a29bbe863b
 ## explicit; go 1.27
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis
 github.com/go-api-libs/freepublicapis/pkg/freepublicapis/freepublicapistest
-# github.com/go-api-libs/neon v0.0.0-20270101142817-3bfc051383e7
+# github.com/go-api-libs/neon v0.0.0-20270101231308-e8ad1c51d8d5
 ## explicit; go 1.27.5
 github.com/go-api-libs/neon/pkg/neon
 github.com/go-api-libs/neon/pkg/neon/neontest
-# github.com/go-api-libs/render v0.0.0-20270101143334-589f1f112e09
+# github.com/go-api-libs/render v0.0.0-20270101231452-29c53dbff924
 ## explicit; go 1.27.5
 github.com/go-api-libs/render/pkg/render
 github.com/go-api-libs/render/pkg/render/rendertest
