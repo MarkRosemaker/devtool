@@ -42,23 +42,27 @@ devtool builds it itself:
 
 The build:
 
-1. Binds the package into `bin/android/<repository>.aar` for
-   `android/arm64`. It runs from a scratch module in `bin/android/bind` that
+1. Installs the NDK and the platform `android/app/build.gradle` names as
+   `ndkVersion` and `compileSdk`, where they are missing, with the SDK's
+   `android sdk install`. The binding needs both before Gradle runs, so they
+   can't wait for the Gradle plugin.
+2. Binds the package into `bin/android/<repository>.aar` for
+   `android/arm64`, with that NDK. It runs from a scratch module in `bin/android/bind` that
    requires the repository, because gomobile finds no packages under
    `vendor/`. It binds with `go run` of the `ebitenmobile` of the Ebiten
    version in `go.mod`, so the binding always matches the game's Ebiten and
    nothing is installed for it. Where `GOPRIVATE` is unset, it keeps the
    owner's modules from the public checksum database.
-2. Runs `android/gradlew --no-daemon clean assembleRelease`, giving Android's
+3. Runs `android/gradlew --no-daemon clean assembleRelease`, giving Android's
    Gradle plugin the version code, the last number, and the version name,
-   the whole version. The plugin downloads the platform, build tools and NDK
-   `build.gradle` names where they are missing.
-3. Aligns the one unsigned release APK the build wrote with `zipalign`.
+   the whole version. The plugin downloads the build tools `build.gradle`
+   names where they are missing.
+4. Aligns the one unsigned release APK the build wrote with `zipalign`.
    It then signs it into `bin/android/<repository>.apk` with `apksigner`,
    from the newest build tools in the SDK, and verifies the signature. The
    passwords reach `apksigner` by the names of their environment variables,
    never on a command line.
-4. Reads the APK with `aapt2` and refuses it if it doesn't carry the version
+5. Reads the APK with `aapt2` and refuses it if it doesn't carry the version
    code and name released: Android refuses an update whose version code is
    not higher.
 
@@ -108,7 +112,8 @@ none of it, and an Android build refuses to start, naming what is missing.
   `GITHUB_TOKEN`, as a maintained run does.
 - **For an Android app:** a JDK 17 or later, and the Android SDK at
   `ANDROID_HOME` with its command-line tools and the licence accepted, so
-  that the Gradle plugin can download the rest. The Gradle wrapper brings
+  that devtool can install the NDK and platform, and the Gradle plugin the
+  build tools. The Gradle wrapper brings
   Gradle. vps's `setup_android.sh` installs these, and its `brew_update.sh`
   keeps them up to date.
 - **The signing key, for an Android app,** in four variables:

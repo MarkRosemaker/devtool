@@ -84,7 +84,12 @@ func buildAndroid(ctx context.Context, t Tools, dir, name string, a *maintain.An
 		return nil, err
 	}
 
-	if err := bind(ctx, t, dir, name, a); err != nil {
+	ndk, err := installSDK(ctx, t, dir)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := bind(ctx, t, dir, name, a, ndk); err != nil {
 		return nil, err
 	}
 
@@ -134,7 +139,7 @@ func androidReady(t Tools, dir string) error {
 // From a module of its own that requires this one: gomobile does not find its
 // packages under vendor/. ebitenmobile is the one of the Ebiten the game
 // requires, so it binds for the Ebiten the game is built with.
-func bind(ctx context.Context, t Tools, dir, name string, a *maintain.Android) error {
+func bind(ctx context.Context, t Tools, dir, name string, a *maintain.Android, ndk string) error {
 	out, err := t.run(ctx, dir, nil, "go", "list", "-m")
 	if err != nil {
 		return err
@@ -181,8 +186,10 @@ func bind(ctx context.Context, t Tools, dir, name string, a *maintain.Android) e
 		return err
 	}
 
+	// gomobile takes ANDROID_NDK_HOME before any NDK it finds itself.
+	env := []string{"ANDROID_NDK_HOME=" + ndk}
+
 	// The owner's private modules are in no public checksum database.
-	var env []string
 	if t.Getenv("GOPRIVATE") == "" && t.Getenv("GONOSUMDB") == "" {
 		env = append(env, "GONOSUMDB="+path.Dir(module))
 	}
@@ -197,6 +204,49 @@ func bind(ctx context.Context, t Tools, dir, name string, a *maintain.Android) e
 		"-o", filepath.Join(dir, androidOut, name+".aar"), pkg)
 
 	return err
+}
+
+// What app/build.gradle names, of what the binding needs before Gradle runs.
+var (
+	ndkVersion = regexp.MustCompile(`(?m)^\s*ndkVersion\s*=?\s*['"]([0-9.]+)['"]`)
+	compileSdk = regexp.MustCompile(`(?m)^\s*compileSdk(?:Version)?\s*=?\s*([0-9]+)\s*$`)
+)
+
+// installSDK installs the NDK and the platform android/app/build.gradle names,
+// where they are missing, and returns where the NDK is. The binding needs
+// both before Gradle runs, so the Gradle plugin, which downloads the rest,
+// comes too late for them.
+func installSDK(ctx context.Context, t Tools, dir string) (string, error) {
+	gradle := filepath.Join(androidProject, "app", "build.gradle")
+
+	b, err := os.ReadFile(filepath.Join(dir, gradle))
+	if err != nil {
+		return "", fmt.Errorf("an Android release binds with the NDK and the platform %s names: %w", gradle, err)
+	}
+
+	ndk, platform := ndkVersion.FindSubmatch(b), compileSdk.FindSubmatch(b)
+	if ndk == nil || platform == nil {
+		return "", fmt.Errorf("an Android release binds with the NDK and the platform %s names, and it names no ndkVersion or no compileSdk", gradle)
+	}
+
+	sdk := t.Getenv(envAndroidHome)
+
+	var missing []string
+
+	for _, pkg := range []string{"ndk/" + string(ndk[1]), "platforms/android-" + string(platform[1])} {
+		if _, err := os.Stat(filepath.Join(sdk, filepath.FromSlash(pkg))); err != nil {
+			missing = append(missing, pkg)
+		}
+	}
+
+	if len(missing) > 0 {
+		args := append([]string{"--no-metrics", "--sdk=" + sdk, "sdk", "install"}, missing...)
+		if _, err := t.run(ctx, dir, nil, filepath.Join(sdk, "cmdline-tools", "latest", "bin", "android"), args...); err != nil {
+			return "", err
+		}
+	}
+
+	return filepath.Join(sdk, "ndk", string(ndk[1])), nil
 }
 
 // releaseAPK is the one APK the release build wrote in the checkout at dir,
