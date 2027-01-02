@@ -17,7 +17,7 @@ require (
 	github.com/go-api-libs/api v0.0.0-20270102050315-d470c84f74ee
 	github.com/go-api-libs/freepublicapis v0.0.0-20270102110940-b399ed534ed4
 	github.com/go-api-libs/neon v0.0.0-20270102111001-00e5b9a00ced
-	github.com/go-api-libs/render v0.0.0-20270102111309-70b0eb17e8dc
+	github.com/go-api-libs/render v0.0.0-20270102132446-022bc80066f7
 	github.com/go-git/go-git/v6 v6.0.0-beta.2
 	github.com/golangci/golangci-lint/v2 v2.16.0
 	github.com/google/go-github/v80 v80.0.0

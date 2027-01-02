@@ -148,7 +148,7 @@ github.com/go-api-libs/freepublicapis/pkg/freepublicapis/freepublicapistest
 ## explicit; go 1.27.5
 github.com/go-api-libs/neon/pkg/neon
 github.com/go-api-libs/neon/pkg/neon/neontest
-# github.com/go-api-libs/render v0.0.0-20270102111309-70b0eb17e8dc
+# github.com/go-api-libs/render v0.0.0-20270102132446-022bc80066f7
 ## explicit; go 1.27.5
 github.com/go-api-libs/render/pkg/render
 github.com/go-api-libs/render/pkg/render/rendertest
